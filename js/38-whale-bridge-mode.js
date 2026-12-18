@@ -1,0 +1,1224 @@
+/*
+ * Classic × Whale bridge mode (mainline integration).
+ *
+ * Activated only when the host page injected window.whaleBridge and
+ * window.ClassicWhaleBridge.isAttached() is true (i.e. opened through
+ * whale-bridge /play/). Without the bridge this file does nothing and the
+ * existing single-player localStorage game keeps working unchanged.
+ *
+ * In bridge mode every gameplay outcome (login, character list/create/select,
+ * movement, NPC dialog, monster combat, skills, MP/HP, drops, inventory, save)
+ * comes from the unmodified L1JGO-Whale server through window.ClassicWhaleBridge.
+ * This file only renders Whale events and forwards user input; it never rolls
+ * damage, consumes MP, drops items, grants XP or writes saves itself.
+ */
+(function () {
+  'use strict';
+  if (window.__WB_MODE_LOADED__) return;
+  window.__WB_MODE_LOADED__ = true;
+
+  var WB = {
+    active: false,
+    inWorld: false,
+    account: '',
+    characters: [],
+    maxSlots: 6,
+    self: {},
+    mapId: 0,
+    entities: {},       // id(string) -> entity (Whale S_PUT_OBJECT / updates)
+    inventory: {},      // objectId(string) -> item
+    skills: [],
+    targetUid: null,
+    moving: false,
+    events: [],         // last raw push events (diagnostics only)
+    lastRpc: {},        // last RPC result per method (diagnostics only)
+    metrics: { cx: 0, cy: 0, ts: 44, w: 0, h: 0 }
+  };
+  window.__whaleMode = WB;
+
+  var CLASS_BY_TYPE = {
+    0: { key: 'royal', label: '王族' },
+    1: { key: 'knight', label: '騎士' },
+    2: { key: 'elf', label: '妖精' },
+    3: { key: 'mage', label: '法師' },
+    4: { key: 'dark', label: '黑暗妖精' },
+    5: { key: 'dragon', label: '龍騎士' },
+    6: { key: 'illusion', label: '幻術士' },
+    7: { key: 'warrior', label: '戰士' }
+  };
+  var TYPE_BY_KEY = { royal: 0, knight: 1, elf: 2, mage: 3, dark: 4, dragon: 5, illusion: 6 };
+  // Whale scripts/character/creation.lua CLASS_DATA (authoritative creation rules).
+  var WHALE_CREATE_BASE = {
+    royal:    { str: 13, dex: 10, con: 10, wis: 11, cha: 13, int: 10, pts: 8 },
+    knight:   { str: 16, dex: 12, con: 14, wis: 9,  cha: 12, int: 8,  pts: 4 },
+    elf:      { str: 11, dex: 12, con: 12, wis: 12, cha: 9,  int: 12, pts: 7 },
+    mage:     { str: 8,  dex: 7,  con: 12, wis: 12, cha: 8,  int: 12, pts: 16 },
+    dark:     { str: 12, dex: 15, con: 8,  wis: 10, cha: 9,  int: 11, pts: 10 },
+    dragon:   { str: 13, dex: 11, con: 14, wis: 12, cha: 8,  int: 11, pts: 6 },
+    illusion: { str: 11, dex: 10, con: 12, wis: 12, cha: 8,  int: 12, pts: 10 }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function setText(id, v) { var e = $(id); if (e) e.textContent = (v == null ? '' : String(v)); }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function clsLabel(t) { var c = CLASS_BY_TYPE[num(t)]; return c ? c.label : ('Class' + t); }
+  function clsKey(t) { var c = CLASS_BY_TYPE[num(t)]; return c ? c.key : 'knight'; }
+  function logSysSafe(html) { try { if (typeof logSys === 'function') logSys(html); } catch (e) {} }
+  function logCombatSafe(html, type, src) { try { if (typeof logCombat === 'function') logCombat(html, type || 'player', src || null); } catch (e) {} }
+  function logWorldSafe(html) { try { if (typeof logWorld === 'function') logWorld(html); } catch (e) {} }
+  function rpc(method, payload) {
+    var p = window.ClassicWhaleBridge.invoke(method, payload || {});
+    return p.then(function (res) {
+      WB.lastRpc[method] = res;
+      return res || { ok: false, error: 'empty_response' };
+    });
+  }
+
+  // ── Styles ──────────────────────────────────────────────────────────────
+  function installStyles() {
+    if ($('wb-mode-style')) return;
+    var st = document.createElement('style');
+    st.id = 'wb-mode-style';
+    st.textContent = [
+      '#wb-login-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.74);display:flex;align-items:center;justify-content:center;padding:12px;}',
+      '#wb-login-card{width:min(380px,94vw);background:rgba(15,23,42,.97);border:2px solid #b89243;border-radius:12px;padding:18px;color:#e5e7eb;box-shadow:0 20px 70px #000;}',
+      '#wb-login-card h2{color:#fde68a;font-size:18px;font-weight:700;margin:0 0 4px;text-align:center;}',
+      '#wb-login-card p.wb-sub{color:#94a3b8;font-size:12px;margin:0 0 12px;text-align:center;}',
+      '#wb-login-card label{display:block;font-size:12px;color:#cbd5e1;margin:8px 0 3px;}',
+      '#wb-login-card input{width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#f8fafc;padding:8px 10px;font-size:14px;outline:none;}',
+      '#wb-login-card input:focus{border-color:#d4a017;}',
+      '#wb-login-err{min-height:18px;color:#fca5a5;font-size:12px;margin-top:8px;}',
+      '#wb-login-btns{display:flex;gap:8px;margin-top:10px;}',
+      '#wb-login-btns button{flex:1;padding:9px 10px;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;border:1px solid #6e5824;background:linear-gradient(180deg,#786030,#4a3c1a);color:#fff3c7;}',
+      '#wb-login-btns button.wb-cancel{border-color:#475569;background:#334155;color:#e2e8f0;}',
+      '#wb-name-row{position:absolute;z-index:30;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,.9);border:1px solid #b89243;border-radius:8px;padding:4px 8px;white-space:nowrap;}',
+      '#wb-name-row span{color:#fde68a;font-weight:700;font-size:13px;}',
+      '#wb-name-row input{width:110px;background:#0f172a;border:1px solid #475569;border-radius:5px;color:#f8fafc;padding:4px 6px;font-size:14px;outline:none;}',
+      '#wb-name-row input:focus{border-color:#d4a017;}',
+      '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
+      '#wb-world .wb-grid{position:absolute;inset:0;pointer-events:none;}',
+      '.wb-tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;user-select:none;padding:2px 5px;border-radius:5px;font-size:11px;line-height:1.15;white-space:nowrap;border:1px solid transparent;background:rgba(15,23,42,.84);color:#e2e8f0;box-shadow:0 1px 4px rgba(0,0,0,.55);z-index:2;}',
+      '.wb-tok.wb-npc{color:#fde68a;border-color:#b08a45;}',
+      '.wb-tok.wb-mob{color:#fca5a5;border-color:#b91c1c;}',
+      '.wb-tok.wb-item{color:#86efac;border-color:#15803d;}',
+      '.wb-tok.wb-player{color:#93c5fd;border-color:#1d4ed8;}',
+      '.wb-tok.wb-object{color:#94a3b8;border-color:#475569;}',
+      '.wb-tok.wb-self{color:#fff;border-color:#f59e0b;background:rgba(120,53,15,.92);font-weight:700;z-index:3;pointer-events:none;}',
+      '.wb-tok.wb-target{outline:2px solid #fbbf24;outline-offset:2px;}',
+      '.wb-tok.wb-dead{opacity:.32;filter:grayscale(1);}',
+      '.wb-tok .wb-sub{font-size:9px;color:#94a3b8;font-weight:400;}',
+      '.wb-tok .wb-hp{width:38px;height:4px;background:#450a0a;border-radius:2px;overflow:hidden;}',
+      '.wb-tok .wb-hp>i{display:block;height:100%;background:#ef4444;}',
+      '.wb-float{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:16px;color:#fde68a;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;animation:wbFloat .95s ease-out forwards;z-index:6;white-space:nowrap;}',
+      '.wb-float.wb-dmg{color:#ff6b6b;font-size:20px;}',
+      '.wb-float.wb-heal{color:#4ade80;}',
+      '.wb-float.wb-mp{color:#60a5fa;}',
+      '@keyframes wbFloat{0%{opacity:1;transform:translate(-50%,-50%) scale(.8)}25%{opacity:1;transform:translate(-50%,-120%) scale(1.18)}100%{opacity:0;transform:translate(-50%,-230%) scale(1)}}',
+      '.wb-tok.wb-lunge{animation:wbLunge .3s ease-out;}',
+      '@keyframes wbLunge{0%{filter:brightness(2.2)}100%{filter:brightness(1)}}',
+      '.wb-tok.wb-hit{animation:wbHit .34s ease-out;}',
+      '@keyframes wbHit{0%{background:rgba(239,68,68,.95);transform:translate(-50%,-50%) translateX(-4px)}30%{transform:translate(-50%,-50%) translateX(4px)}60%{transform:translate(-50%,-50%) translateX(-3px)}100%{background:rgba(15,23,42,.84);transform:translate(-50%,-50%)}}',
+      '.wb-tok.wb-cast{animation:wbCast .45s ease-out;}',
+      '@keyframes wbCast{0%{box-shadow:0 0 0 0 rgba(96,165,250,.95)}100%{box-shadow:0 0 0 16px rgba(96,165,250,0)}}',
+      '.wb-ring{position:absolute;width:36px;height:36px;border-radius:50%;border:2px solid #60a5fa;transform:translate(-50%,-50%);pointer-events:none;animation:wbRing .55s ease-out forwards;z-index:4;}',
+      '@keyframes wbRing{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}',
+      '#wb-actionbar{position:absolute;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;justify-content:center;max-width:calc(100vw - 12px);padding:3px 6px;border-radius:8px;background:rgba(15,23,42,.86);border:1px solid #334155;font-size:11px;color:#e2e8f0;}',
+      '#wb-actionbar>span{white-space:nowrap;flex:0 0 auto;color:#7dd3fc;font-weight:700;}#wb-map-label{margin-right:2px;}#wb-target-label{color:#e2e8f0!important;font-weight:400!important;}'+
+      '#wb-actionbar button{flex:0 0 auto;padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}',
+      '#wb-actionbar button:disabled{opacity:.4;cursor:not-allowed;}',
+      '#wb-actionbar button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
+      '#wb-actionbar button.wb-red{border-color:#7f1d1d;background:#3b1212;color:#fecaca;}',
+      '#wb-hint{position:absolute;left:50%;transform:translateX(-50%);z-index:5;font-size:11px;color:#94a3b8;background:rgba(15,23,42,.72);padding:2px 8px;border-radius:10px;pointer-events:none;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis;}',
+      '#wb-dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(430px,88vw);max-height:62vh;overflow:auto;background:rgba(15,23,42,.97);border:2px solid #b89243;border-radius:10px;padding:12px;color:#f1f5f9;box-shadow:0 10px 40px #000;}',
+      '#wb-dialog h3{color:#fde68a;font-weight:700;font-size:15px;margin:0 0 6px;}',
+      '#wb-dialog .wb-dlg-body{font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}',
+      '#wb-dialog .wb-dlg-close{margin-top:10px;padding:4px 12px;border-radius:5px;border:1px solid #6e5824;background:#4a3c1a;color:#fff3c7;font-weight:700;cursor:pointer;}',
+      '.wb-tab-note{padding:8px;font-size:13px;color:#cbd5e1;line-height:1.5;}',
+      '.wb-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid #334155;border-radius:6px;background:rgba(30,41,59,.6);font-size:13px;color:#e2e8f0;}',
+      '.wb-row .wb-row-main{display:flex;flex-direction:column;gap:1px;min-width:0;}',
+      '.wb-row .wb-row-name{font-weight:700;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.wb-row .wb-row-sub{font-size:11px;color:#94a3b8;}',
+      '.wb-row button{padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}',
+      '.wb-row button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
+      '.wb-section-title{padding:2px 2px 4px;font-size:12px;font-weight:700;color:#fde68a;letter-spacing:.02em;}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  // ── Login modal ─────────────────────────────────────────────────────────
+  function ensureLoginModal() {
+    if ($('wb-login-modal')) return;
+    var el = document.createElement('div');
+    el.id = 'wb-login-modal';
+    el.style.display = 'none';
+    el.innerHTML = '<div id="wb-login-card" role="dialog" aria-label="Whale 帳號登入">'
+      + '<h2>L1JGO-Whale 登入</h2>'
+      + '<p class="wb-sub">透過 whale-bridge 連線到權威 Whale 伺服器（測試環境）</p>'
+      + '<label for="wb-login-account">帳號</label><input id="wb-login-account" type="text" autocomplete="username" maxlength="32">'
+      + '<label for="wb-login-password">密碼</label><input id="wb-login-password" type="password" autocomplete="current-password" maxlength="64">'
+      + '<div id="wb-login-err"></div>'
+      + '<div id="wb-login-btns"><button type="button" id="wb-login-submit">登入</button><button type="button" id="wb-login-cancel" class="wb-cancel">返回</button></div>'
+      + '</div>';
+    document.body.appendChild(el);
+    $('wb-login-submit').addEventListener('click', doLogin);
+    $('wb-login-cancel').addEventListener('click', function () { hideLoginModal(); });
+    $('wb-login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
+    $('wb-login-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-login-password').focus(); } });
+  }
+  function showLoginModal() {
+    ensureLoginModal();
+    var m = $('wb-login-modal');
+    m.style.display = 'flex';
+    setText('wb-login-err', '');
+    var acc = $('wb-login-account');
+    if (acc && !acc.value && WB.account) acc.value = WB.account;
+    var pw = $('wb-login-password');
+    if (pw) pw.value = '';
+    if (acc && !acc.value) acc.focus(); else if (pw) pw.focus();
+  }
+  function hideLoginModal() { var m = $('wb-login-modal'); if (m) m.style.display = 'none'; }
+
+  var loggingIn = false;
+  function doLogin() {
+    if (loggingIn) return;
+    var account = ($('wb-login-account').value || '').trim();
+    var password = $('wb-login-password').value || '';
+    if (!account) { setText('wb-login-err', '請輸入帳號'); return; }
+    loggingIn = true;
+    setText('wb-login-err', '登入中…');
+    rpc('login', { account: account, password: password }).then(function (res) {
+      loggingIn = false;
+      if (!res.ok) {
+        setText('wb-login-err', '登入失敗：' + (res.error || 'unknown') + (res.reason != null ? ' (reason ' + res.reason + ')' : ''));
+        return;
+      }
+      WB.account = account;
+      WB.characters = res.characters || res.characterSlots || [];
+      WB.maxSlots = res.maxSlots || 6;
+      $('wb-login-password').value = '';
+      hideLoginModal();
+      showWhaleLoadSelect();
+      logSysSafe('<span class="text-emerald-300">已透過 whale-bridge 登入 Whale：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
+    });
+  }
+
+  // ── Character select (existing #load-select-panel visuals) ──────────────
+  function charForDisplaySlot(n) {
+    // display slot n is 1-based; Whale character list order == slot index
+    return WB.characters[n - 1] || null;
+  }
+  function whaleSummary(n) {
+    var c = charForDisplaySlot(n);
+    if (!c) return null;
+    return {
+      name: c.name || '',
+      cls: clsLabel(c.classType),
+      rawCls: clsKey(c.classType),
+      lv: c.level || 1,
+      gold: 0,
+      classic: false,
+      avatar: null,
+      enSeed: '',
+      roleFp: '',
+      pledge: c.clanName || '',
+      hp: c.maxHp || 0,
+      mhp: c.maxHp || 0,
+      mp: c.maxMp || 0,
+      mmp: c.maxMp || 0,
+      ac: (typeof c.ac === 'number' ? c.ac : ''),
+      base: { str: c.str, dex: c.dex, con: c.con, wis: c.wis, cha: c.cha, int: c.intel },
+      whale: true
+    };
+  }
+  function showWhaleLoadSelect() {
+    var main = $('main-menu');
+    var create = $('creation-panel');
+    var load = $('load-select-panel');
+    if (main) main.classList.add('hidden');
+    if (create) create.classList.add('hidden');
+    if (load) load.classList.remove('hidden');
+    _loadLastClickSlot = 0; _loadLastClickAt = 0;
+    _loadPage = 0;
+    _loadSelectedSlot = 1;
+    for (var i = 0; i < 4; i++) { if (charForDisplaySlot(i + 1)) { _loadSelectedSlot = i + 1; break; } }
+    renderLoadSelect();
+  }
+  function bridgeLoadEnterSelected() {
+    var c = charForDisplaySlot(_loadSelectedSlot);
+    if (!c) return;
+    _loadLastClickSlot = 0; _loadLastClickAt = 0;
+    currentSlot = _loadSelectedSlot;
+    enterWorld(c.slot != null ? c.slot : (_loadSelectedSlot - 1), c.name);
+  }
+  function bridgeLoadCreateSelected() {
+    var c = charForDisplaySlot(_loadSelectedSlot);
+    if (c) { alert('此 Whale 角色欄位已有角色（' + c.name + '）。'); return; }
+    if (WB.characters.length >= WB.maxSlots) { alert('Whale 角色欄位已滿（' + WB.maxSlots + '）。'); return; }
+    currentSlot = _loadSelectedSlot;
+    var load = $('load-select-panel');
+    if (load) load.classList.add('hidden');
+    showCreation();
+    prepareCreationForWhale();
+  }
+  function bridgeLoadDeleteSelected() {
+    alert('Whale 橋接模式不支援在此刪除角色（L1JGO-Whale 無對應封包）。');
+  }
+  function bridgeLoadImportSelected() { alert('Whale 橋接模式不使用本機存檔匯入；角色存檔在 Whale 伺服器。'); }
+  function bridgeLoadExportSelected() { alert('Whale 橋接模式不使用本機存檔匯出；角色存檔在 Whale 伺服器。'); }
+
+  // ── Character creation (existing #creation-panel visuals) ───────────────
+  function prepareCreationForWhale() {
+    // Use Whale's class stat tables (creation.lua) so the existing +/- UI
+    // produces values Whale's C_CreateChar validation accepts (total 75).
+    createBase = {
+      royal: Object.assign({}, WHALE_CREATE_BASE.royal),
+      knight: Object.assign({}, WHALE_CREATE_BASE.knight),
+      elf: Object.assign({}, WHALE_CREATE_BASE.elf),
+      mage: Object.assign({}, WHALE_CREATE_BASE.mage),
+      dark: Object.assign({}, WHALE_CREATE_BASE.dark),
+      dragon: Object.assign({}, WHALE_CREATE_BASE.dragon),
+      illusion: Object.assign({}, WHALE_CREATE_BASE.illusion),
+      warrior: { str: 16, dex: 13, con: 16, int: 10, wis: 7, cha: 8, pts: 5 }
+    };
+    var warriorBtn = $('btn-class-base-warrior');
+    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = 'Whale 伺服器不支援建立戰士（classType 0-6）'; }
+    var classicCtl = $('classic-mode-control');
+    if (classicCtl) classicCtl.style.display = 'none';
+    ensureNameInput();
+    updateCreateUI();
+  }
+  function ensureNameInput() {
+    if ($('wb-name-row')) return;
+    var panel = $('creation-panel');
+    if (!panel) return;
+    var row = document.createElement('div');
+    row.id = 'wb-name-row';
+    row.innerHTML = '<span>角色名稱</span><input id="wb-char-name" type="text" maxlength="12" autocomplete="off" placeholder="Whale 角色名">';
+    panel.appendChild(row);
+    positionNameRow();
+    window.addEventListener('resize', positionNameRow);
+  }
+  function positionNameRow() {
+    var row = $('wb-name-row'), panel = $('creation-panel'), btn = $('btn-start');
+    if (!row || !panel || !btn) return;
+    var pr = panel.getBoundingClientRect();
+    var br = btn.getBoundingClientRect();
+    if (!pr.width || !br.width) return;
+    // Place directly above the existing 開始遊戲 button, inside the panel.
+    row.style.left = Math.max(8, br.left - pr.left) + 'px';
+    row.style.top = Math.max(4, br.top - pr.top - 40) + 'px';
+  }
+  function bridgeAdjStat(s, v) {
+    if (!curCreate.cls || !createBase[curCreate.cls]) return;
+    var b = createBase[curCreate.cls];
+    var spent = curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha;
+    var left = b.pts - spent;
+    var capN = b[s] + b.pts;
+    if (v > 0 && left > 0 && (b[s] + curCreate[s]) < capN) curCreate[s]++;
+    else if (v < 0 && curCreate[s] > 0) curCreate[s]--;
+    updateCreateUI();
+  }
+  function bridgeSelectClassBase(base) {
+    if (base === 'warrior') { alert('Whale 伺服器不支援建立戰士角色（classType 上限 6）。'); return; }
+    if (typeof window.__wbOrigSelectClassBase === 'function') window.__wbOrigSelectClassBase(base);
+  }
+  var creating = false;
+  function bridgeStartGame() {
+    if (creating) return;
+    if (!curCreate.cls || !curCreate.rawCls) return;
+    var c = charForDisplaySlot(currentSlot);
+    if (c) { alert('此 Whale 角色欄位已有角色。'); return; }
+    var name = ($('wb-char-name') && $('wb-char-name').value || '').trim();
+    if (!name) { alert('請輸入角色名稱（Whale 建立角色必填）。'); var ni = $('wb-char-name'); if (ni) ni.focus(); return; }
+    var type = TYPE_BY_KEY[curCreate.cls];
+    if (type == null) { alert('此職業不支援 Whale 建立角色。'); return; }
+    var b = createBase[curCreate.cls];
+    var stats = {
+      str: b.str + curCreate.str, dex: b.dex + curCreate.dex, con: b.con + curCreate.con,
+      wis: b.wis + curCreate.wis, cha: b.cha + curCreate.cha, intel: b.int + curCreate.int
+    };
+    var spent = curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha;
+    if (spent !== b.pts) { alert('請將能力點數分配完畢（剩 ' + (b.pts - spent) + ' 點）。'); return; }
+    var sex = (curCreate.rawCls && curCreate.rawCls.indexOf('f_') === 0) ? 1 : 0;
+    creating = true;
+    var btn = $('btn-start'); if (btn) btn.disabled = true;
+    rpc('createCharacter', { name: name, cls: type, gender: sex, stats: stats }).then(function (res) {
+      if (!res.ok) {
+        creating = false; if (btn) btn.disabled = false;
+        var code = res.status;
+        var msg = res.error === 'create_rejected'
+          ? ({ 6: '角色名稱已存在', 9: '角色名稱無效', 21: '配點或職業不符合 Whale 規則' }[code] || ('Whale 拒絕建立角色（status ' + code + '）'))
+          : ('建立角色失敗：' + (res.error || 'unknown'));
+        alert(msg);
+        return null;
+      }
+      logSysSafe('<span class="text-emerald-300">Whale 已建立角色 ' + esc(name) + '（status=' + res.status + '）</span>');
+      return rpc('listCharacters', {}).then(function (lres) {
+        WB.characters = (lres.ok && lres.characters) ? lres.characters : WB.characters;
+        WB.maxSlots = lres.maxSlots || WB.maxSlots;
+        var idx = -1;
+        for (var i = 0; i < WB.characters.length; i++) { if (WB.characters[i].name === name) { idx = i; break; } }
+        if (idx < 0) {
+          creating = false; if (btn) btn.disabled = false;
+          alert('角色已建立但角色列表找不到 ' + name);
+          return null;
+        }
+        var slot = WB.characters[idx].slot != null ? WB.characters[idx].slot : idx;
+        currentSlot = slot + 1;
+        return enterWorld(slot, name).then(function () { creating = false; });
+      });
+    });
+  }
+
+  // ── Enter world / leave ─────────────────────────────────────────────────
+  function enterWorld(slot, name) {
+    var payload = {};
+    if (name) payload.charName = name;
+    if (slot != null) payload.slot = slot;
+    return rpc('selectCharacter', payload).then(function (res) {
+      if (!res.ok) {
+        alert('進入 Whale 世界失敗：' + (res.error || 'unknown'));
+        return;
+      }
+      WB.self = res.character || {};
+      WB.mapId = (res.world && res.world.mapId) || WB.self.mapId || 0;
+      WB.entities = {};
+      (res.entities || []).forEach(function (e) { if (e && e.id != null) WB.entities[String(e.id)] = e; });
+      WB.inventory = {};
+      (res.inventory || []).forEach(function (it) { if (it && it.objectId != null) WB.inventory[String(it.objectId)] = it; });
+      WB.skills = res.skills || [];
+      WB.targetUid = null;
+      WB.inWorld = true;
+      showBridgeGameScreen();
+      renderAll();
+      logSysSafe('<span class="text-emerald-300">已進入 Whale 世界：' + esc(WB.self.name || '') + ' @ map ' + WB.mapId + ' (' + WB.self.x + ',' + WB.self.y + ')</span>');
+    });
+  }
+
+  function showBridgeGameScreen() {
+    var cp = $('creation-panel'); if (cp) cp.classList.add('hidden');
+    var cs = $('creation-screen'); if (cs) cs.classList.add('hidden');
+    var gs = $('game-screen'); if (gs) gs.classList.remove('hidden');
+    document.body.classList.add('game-bg-dim');
+    if (typeof stopCreationFrameSfx === 'function') { try { stopCreationFrameSfx(); } catch (e) {} }
+    // Local single-player simulation must not run in bridge mode.
+    if (typeof state !== 'undefined' && state) state.running = false;
+    buildBridgeGameDom();
+    layoutWorld();
+    renderAll();
+  }
+
+  function buildBridgeGameDom() {
+    if ($('wb-world')) return;
+    var header = document.querySelector('#map-view-panel > .panel-header');
+    if (header) {
+      // Hide single-player-only header controls (they would drive local state).
+      ['btn-pandora-shortcut', 'btn-teleport', 'btn-return-town', 'btn-revive', 'btn-revive-inplace', 'map-category', 'map-select', 'pride-floor-indicator', 'merc-role-hint', 'siege-timer']
+        .forEach(function (id) { var e = $(id); if (e) e.style.display = 'none'; });
+      var title = header.querySelector('span');
+      if (title && !$('wb-title-tag')) {
+        var tag = document.createElement('span');
+        tag.id = 'wb-title-tag';
+        tag.className = 'text-sm font-normal';
+        tag.style.color = '#7dd3fc';
+        tag.style.fontSize = '12px';
+        tag.style.whiteSpace = 'nowrap';
+        tag.textContent = 'Whale 橋接';
+        title.appendChild(tag);
+      }
+      // Hide the now-empty control cluster so the header stays compact on 390px.
+      var ctl = header.querySelector(':scope > div');
+      if (ctl) ctl.style.display = 'none';
+    }
+    var town = $('town-view'); if (town) town.classList.add('hidden');
+    var battle = $('battle-view');
+    if (battle) {
+      battle.classList.remove('hidden');
+      battle.style.background = '#0b1118';
+      var ml = $('mob-list'); if (ml) ml.style.display = 'none';
+      var sb = $('status-icon-bar'); if (sb) sb.style.display = 'none';
+    }
+    var world = document.createElement('div');
+    world.id = 'wb-world';
+    world.innerHTML = '<div class="wb-grid"></div>'
+      + '<div id="wb-tokens"></div>'
+      + '<div id="wb-actionbar">'
+      +   '<span id="wb-map-label">M' + WB.mapId + '</span>'
+      +   '<span id="wb-pos-label" style="display:none"></span>'
+      +   '<span id="wb-target-label">目標：未選擇</span>'
+      +   '<button type="button" id="wb-btn-attack" disabled>攻擊</button>'
+      +   '<button type="button" id="wb-btn-save" class="wb-gold">存檔</button>'
+      +   '<button type="button" id="wb-btn-logout" class="wb-red">登出</button>'
+      + '</div>'
+      + '<div id="wb-hint">點擊空地移動 · 點 NPC 對話 · 點怪物選取後按「攻擊」或到「技能」分頁施放 · 點地面物品拾取</div>'
+      + '<div id="wb-dialog" style="display:none"></div>';
+    (battle || $('map-view-panel')).appendChild(world);
+    world.addEventListener('click', onWorldClick);
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(function () { if (WB.inWorld) layoutWorld(); });
+      var hdr = document.querySelector('#map-view-panel > .panel-header');
+      if (hdr) ro.observe(hdr);
+      var lr = $('log-row'); if (lr) ro.observe(lr);
+    }
+    $('wb-btn-attack').addEventListener('click', function () { doAttack(); });
+    $('wb-btn-save').addEventListener('click', function () { bridgeSaveGame(); });
+    $('wb-btn-logout').addEventListener('click', function () { leaveToLogin(); });
+    window.addEventListener('resize', layoutWorld);
+  }
+
+  // ── World rendering ─────────────────────────────────────────────────────
+  function layoutWorld() {
+    var world = $('wb-world');
+    if (!world) return;
+    var wr = world.getBoundingClientRect();
+    var W = wr.width, H = wr.height;
+    var mobile = window.innerWidth <= 768;
+    var header = document.querySelector('#map-view-panel > .panel-header');
+    var hb = header ? header.getBoundingClientRect().bottom : 60;
+    var logRow = $('log-row');
+    var lt = logRow ? logRow.getBoundingClientRect().top : H - 140;
+    var bar = $('wb-actionbar');
+    var barH = bar ? bar.getBoundingClientRect().height : 28;
+    var xMin = 0, xMax = W;
+    if (!mobile) {
+      var cl = $('col-left'), cr = $('col-right');
+      if (cl) xMin = Math.max(xMin, cl.getBoundingClientRect().right);
+      if (cr) xMax = Math.min(xMax, cr.getBoundingClientRect().left);
+      if (xMax - xMin < 260) { xMin = 0; xMax = W; }
+    }
+    var top = hb + barH + 10;
+    var bottom = lt - 8;
+    if (bottom - top < 160) { bottom = H - 120; }
+    var tag = $('wb-title-tag'); if (tag) tag.style.display = mobile ? 'none' : '';
+    var cx = Math.round((xMin + xMax) / 2);
+    var cy = Math.round((top + bottom) / 2);
+    var ts = mobile ? 34 : 44;
+    WB.metrics = { cx: cx, cy: cy, ts: ts, w: W, h: H, xMin: xMin, xMax: xMax, top: top, bottom: bottom };
+    world.style.setProperty('--wb-ts', ts + 'px');
+    var grid = world.querySelector('.wb-grid');
+    if (grid) {
+      grid.style.backgroundImage = 'linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)';
+      grid.style.backgroundSize = ts + 'px ' + ts + 'px';
+      grid.style.backgroundPosition = (cx % ts) + 'px ' + (cy % ts) + 'px';
+    }
+    if (bar) { bar.style.top = (hb + 6) + 'px'; }
+    var hint = $('wb-hint'); if (hint) hint.style.bottom = Math.max(4, H - lt + 4) + 'px';
+    renderWorld();
+  }
+  function posOf(e) {
+    var m = WB.metrics;
+    var sx = m.cx + (num(e.x) - num(WB.self.x)) * m.ts;
+    var sy = m.cy + (num(e.y) - num(WB.self.y)) * m.ts;
+    if (e.kind === 'item') { sx += m.ts * 0.7; sy += m.ts * 0.7; }
+    return { x: sx, y: sy };
+  }
+  function entityLabel(e) {
+    if (e.kind === 'npc') return e.displayName || e.name || ('NPC#' + e.id);
+    if (e.kind === 'item') return e.name || ('item#' + e.id);
+    if (e.kind === 'player') return e.name || ('player#' + e.id);
+    return e.name || (e.kind + '#' + e.id);
+  }
+  function renderWorld() {
+    var host = $('wb-tokens');
+    if (!host) return;
+    var m = WB.metrics;
+    var seen = {};
+    // Self token
+    var selfEl = host.querySelector('.wb-tok.wb-self');
+    if (!selfEl) {
+      selfEl = document.createElement('div');
+      selfEl.className = 'wb-tok wb-self';
+      selfEl.innerHTML = '<span class="wb-name"></span><span class="wb-sub"></span>';
+      host.appendChild(selfEl);
+    }
+    selfEl.style.left = m.cx + 'px';
+    selfEl.style.top = m.cy + 'px';
+    selfEl.querySelector('.wb-name').textContent = WB.self.name || '你';
+    selfEl.querySelector('.wb-sub').textContent = 'Lv.' + (WB.self.level || 1) + ' (' + WB.self.x + ',' + WB.self.y + ')';
+    selfEl.setAttribute('data-self', '1');
+    // Entity tokens
+    Object.keys(WB.entities).forEach(function (k) {
+      var e = WB.entities[k];
+      if (!e) return;
+      if (e.kind === 'player' && String(e.id) === String(WB.self.id)) return;
+      if (e.kind === 'object') return;
+      seen[k] = true;
+      var el = host.querySelector('.wb-tok[data-entity-id="' + k + '"]');
+      if (!el) {
+        el = document.createElement('div');
+        el.setAttribute('data-entity-id', k);
+        el.innerHTML = '<span class="wb-name"></span><span class="wb-sub"></span><span class="wb-hp" style="display:none"><i></i></span>';
+        host.appendChild(el);
+      }
+      var kind = e.kind || 'npc';
+      var cls = 'wb-tok wb-' + (kind === 'npc' ? (e.isMonster ? 'mob' : 'npc') : kind);
+      if (e.status === 8 || e.dead) cls += ' wb-dead';
+      if (WB.targetUid != null && String(WB.targetUid) === k) cls += ' wb-target';
+      el.className = cls;
+      var p = posOf(e);
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+      el.querySelector('.wb-name').textContent = entityLabel(e);
+      var sub = '';
+      if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
+      else if (e.kind === 'item') sub = '×' + num(e.count);
+      else if (e.kind === 'npc') sub = 'NPC';
+      else if (e.kind === 'player') sub = '玩家';
+      el.querySelector('.wb-sub').textContent = sub;
+      var hp = el.querySelector('.wb-hp');
+      if (e.kind === 'npc' && e.isMonster && e.hpRatio != null && e.status !== 8) {
+        hp.style.display = 'block';
+        hp.firstChild.style.width = Math.max(0, Math.min(100, num(e.hpRatio))) + '%';
+      } else { hp.style.display = 'none'; }
+    });
+    Array.prototype.slice.call(host.querySelectorAll('.wb-tok[data-entity-id]')).forEach(function (el) {
+      if (!seen[el.getAttribute('data-entity-id')]) el.remove();
+    });
+  }
+  function tokenPos(id) {
+    if (String(id) === String(WB.self.id)) return { x: WB.metrics.cx, y: WB.metrics.cy };
+    var e = WB.entities[String(id)];
+    if (e) return posOf(e);
+    return { x: WB.metrics.cx, y: WB.metrics.cy };
+  }
+  function tokenEl(id) {
+    if (String(id) === String(WB.self.id)) return $('wb-tokens') && $('wb-tokens').querySelector('.wb-tok.wb-self');
+    var host = $('wb-tokens');
+    return host && host.querySelector('.wb-tok[data-entity-id="' + id + '"]');
+  }
+  function pulse(id, cls, ms) {
+    var el = tokenEl(id);
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    setTimeout(function () { try { el.classList.remove(cls); } catch (e) {} }, ms || 400);
+  }
+  function floatText(x, y, text, cls) {
+    var host = $('wb-tokens');
+    if (!host) return;
+    var d = document.createElement('div');
+    d.className = 'wb-float ' + (cls || '');
+    d.textContent = text;
+    d.style.left = x + 'px';
+    d.style.top = y + 'px';
+    host.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
+  }
+  function ring(x, y) {
+    var host = $('wb-tokens');
+    if (!host) return;
+    var d = document.createElement('div');
+    d.className = 'wb-ring';
+    d.style.left = x + 'px';
+    d.style.top = y + 'px';
+    host.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 600);
+  }
+  function nameOf(id) {
+    if (String(id) === String(WB.self.id)) return WB.self.name || '你';
+    var e = WB.entities[String(id)];
+    return e ? entityLabel(e) : ('#' + id);
+  }
+  function isMonsterId(id) {
+    if (String(id) === String(WB.self.id)) return false;
+    var e = WB.entities[String(id)];
+    return !!(e && e.kind === 'npc' && e.isMonster);
+  }
+
+  // ── HUD ─────────────────────────────────────────────────────────────────
+  function adena() {
+    var total = 0;
+    Object.keys(WB.inventory).forEach(function (k) {
+      var it = WB.inventory[k];
+      if (!it) return;
+      if (/金幣|adena/i.test(it.name || '')) total += num(it.count);
+    });
+    return total;
+  }
+  function setBar(fillId, textId, cur, max, unit) {
+    var pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+    var f = $(fillId); if (f) f.style.width = pct + '%';
+    setText(textId, cur + '/' + max + (unit || ''));
+  }
+  function renderHud() {
+    var s = WB.self;
+    setText('st-class', s.name || '');
+    setText('st-classname', clsLabel(s.classType));
+    setText('st-lv', s.level != null ? s.level : '');
+    setText('st-gold', adena());
+    setText('st-ac', s.ac != null ? s.ac : '');
+    setText('st-mr', s.mr != null ? s.mr : '');
+    setBar('bar-hp', 'txt-hp', num(s.hp), num(s.maxHp));
+    setBar('bar-mp', 'txt-mp', num(s.mp), num(s.maxMp));
+    var expBar = $('bar-exp'); if (expBar) expBar.style.width = '0%';
+    setText('txt-exp', 'EXP ' + num(s.exp));
+    setBar('mv-hp-fill', 'mv-hp-txt', num(s.hp), num(s.maxHp));
+    setBar('mv-mp-fill', 'mv-mp-txt', num(s.mp), num(s.maxMp));
+    var _mob = window.innerWidth <= 768;
+    var _pos = '(' + (s.x != null ? s.x : '?') + ',' + (s.y != null ? s.y : '?') + ')';
+    setText('status-alerts', _mob ? '' : ('Map ' + WB.mapId + ' ' + _pos));
+    setText('wb-map-label', 'M' + WB.mapId + (_mob ? ' ' + _pos : ''));
+    var _pl = $('wb-pos-label'); if (_pl) _pl.style.display = 'none';
+    var cb = $('classic-badge'); if (cb) cb.classList.add('hidden');
+    var vb = $('victory-badge'); if (vb) vb.classList.add('hidden');
+  }
+  function renderAll() {
+    renderHud();
+    layoutWorld();
+    renderWorld();
+    renderTargetBar();
+    renderStatsTab();
+    renderSkillTab();
+    renderItemsTab();
+  }
+  function renderTargetBar() {
+    var lbl = $('wb-target-label');
+    var btn = $('wb-btn-attack');
+    var e = WB.targetUid != null ? WB.entities[String(WB.targetUid)] : null;
+    if (e) {
+      lbl.textContent = '目標：' + entityLabel(e) + (e.hpRatio != null ? ' (HP ' + e.hpRatio + '%)' : '') + (e.status === 8 ? ' [死亡]' : '');
+      btn.disabled = (e.status === 8);
+    } else {
+      lbl.textContent = '目標：未選擇';
+      btn.disabled = true;
+    }
+  }
+
+  // ── Tabs (right column) in bridge mode ──────────────────────────────────
+  var BRIDGE_TABS = ['stats', 'equip', 'skill', 'weapons', 'armors', 'items', 'audit', 'pvp', 'clan', 'automation'];
+  function bridgeSwitchTab(t, btn) {
+    var panel = $('tab-content-panel');
+    if (panel) panel.classList.remove('hidden');
+    if (btn && btn.parentElement) {
+      Array.prototype.slice.call(btn.parentElement.children).forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      Array.prototype.slice.call(btn.parentElement.querySelectorAll('[aria-expanded]')).forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    BRIDGE_TABS.forEach(function (id) { var e = $('tab-' + id); if (e) e.classList.add('hidden'); });
+    var el = $('tab-' + t);
+    if (el) el.classList.remove('hidden');
+    if (t === 'stats') renderStatsTab();
+    if (t === 'skill') renderSkillTab();
+    if (t === 'items') renderItemsTab();
+    if (t === 'audit') renderAuditTab();
+    if (t === 'equip' || t === 'weapons' || t === 'armors') renderUnsupportedTab('tab-' + t, '裝備穿脫／裝備簿尚未接入 Whale（Whale 邊界：未驗裝備穿脫）。');
+    if (t === 'pvp' || t === 'clan' || t === 'automation') renderUnsupportedTab('tab-' + t, '此單機功能未接入 Whale 橋接模式。');
+  }
+  function renderUnsupportedTab(id, msg) {
+    var el = $(id);
+    if (!el) return;
+    el.innerHTML = '<div class="wb-tab-note">' + esc(msg) + '</div>';
+  }
+  var DT_UNKNOWN = ['dt-mdmg', 'dt-mhit', 'dt-mcrit-p', 'dt-mcritdmg', 'dt-rdmg', 'dt-rhit', 'dt-rcrit-p', 'dt-rcritdmg', 'dt-er', 'dt-hpr', 'dt-potion', 'dt-dr', 'dt-movespeed', 'dt-spd', 'dt-mgdmg', 'dt-mhit-mag', 'dt-mcrit', 'dt-mgcritdmg', 'dt-mpr', 'dt-mpreduce', 'dt-mpkill', 'dt-edmg', 'dt-ehit', 'dt-buffs'];
+  function renderStatsTab() {
+    var s = WB.self;
+    if (!s || !WB.inWorld) return;
+    var map = {
+      'dt-str': s.str, 'dt-dex': s.dex, 'dt-con': s.con, 'dt-int': s.intel, 'dt-wis': s.wis, 'dt-cha': s.cha,
+      'dt-sp': s.sp, 'dt-mr': s.mr, 'dt-resnone': s.lawful, 'dt-resfire': s.fire, 'dt-reswater': s.water, 'dt-reswind': s.wind, 'dt-researth': s.earth
+    };
+    Object.keys(map).forEach(function (id) { setText(id, map[id] != null ? map[id] : '—'); });
+    DT_UNKNOWN.forEach(function (id) { setText(id, '—'); });
+  }
+  function renderSkillTab() {
+    var el = $('tab-skill');
+    if (!el) return;
+    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入 Whale 世界。</div>'; return; }
+    var list = WB.skills || [];
+    var html = '<div class="wb-section-title">Whale 技能（S_AddSkill 解碼，共 ' + list.length + ' 個）</div>';
+    if (!list.length) html += '<div class="wb-tab-note">此角色在 Whale 沒有已學技能。</div>';
+    list.forEach(function (sk) {
+      html += '<div class="wb-row" data-skill-id="' + sk.id + '">'
+        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(sk.name || ('Skill #' + sk.id)) + '</span>'
+        + '<span class="wb-row-sub">id ' + sk.id + ' · MP ' + (sk.mpConsume != null ? sk.mpConsume : '?') + ' · ' + esc(sk.target || '') + '</span></div>'
+        + '<button type="button" class="wb-gold wb-cast-btn" data-skill-id="' + sk.id + '">施放</button></div>';
+    });
+    el.innerHTML = html;
+    Array.prototype.slice.call(el.querySelectorAll('.wb-cast-btn')).forEach(function (b) {
+      b.addEventListener('click', function () { doCastSkill(num(b.getAttribute('data-skill-id'))); });
+    });
+  }
+  function renderItemsTab() {
+    var el = $('tab-items');
+    if (!el) return;
+    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入 Whale 世界。</div>'; return; }
+    var items = Object.keys(WB.inventory).map(function (k) { return WB.inventory[k]; }).filter(Boolean);
+    items.sort(function (a, b) { return num(a.objectId) - num(b.objectId); });
+    var html = '<div class="wb-section-title">Whale 背包（S_InvList / S_AddItem，共 ' + items.length + ' 項）</div>';
+    if (!items.length) html += '<div class="wb-tab-note">背包是空的。</div>';
+    items.forEach(function (it) {
+      html += '<div class="wb-row" data-object-id="' + it.objectId + '">'
+        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(it.name || ('Item #' + it.objectId)) + '</span>'
+        + '<span class="wb-row-sub">objectId ' + it.objectId + ' · count ' + num(it.count) + ' · descId ' + num(it.descId) + '</span></div>'
+        + '<button type="button" class="wb-drop-btn" data-object-id="' + it.objectId + '">丟棄1</button></div>';
+    });
+    el.innerHTML = html;
+    Array.prototype.slice.call(el.querySelectorAll('.wb-drop-btn')).forEach(function (b) {
+      b.addEventListener('click', function () { doDropItem(num(b.getAttribute('data-object-id')), 1); });
+    });
+  }
+  function renderAuditTab() {
+    var el = $('tab-audit');
+    if (!el) return;
+    var s = WB.self || {};
+    el.innerHTML = '<div class="wb-section-title">Whale 橋接狀態</div>'
+      + '<div class="wb-tab-note">帳號：' + esc(WB.account) + '<br>角色：' + esc(s.name || '') + '（' + esc(clsLabel(s.classType)) + '）'
+      + '<br>位置：map ' + WB.mapId + ' (' + s.x + ',' + s.y + ')<br>HP ' + s.hp + '/' + s.maxHp + ' · MP ' + s.mp + '/' + s.maxMp + ' · EXP ' + num(s.exp)
+      + '<br>金幣 ' + adena() + ' · 背包 ' + Object.keys(WB.inventory).length + ' 項</div>'
+      + '<div class="wb-row"><span class="wb-row-main"><span class="wb-row-name">Whale 存檔（斷線存檔→重連讀回）</span><span class="wb-row-sub">saveGame RPC</span></span>'
+      + '<button type="button" class="wb-gold" id="wb-tab-save">存檔</button></div>';
+    var b = $('wb-tab-save'); if (b) b.addEventListener('click', function () { bridgeSaveGame(); });
+  }
+
+  // ── Actions (forwarded to Whale via bridge) ─────────────────────────────
+  function onWorldClick(ev) {
+    if (!WB.inWorld) return;
+    if (ev.target.closest && ev.target.closest('#wb-dialog, #wb-actionbar')) return;
+    var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
+    if (tok) {
+      if (tok.getAttribute('data-self')) return;
+      var id = tok.getAttribute('data-entity-id');
+      var e = WB.entities[String(id)];
+      if (!e) return;
+      if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
+      if (e.kind === 'npc') {
+        if (e.isMonster) { selectTarget(num(e.id)); }
+        else { doInteractNpc(num(e.id)); }
+      }
+      return;
+    }
+    var world = $('wb-world');
+    var rect = world.getBoundingClientRect();
+    var m = WB.metrics;
+    var dx = ev.clientX - rect.left - m.cx;
+    var dy = ev.clientY - rect.top - m.cy;
+    var tx = num(WB.self.x) + Math.round(dx / m.ts);
+    var ty = num(WB.self.y) + Math.round(dy / m.ts);
+    if (tx === num(WB.self.x) && ty === num(WB.self.y)) return;
+    doMoveTo(tx, ty);
+  }
+  function selectTarget(id) {
+    WB.targetUid = id;
+    renderWorld();
+    renderTargetBar();
+    logSysSafe('已選取目標：' + esc(nameOf(id)));
+  }
+  function doMoveTo(tx, ty) {
+    if (WB.moving) { logSysSafe('移動中，請稍候…'); return; }
+    WB.moving = true;
+    rpc('moveTo', { x: tx, y: ty, map: WB.mapId }).then(function (res) {
+      WB.moving = false;
+      if (!res.ok) { logSysSafe('<span class="text-red-300">移動失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
+      if (res.character) {
+        WB.self.x = res.character.x; WB.self.y = res.character.y;
+        WB.self.heading = res.character.heading;
+      }
+      renderHud(); renderWorld();
+      logSysSafe('移動至 (' + WB.self.x + ',' + WB.self.y + ') · 步數 ' + res.steps + (res.reached ? ' · 已到達' : '') + (res.rejected ? ' · Whale 拒絕並校正位置' : ''));
+    });
+  }
+  function doInteractNpc(npcId) {
+    rpc('interactNpc', { npcId: npcId }).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="text-amber-300">NPC 無回應：' + esc(res.error || 'unknown') + '</span>'); return; }
+      var name = (res.npc && (res.npc.displayName || res.npc.name)) || nameOf(npcId);
+      var dialog = res.dialog;
+      var body = '';
+      if (dialog) {
+        body = 'htmlId: ' + (dialog.htmlId || '') + '\n' + (dialog.data && dialog.data.length ? dialog.data.join('\n') : '(data 為空)');
+        showDialog(name, body);
+        logSysSafe('<span class="text-emerald-300">NPC 對話：' + esc(name) + ' → S_HYPERTEXT htmlId=' + esc(dialog.htmlId) + '</span>');
+      } else {
+        logSysSafe('<span class="text-emerald-300">NPC 互動：' + esc(name) + '（Whale 已回應）</span>');
+      }
+    });
+  }
+  function showDialog(title, body) {
+    var d = $('wb-dialog');
+    if (!d) return;
+    d.innerHTML = '<h3>' + esc(title) + '</h3><div class="wb-dlg-body">' + esc(body) + '</div><button type="button" class="wb-dlg-close">關閉</button>';
+    d.style.display = 'block';
+    d.querySelector('.wb-dlg-close').addEventListener('click', function () { d.style.display = 'none'; });
+  }
+  function doAttack() {
+    var id = WB.targetUid;
+    if (id == null) return;
+    var e = WB.entities[String(id)];
+    if (!e) return;
+    rpc('attackMob', { mobUid: num(id) }).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="text-amber-300">攻擊未成立：' + esc(res.error || 'unknown') + '</span>'); return; }
+      var ce = res.combatEvent || {};
+      if (res.character) { WB.self = Object.assign(WB.self, res.character); renderHud(); }
+      if (ce.targetDead) {
+        var t = WB.entities[String(id)];
+        if (t) t.status = 8;
+        if (String(WB.targetUid) === String(id)) WB.targetUid = null;
+      }
+      renderWorld(); renderTargetBar();
+    });
+  }
+  function doCastSkill(skillId) {
+    var sk = null;
+    for (var i = 0; i < WB.skills.length; i++) { if (num(WB.skills[i].id) === num(skillId)) sk = WB.skills[i]; }
+    var payload = { skillId: num(skillId) };
+    if (WB.targetUid != null) payload.targetUid = num(WB.targetUid);
+    if (sk && sk.target === 'attack' && WB.targetUid == null) {
+      logSysSafe('<span class="text-amber-300">請先點選一隻怪物作為目標，再施放 ' + esc(sk.name) + '。</span>');
+      return;
+    }
+    rpc('castSkill', payload).then(function (res) {
+      if (!res.ok) {
+        logSysSafe('<span class="text-amber-300">技能未成立：' + esc(res.error || 'unknown') + '（MP ' + num(WB.self.mp) + '/' + num(WB.self.maxMp) + '）</span>');
+        return;
+      }
+      if (res.character) WB.self = Object.assign(WB.self, res.character);
+      renderHud();
+      logCombatSafe('施放 <b>' + esc(sk ? sk.name : ('Skill#' + skillId)) + '</b>：Whale 回報 MP ' + res.mpBefore + '→' + res.mp + '（消耗 ' + res.mpConsumed + '），傷害 ' + res.damage + '，效果 ' + (res.effects ? res.effects.length : 0) + ' 筆', 'skill', 'player');
+      logSysSafe('技能回饋：MP ' + res.mpBefore + '→' + res.mp + '（-' + res.mpConsumed + '）· 傷害 ' + res.damage);
+      if (res.messages && res.messages.length) {
+        res.messages.forEach(function (m) { logSysSafe('Whale 系統訊息：#' + m.msgId + ' ' + esc((m.args || []).join(' '))); });
+      }
+    });
+  }
+  function doDropItem(objectId, count) {
+    rpc('dropItem', { itemId: num(objectId), count: count || 1 }).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="text-amber-300">丟棄失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
+      logSysSafe('已向 Whale 送出丟棄（objectId ' + objectId + ' ×' + (count || 1) + '）；等待 Whale 地面物品封包。');
+    });
+  }
+  function doPickUpDrop(dropUid) {
+    rpc('pickUpDrop', { dropUid: num(dropUid) }).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="text-amber-300">拾取失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
+      logSysSafe('<span class="text-emerald-300">已拾取 Whale 地面物品：' + esc((res.item && res.item.name) || ('#' + dropUid)) + '（' + esc(res.item && res.item.objectId) + '）</span>');
+    });
+  }
+  function bridgeSaveGame() {
+    logSysSafe('Whale 存檔中（斷線存檔→重連讀回）…');
+    return rpc('saveGame', {}).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="text-red-300">Whale 存檔失敗：' + esc(res.error || 'unknown') + '</span>'); return res; }
+      if (res.character) WB.self = res.character;
+      if (res.inventory) {
+        WB.inventory = {};
+        res.inventory.forEach(function (it) { if (it && it.objectId != null) WB.inventory[String(it.objectId)] = it; });
+      }
+      if (res.entities) {
+        WB.entities = {};
+        res.entities.forEach(function (e) { if (e && e.id != null) WB.entities[String(e.id)] = e; });
+      }
+      if (res.skills) WB.skills = res.skills;
+      WB.mapId = WB.self.mapId || WB.mapId;
+      renderAll();
+      logSysSafe('<span class="text-emerald-300">Whale 存檔完成（' + esc(res.savedAt) + '）：位置 (' + WB.self.x + ',' + WB.self.y + ') · EXP ' + num(WB.self.exp) + ' · MP ' + WB.self.mp + '/' + WB.self.maxMp + ' · 金幣 ' + adena() + '</span>');
+      return res;
+    });
+  }
+  function leaveToLogin() {
+    rpc('logout', {}).then(function (res) {
+      WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
+      var gs = $('game-screen'); if (gs) gs.classList.add('hidden');
+      var cs = $('creation-screen'); if (cs) cs.classList.remove('hidden');
+      var main = $('main-menu'); if (main) main.classList.add('hidden');
+      var cp = $('creation-panel'); if (cp) cp.classList.add('hidden');
+      var load = $('load-select-panel'); if (load) load.classList.add('hidden');
+      document.body.classList.remove('game-bg-dim');
+      if ($('wb-dialog')) $('wb-dialog').style.display = 'none';
+      logSysSafe('已登出 Whale（' + esc(res && res.loggedOut ? 'C_Quit + 斷線存檔' : 'done') + '），請重新登入。');
+      showLoginModal();
+    });
+  }
+
+  // ── Push events from Whale (via bridge) ─────────────────────────────────
+  function onEvent(name, d) {
+    d = d || {};
+    WB.events.push({ event: name, data: d, at: Date.now() });
+    if (WB.events.length > 400) WB.events.shift();
+    if (!WB.active) return;
+    switch (name) {
+      case 'status': {
+        var s = WB.self;
+        ['id', 'level', 'exp', 'str', 'intel', 'wis', 'dex', 'con', 'cha', 'hp', 'maxHp', 'mp', 'maxMp', 'ac', 'lawful', 'fire', 'water', 'wind', 'earth'].forEach(function (k) {
+          if (d[k] !== undefined) s[k] = d[k];
+        });
+        if (WB.inWorld) { renderHud(); renderStatsTab(); }
+        break;
+      }
+      case 'hp': {
+        WB.self.hp = d.hp; WB.self.maxHp = d.maxHp;
+        var prevHp = WB.self._lastHp;
+        if (WB.inWorld && prevHp != null && num(d.hp) < num(prevHp)) floatText(WB.metrics.cx, WB.metrics.cy - 18, '-' + (num(prevHp) - num(d.hp)), 'wb-dmg');
+        WB.self._lastHp = d.hp;
+        if (WB.inWorld) renderHud();
+        break;
+      }
+      case 'mp': {
+        var prevMp = WB.self._lastMp;
+        WB.self.mp = d.mp; WB.self.maxMp = d.maxMp;
+        if (WB.inWorld && prevMp != null && num(d.mp) !== num(prevMp)) floatText(WB.metrics.cx, WB.metrics.cy - 34, 'MP ' + d.mp + '/' + d.maxMp, 'wb-mp');
+        WB.self._lastMp = d.mp;
+        if (WB.inWorld) renderHud();
+        break;
+      }
+      case 'exp': {
+        WB.self.level = d.level; WB.self.exp = d.exp;
+        if (WB.inWorld) { renderHud(); renderStatsTab(); }
+        break;
+      }
+      case 'world': {
+        WB.mapId = d.mapId; WB.self.mapId = d.mapId;
+        if (WB.inWorld) renderHud();
+        break;
+      }
+      case 'entity': {
+        if (d.id == null) break;
+        var k = String(d.id);
+        WB.entities[k] = Object.assign(WB.entities[k] || {}, d);
+        if (String(d.id) === String(WB.self.id)) {
+          if (d.x != null) WB.self.x = d.x;
+          if (d.y != null) WB.self.y = d.y;
+          if (d.heading != null) WB.self.heading = d.heading;
+        }
+        if (WB.inWorld) { renderWorld(); renderTargetBar(); }
+        break;
+      }
+      case 'removeEntity': {
+        if (d.id != null) {
+          delete WB.entities[String(d.id)];
+          if (String(WB.targetUid) === String(d.id)) WB.targetUid = null;
+          if (WB.inWorld) { renderWorld(); renderTargetBar(); }
+        }
+        break;
+      }
+      case 'move': {
+        var e = WB.entities[String(d.id)];
+        if (e) { e.x = d.x; e.y = d.y; e.heading = d.heading; }
+        if (String(d.id) === String(WB.self.id)) { WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading; if (WB.inWorld) renderHud(); }
+        if (WB.inWorld) renderWorld();
+        break;
+      }
+      case 'heading': {
+        var he = WB.entities[String(d.id)];
+        if (he) he.heading = d.heading;
+        if (String(d.id) === String(WB.self.id)) WB.self.heading = d.heading;
+        break;
+      }
+      case 'selfMove': {
+        if (!WB.inWorld) break;
+        WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
+        renderHud(); renderWorld();
+        if (d.rejected) logSysSafe('<span class="text-amber-300">Whale 拒絕該步移動，已採用 Whale 校正座標 (' + d.x + ',' + d.y + ')。</span>');
+        break;
+      }
+      case 'hpMeter': {
+        var me = WB.entities[String(d.id)];
+        if (me) me.hpRatio = d.ratio;
+        if (WB.inWorld) { renderWorld(); renderTargetBar(); }
+        break;
+      }
+      case 'attack': {
+        if (!WB.inWorld) break;
+        var atk = String(d.attackerId), tgt = String(d.targetId);
+        pulse(d.attackerId, 'wb-lunge', 320);
+        pulse(d.targetId, 'wb-hit', 360);
+        var tp = tokenPos(d.targetId);
+        floatText(tp.x, tp.y - 12, '-' + num(d.damage), 'wb-dmg');
+        var selfAtk = atk === String(WB.self.id);
+        var tname = nameOf(d.targetId);
+        logCombatSafe((selfAtk ? '<b>你</b>' : '<b>' + esc(nameOf(d.attackerId)) + '</b>') + (d.actionId === 18 ? ' 以技能' : ' 攻擊') + ' <b>' + esc(tname) + '</b>，造成 <b>' + num(d.damage) + '</b> 點傷害 <span style="opacity:.6">(Whale S_Attack action=' + d.actionId + ' seq=' + (d.seq != null ? d.seq : '') + ')</span>', selfAtk ? (d.actionId === 18 ? 'skill' : 'player') : 'enemy', selfAtk ? 'player' : 'enemy');
+        break;
+      }
+      case 'rangeSkill': {
+        if (!WB.inWorld) break;
+        pulse(d.casterId, 'wb-cast', 480);
+        var cp0 = tokenPos(d.casterId);
+        ring(cp0.x, cp0.y);
+        var casterIsSelf = String(d.casterId) === String(WB.self.id);
+        (d.targets || []).forEach(function (t) {
+          pulse(t.id, 'wb-hit', 360);
+          var p = tokenPos(t.id);
+          ring(p.x, p.y);
+          if (t.hit || num(t.damage) > 0) floatText(p.x, p.y - 12, '-' + num(t.damage), 'wb-dmg');
+          logCombatSafe((casterIsSelf ? '<b>你</b>' : '<b>' + esc(nameOf(d.casterId)) + '</b>') + ' 的技能命中 <b>' + esc(nameOf(t.id)) + '</b>：<b>' + num(t.damage) + '</b> 點傷害 <span style="opacity:.6">(Whale S_RangeSkill gfx=' + (d.gfx != null ? d.gfx : '') + ')</span>', casterIsSelf ? 'skill' : 'enemy', casterIsSelf ? 'player' : 'enemy');
+        });
+        break;
+      }
+      case 'action': {
+        var ae = WB.entities[String(d.id)];
+        if (num(d.action) === 8) {
+          if (ae) { ae.status = 8; }
+          pulse(d.id, 'wb-hit', 500);
+          if (WB.inWorld) { renderWorld(); renderTargetBar(); }
+          logSysSafe('Whale S_DoActionGFX：' + esc(nameOf(d.id)) + ' 死亡（action=8）');
+        }
+        break;
+      }
+      case 'effect': {
+        if (!WB.inWorld) break;
+        var ep = tokenPos(d.id);
+        ring(ep.x, ep.y);
+        break;
+      }
+      case 'skillList': {
+        if (d.skills && d.skills.length) {
+          // bridge already merges cumulative skill lists into session snapshot; keep latest push list
+          if (d.mask) WB.skills = d.skills; else WB.skills = WB.skills.concat(d.skills);
+        }
+        if (WB.inWorld) renderSkillTab();
+        break;
+      }
+      case 'inventory': {
+        if (Array.isArray(d.items)) {
+          WB.inventory = {};
+          d.items.forEach(function (it) { if (it && it.objectId != null) WB.inventory[String(it.objectId)] = it; });
+        }
+        if (WB.inWorld) { renderHud(); renderItemsTab(); }
+        break;
+      }
+      case 'itemAdd': {
+        if (d.item && d.item.objectId != null) WB.inventory[String(d.item.objectId)] = d.item;
+        if (WB.inWorld) { renderHud(); renderItemsTab(); }
+        break;
+      }
+      case 'itemRemove': {
+        if (d.id != null) delete WB.inventory[String(d.id)];
+        if (WB.inWorld) { renderHud(); renderItemsTab(); }
+        break;
+      }
+      case 'itemCount': {
+        var ik = String(d.id);
+        if (!WB.inventory[ik]) WB.inventory[ik] = { objectId: d.id };
+        WB.inventory[ik].count = d.count;
+        if (d.name) WB.inventory[ik].name = d.name;
+        if (WB.inWorld) { renderHud(); renderItemsTab(); }
+        break;
+      }
+      case 'hypertext': {
+        var hn = nameOf(d.npcId);
+        var body = 'htmlId: ' + (d.htmlId || '') + '\n' + ((d.data && d.data.length) ? d.data.join('\n') : '(data 為空)');
+        if (WB.inWorld) showDialog(hn, body);
+        break;
+      }
+      case 'serverMessage': {
+        if (WB.inWorld) logSysSafe('Whale 系統訊息：#' + d.msgId + (d.args && d.args.length ? ' [' + esc(d.args.join(' ')) + ']' : ''));
+        break;
+      }
+      case 'redMessage': {
+        if (WB.inWorld) logSysSafe('<span class="text-red-300">Whale 訊息：#' + d.msgId + (d.args && d.args.length ? ' [' + esc(d.args.join(' ')) + ']' : '') + '</span>');
+        break;
+      }
+      case 'chat': {
+        if (WB.inWorld) {
+          var who = String(d.senderId) === String(WB.self.id) ? '我' : ('玩家#' + d.senderId);
+          logWorldSafe('<span class="wc-sys"><b>' + esc(who) + '：</b>' + esc(d.text || '') + '</span>');
+        }
+        break;
+      }
+      case 'globalChat': {
+        if (WB.inWorld) logWorldSafe('<span class="wc-sys">[世界] ' + esc(d.text || '') + '</span>');
+        break;
+      }
+      case 'npcSay': {
+        if (WB.inWorld) logWorldSafe('<span class="wc-sys"><b>' + esc(nameOf(d.npcId)) + '：</b>' + esc(d.text || '') + '</span>');
+        break;
+      }
+      case 'npcShout': {
+        if (WB.inWorld) logWorldSafe('<span class="wc-sys"><b>' + esc(nameOf(d.id)) + '：</b>' + esc(d.text || '') + '</span>');
+        break;
+      }
+      case 'magicStatus': case 'abilityScores': {
+        if (d.sp !== undefined) WB.self.sp = d.sp;
+        if (d.mr !== undefined) WB.self.mr = d.mr;
+        if (d.ac !== undefined) WB.self.ac = d.ac;
+        if (WB.inWorld) renderHud();
+        break;
+      }
+      case 'kicked': {
+        WB.inWorld = false;
+        logSysSafe('<span class="text-red-300">Whale 已中斷連線（kicked）。</span>');
+        break;
+      }
+    }
+  }
+
+  // ── Hooks / overrides ───────────────────────────────────────────────────
+  function installHooks() {
+    window.__wbOrigSelectClassBase = window.selectClassBase;
+    window.openLoadSelect = function () {
+      if (!WB.characters || !WB.characters.length) {
+        // Need a Whale login session first; show modal over the existing menu.
+        showLoginModal();
+        return;
+      }
+      showWhaleLoadSelect();
+    };
+    window.slotSummary = function (n) { return whaleSummary(n); };
+    window.updateLoadInfo = (function (orig) {
+      return function () {
+        orig();
+        ['load-btn-import', 'load-btn-export', 'load-btn-delete'].forEach(function (id) { var e = $(id); if (e) e.classList.add('hidden'); });
+        var info = $('load-info-pledge');
+        if (info && WB.characters.length) info.innerText = 'Whale 伺服器角色';
+      };
+    })(window.updateLoadInfo);
+    window.loadEnterSelected = bridgeLoadEnterSelected;
+    window.loadCreateSelected = bridgeLoadCreateSelected;
+    window.loadDeleteSelected = bridgeLoadDeleteSelected;
+    window.loadImportSelected = bridgeLoadImportSelected;
+    window.loadExportSelected = bridgeLoadExportSelected;
+    window.startGame = bridgeStartGame;
+    window.selectClassBase = bridgeSelectClassBase;
+    window.adjStat = bridgeAdjStat;
+    window.returnToCharacterSelect = function () { leaveToLogin(); return true; };
+    window.switchTab = bridgeSwitchTab;
+    window.worldChannelAsk = function () {
+      var inp = $('world-input');
+      var text = inp ? (inp.value || '').trim() : '';
+      if (!text) return;
+      if (inp) inp.value = '';
+      rpc('chat', { text: text, chatType: 0 }).then(function (res) {
+        if (!res.ok) logWorldSafe('<span class="wc-sys">送出失敗：' + esc(res.error || 'unknown') + '</span>');
+      });
+    };
+    window.saveGame = function () { return bridgeSaveGame(); };
+    window.openCollectionPanel = function () { logSysSafe('收藏功能未接入 Whale 橋接模式。'); };
+    window.openAutoSellRules = function () { logSysSafe('自動販賣未接入 Whale 橋接模式。'); };
+    window.openPandoraShortcut = function () { logSysSafe('黑市（單機）未接入 Whale 橋接模式。'); };
+    window.returnToTown = function () { logSysSafe('回村（單機）未接入 Whale 橋接模式；請用 Whale 傳送 NPC。'); };
+    window.playerTeleport = function () { logSysSafe('瞬移（單機）未接入 Whale 橋接模式。'); };
+    window.revive = function () { logSysSafe('復活（單機）未接入 Whale 橋接模式。'); };
+    window.reviveInPlace = function () { logSysSafe('原地復活（單機）未接入 Whale 橋接模式。'); };
+    window.changeMap = function () { logSysSafe('地圖切換（單機）未接入 Whale 橋接模式（Whale 跨圖需傳送）。'); };
+    // Stop local world-channel idle chatter (single-player simulation).
+    try { if (typeof _wcIdleTimer !== 'undefined' && _wcIdleTimer) { clearInterval(_wcIdleTimer); _wcIdleTimer = null; } } catch (e) {}
+    // Creation UI: name input & Whale class stat tables when panel opens.
+    window.addEventListener('resize', function () { if (WB.inWorld) layoutWorld(); });
+  }
+
+  function init() {
+    if (WB.active) return;
+    WB.active = true;
+    WB.account = '';
+    installStyles();
+    installHooks();
+    ensureLoginModal();
+    if (window.ClassicWhaleBridge && typeof window.ClassicWhaleBridge.on === 'function') {
+      window.ClassicWhaleBridge.on('*', function (msg) {
+        if (msg && msg.event) onEvent(msg.event, msg.data || {});
+      });
+    }
+    logSysSafe('<span class="text-cyan-300">Whale 橋接模式已啟用（window.ClassicWhaleBridge attached）：登入／選角／戰鬥／技能／掉落／存檔由 L1JGO-Whale 權威處理。</span>');
+  }
+
+  function tryInit() {
+    if (WB.active) return;
+    if (window.ClassicWhaleBridge && window.ClassicWhaleBridge.isAttached()) { init(); return; }
+    setTimeout(tryInit, 120);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tryInit);
+  else tryInit();
+})();

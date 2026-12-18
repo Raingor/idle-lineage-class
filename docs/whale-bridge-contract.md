@@ -42,3 +42,28 @@ window.whaleBridge = {
   前端 adapter 只負責轉送，不自行扣血、扣魔、掉落或改寫角色狀態。
 - 橋接端 transport 可用 HTTP/WS 或 postMessage，細節由 `whale-bridge` 決定；前端只依賴上表。
 - 主線整合時再把既有單機流程逐域切到 adapter；本輪不改既有登入／選角／創角／背包／聊天流程。
+
+## 主線整合：橋接模式（js/38-whale-bridge-mode.js，已實作）
+
+`38-whale-bridge-mode.js` 在 `window.ClassicWhaleBridge.isAttached() === true`（即由 whale-bridge `/play/` 宿主注入 `window.whaleBridge`）時啟用；直接開 `/classic/` 的單機模式完全不啟動、原 localStorage 流程不變。
+
+橋接模式下沿用既有畫面，只把資料源換成 Whale（經 adapter `invoke(method,payload)`）：
+
+| 既有 UI | adapter 方法 | Whale 權威來源 |
+|---|---|---|
+| 主選單「開始遊戲」→ 登入卡（account/password） | `login` | `C_LOGIN` → `S_LOGIN_CHECK` / `S_CharAmount` / `S_CharPacks` |
+| 既有 `#load-select-panel` 角色格／資訊欄 | `listCharacters` | 角色列表封包（slot = 清單索引） |
+| 既有 `#creation-panel` 創角（名稱欄＋Whale 職業配點表） | `createCharacter` | `C_CreateChar` → `S_CreateCharCheck` / `S_NewCharPacket` |
+| 「進入遊戲」 | `selectCharacter` | `C_EnterWorld` → 角色/世界/實體/背包/技能快照 |
+| 世界畫面點空地（新增 `#wb-world` 疊在既有 `#battle-view` 內） | `moveTo` | `C_Move` → `selfMove`（橋接節流鏡像，reject 以 `S_OwnCharPack` 校正） |
+| 點 NPC token | `interactNpc` | `C_Dialog` → `S_HYPERTEXT`（顯示 htmlId/data） |
+| 選取怪物 token → 「攻擊」 | `attackMob` | `C_Attack` → `S_Attack` / `S_HPMeter` / `S_DoActionGFX` |
+| 右側「技能」分頁（`S_AddSkill` 清單）→ 施放 | `castSkill` | `C_UseSpell` → `S_MpUpdate` / `S_Attack(action=18)` / `S_RangeSkill` / `S_SkillSoundGFX` |
+| 右側「道具」分頁（Whale 背包）→ 丟棄1 / 點地面物品 | `dropItem` / `pickUpDrop` | `C_Drop` → `S_PUT_OBJECT(kind=item)`；`C_Get` → `S_RemoveObject` + `S_AddItem`/`S_ChangeItemUse` |
+| 世界頻道輸入列 | `chat` | `C_Chat` → `S_Say`/`S_Message` |
+| 存檔按鈕／統計分頁 | `saveGame` | 斷線存檔→重連讀回（Whale `handleDisconnect` 寫 DB） |
+| 登出 | `logout` | `C_Quit` + 斷線存檔 |
+
+前端只做三件事：(1) 送 RPC；(2) 把 Whale push 事件（`status/hp/mp/exp/entity/move/selfMove/attack/rangeSkill/action/effect/hpMeter/skillList/inventory/itemAdd/itemRemove/itemCount/hypertext/serverMessage/chat/...`）畫到既有 HUD 與世界 token；(3) CSS 動畫（lunge/hit/ring/float damage）用的是 Whale 封包裡的 `damage`，不自行擲骰、不扣血扣魔、不掉落、不寫存檔。所在地座標在移動期間是橋接 `selfMove` 的鏡像預測；存檔／登入後坐標來自 Whale DB 讀回。
+
+已知未接入 Whale 的單機分頁（裝備/武器/防具/社交/血盟/設定、收藏、自動販賣、黑市、回村、瞬移、復活、單機地圖切換、角色刪除、存檔匯入/匯出）在橋接模式只顯示「未接入」訊息或停用，不呼叫單機結算。

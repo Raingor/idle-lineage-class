@@ -101,18 +101,37 @@
       '#wb-name-row input{width:110px;background:#0f172a;border:1px solid #475569;border-radius:5px;color:#f8fafc;padding:4px 6px;font-size:14px;outline:none;}',
       '#wb-name-row input:focus{border-color:#d4a017;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
-      '#wb-world .wb-grid{position:absolute;inset:0;pointer-events:none;}',
-      '.wb-tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;user-select:none;padding:2px 5px;border-radius:5px;font-size:11px;line-height:1.15;white-space:nowrap;border:1px solid transparent;background:rgba(15,23,42,.84);color:#e2e8f0;box-shadow:0 1px 4px rgba(0,0,0,.55);z-index:2;}',
-      '.wb-tok.wb-npc{color:#fde68a;border-color:#b08a45;}',
-      '.wb-tok.wb-mob{color:#fca5a5;border-color:#b91c1c;}',
-      '.wb-tok.wb-item{color:#86efac;border-color:#15803d;}',
-      '.wb-tok.wb-player{color:#93c5fd;border-color:#1d4ed8;}',
-      '.wb-tok.wb-object{color:#94a3b8;border-color:#475569;}',
-      '.wb-tok.wb-self{color:#fff;border-color:#f59e0b;background:rgba(120,53,15,.92);font-weight:700;z-index:3;pointer-events:none;}',
-      '.wb-tok.wb-target{outline:2px solid #fbbf24;outline-offset:2px;}',
+      '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;}',
+      '#wb-scene-img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .18s linear;}',
+      '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
+      '#wb-world .wb-grid{display:none;}',
+      '#wb-tokens{position:absolute;inset:0;z-index:1;}',
+      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .15s linear,top .15s linear;}',
+      '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
+      '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
+      '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
+      '.wb-tok.wb-self .wb-spr img.wb-body,.wb-tok.wb-self .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 3.2);}',
+      '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 1.5);}',
+      '.wb-tok.wb-player .wb-spr img.wb-body,.wb-tok.wb-player .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 2.6);}',
+      '.wb-tok.wb-item .wb-spr img.wb-body{height:calc(var(--wb-ts,44px) * 0.8);filter:drop-shadow(0 1px 2px rgba(0,0,0,.75));}',
+      '.wb-tok.wb-self{color:#fff;font-weight:700;z-index:4000;pointer-events:none;}',
+      '.wb-tok.wb-npc{color:#fde68a;}',
+      '.wb-tok.wb-mob{color:#fecaca;}',
+      '.wb-tok.wb-item{color:#bbf7d0;}',
+      '.wb-tok.wb-player{color:#93c5fd;}',
+      '.wb-tok.wb-object{color:#94a3b8;}',
+      '.wb-tok.wb-target .wb-spr img.wb-body{filter:drop-shadow(0 0 5px #fbbf24) drop-shadow(0 2px 2px rgba(0,0,0,.5));}',
       '.wb-tok.wb-dead{opacity:.32;filter:grayscale(1);}',
-      '.wb-tok .wb-sub{font-size:9px;color:#94a3b8;font-weight:400;}',
-      '.wb-tok .wb-hp{width:38px;height:4px;background:#450a0a;border-radius:2px;overflow:hidden;}',
+      '.wb-tok.wb-dying{opacity:1;filter:none;pointer-events:none;}',
+      '.wb-tok.wb-dead-fade{opacity:0!important;transition:opacity .48s linear;pointer-events:none;}',
+      '.wb-tok .wb-missing-asset{display:inline-block;font-size:10px;line-height:1.2;color:#fecaca;background:none;border:0;padding:0;max-width:120px;white-space:normal;text-align:center;text-shadow:0 1px 2px #000,0 0 3px #000;font-weight:700;}',
+      '.wb-tok .wb-name{font-size:11px;line-height:1.2;color:#e5e7eb;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap;pointer-events:none;}',
+      '.wb-tok.wb-npc .wb-name{color:#fde68a;}',
+      '.wb-tok.wb-mob .wb-name{color:#fecaca;}',
+      '.wb-tok.wb-item .wb-name{color:#bbf7d0;font-size:10px;}',
+      '.wb-tok.wb-self .wb-name{color:#fff;font-weight:700;}',
+      '.wb-tok .wb-sub{font-size:9px;color:#cbd5e1;font-weight:400;text-shadow:0 1px 2px #000;}',
+      '.wb-tok .wb-hp{width:38px;height:4px;background:#450a0a;border:1px solid rgba(0,0,0,.55);border-radius:2px;overflow:hidden;}',
       '.wb-tok .wb-hp>i{display:block;height:100%;background:#ef4444;}',
       '.wb-float{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:16px;color:#fde68a;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;animation:wbFloat .95s ease-out forwards;z-index:6;white-space:nowrap;}',
       '.wb-float.wb-dmg{color:#ff6b6b;font-size:20px;}',
@@ -122,11 +141,13 @@
       '.wb-tok.wb-lunge{animation:wbLunge .3s ease-out;}',
       '@keyframes wbLunge{0%{filter:brightness(2.2)}100%{filter:brightness(1)}}',
       '.wb-tok.wb-hit{animation:wbHit .34s ease-out;}',
-      '@keyframes wbHit{0%{background:rgba(239,68,68,.95);transform:translate(-50%,-50%) translateX(-4px)}30%{transform:translate(-50%,-50%) translateX(4px)}60%{transform:translate(-50%,-50%) translateX(-3px)}100%{background:rgba(15,23,42,.84);transform:translate(-50%,-50%)}}',
+      '@keyframes wbHit{0%{transform:translate(-50%,-100%) translateX(-4px)}30%{transform:translate(-50%,-100%) translateX(4px)}60%{transform:translate(-50%,-100%) translateX(-3px)}100%{transform:translate(-50%,-100%)}}',
       '.wb-tok.wb-cast{animation:wbCast .45s ease-out;}',
-      '@keyframes wbCast{0%{box-shadow:0 0 0 0 rgba(96,165,250,.95)}100%{box-shadow:0 0 0 16px rgba(96,165,250,0)}}',
+      '@keyframes wbCast{0%{filter:drop-shadow(0 0 0 rgba(96,165,250,.95))}100%{filter:drop-shadow(0 0 14px rgba(96,165,250,0))}}',
       '.wb-ring{position:absolute;width:36px;height:36px;border-radius:50%;border:2px solid #60a5fa;transform:translate(-50%,-50%);pointer-events:none;animation:wbRing .55s ease-out forwards;z-index:4;}',
       '@keyframes wbRing{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}',
+      '.wb-skillfx{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:none;}',
+      '.wb-skillfx img{display:block;height:calc(var(--wb-ts,44px) * 1.9);width:auto;mix-blend-mode:screen;filter:drop-shadow(0 0 4px rgba(96,165,250,.45));}',
       '#wb-actionbar{position:absolute;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;justify-content:center;max-width:calc(100vw - 12px);padding:3px 6px;border-radius:8px;background:rgba(15,23,42,.86);border:1px solid #334155;font-size:11px;color:#e2e8f0;}',
       '#wb-actionbar>span{white-space:nowrap;flex:0 0 auto;color:#7dd3fc;font-weight:700;}#wb-map-label{margin-right:2px;}#wb-target-label{color:#e2e8f0!important;font-weight:400!important;}'+
       '#wb-actionbar button{flex:0 0 auto;padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}',
@@ -387,6 +408,8 @@
       }
       WB.self = res.character || {};
       WB.mapId = (res.world && res.world.mapId) || WB.self.mapId || 0;
+      WB.missingAssets = [];
+      WB._castingSkill = null;
       WB.entities = {};
       (res.entities || []).forEach(function (e) { if (e && e.id != null) WB.entities[String(e.id)] = e; });
       WB.inventory = {};
@@ -409,6 +432,7 @@
     // Local single-player simulation must not run in bridge mode.
     if (typeof state !== 'undefined' && state) state.running = false;
     buildBridgeGameDom();
+    applyScene();
     layoutWorld();
     renderAll();
   }
@@ -445,7 +469,7 @@
     }
     var world = document.createElement('div');
     world.id = 'wb-world';
-    world.innerHTML = '<div class="wb-grid"></div>'
+    world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div></div>'
       + '<div id="wb-tokens"></div>'
       + '<div id="wb-actionbar">'
       +   '<span id="wb-map-label">M' + WB.mapId + '</span>'
@@ -472,6 +496,33 @@
   }
 
   // ── World rendering ─────────────────────────────────────────────────────
+  // Classic art scene per Whale map. Verified cross-check (map/NPC/spawn):
+  //   Whale mapId 2005 = 隱藏之谷 (map_list.yaml name; bounds 32512..32895 x
+  //   32704..33087) whose spawn_list NPCs are 新手導師 81255 / 修練場管理員 81256
+  //   / 稻草人 45003 and monsters 哥布林 97000 / 妖魔 97001 / 地靈 97002 /
+  //   妖魔弓箭手 97003 / 狼人 97004 / 妖魔鬥士 97005 — the same starter roster
+  //   as Classic trainig (DB.maps.training = orc/goblin/orc_archer/gremlin)
+  //   and Classic's existing scene asset assets/area/1920x1080/新兵修練場.jpg.
+  // No other map is mapped yet; an unmapped Whale map shows an explicit notice
+  // instead of inventing/faking terrain art.
+  var WB_SCENES = {
+    2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
+            bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 } }
+  };
+  var CLASS_AVATAR = {
+    0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
+    4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
+  };
+  // Classic's own CLASS_ANIM_SETS fallback weapon per class (js/09).
+  var CLASS_WPN = { 0: 'sword1', 1: 'sword1', 2: 'sword1', 3: 'wand', 4: 'dagger', 5: 'sword1', 6: 'wand', 7: 'sword2' };
+  var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
+  var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
+  var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
+  var WB_RT = {};          // entity key -> animation runtime
+  var WB_PRELOAD = {};     // url -> 1
+  var WB_NPC_META = {};    // npc gfx -> { frames, shadowFrames, ready }
+  var WB_ANIM_TIMER = null;
+
   function layoutWorld() {
     var world = $('wb-world');
     if (!world) return;
@@ -500,14 +551,9 @@
     var ts = mobile ? 34 : 44;
     WB.metrics = { cx: cx, cy: cy, ts: ts, w: W, h: H, xMin: xMin, xMax: xMax, top: top, bottom: bottom };
     world.style.setProperty('--wb-ts', ts + 'px');
-    var grid = world.querySelector('.wb-grid');
-    if (grid) {
-      grid.style.backgroundImage = 'linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)';
-      grid.style.backgroundSize = ts + 'px ' + ts + 'px';
-      grid.style.backgroundPosition = (cx % ts) + 'px ' + (cy % ts) + 'px';
-    }
     if (bar) { bar.style.top = (hb + 6) + 'px'; }
     var hint = $('wb-hint'); if (hint) hint.style.bottom = Math.max(4, H - lt + 4) + 'px';
+    updateScenePan();
     renderWorld();
   }
   function posOf(e) {
@@ -523,24 +569,389 @@
     if (e.kind === 'player') return e.name || ('player#' + e.id);
     return e.name || (e.kind + '#' + e.id);
   }
+
+  // ── Classic art asset resolution (existing assets only, no generated art) ─
+  function recordMissing(e, desc) {
+    if (!WB.missingAssets) WB.missingAssets = [];
+    var rec = {
+      kind: (e && e.kind) || desc.kind || '',
+      id: e ? e.id : null,
+      name: (e && (e.displayName || e.name)) || desc.name || '',
+      gfx: (e && (e.templateGfx || e.gfx)) || desc.gfx || null,
+      whaleNpcId: e ? e.npcTemplateId : null,
+      reason: desc.reason || 'missing_asset',
+      path: desc.path || null
+    };
+    var key = [rec.kind, rec.name, rec.gfx, rec.path].join('|');
+    for (var i = 0; i < WB.missingAssets.length; i++) { if (WB.missingAssets[i]._key === key) return; }
+    rec._key = key;
+    WB.missingAssets.push(rec);
+  }
+  function selfDesc() {
+    var ct = num(WB.self.classType);
+    var pair = CLASS_AVATAR[ct];
+    if (!pair) return { type: 'missing', reason: 'unknown_classType_' + ct, short: 'classType ' + ct };
+    var sex = 0;
+    if (WB.self.sex != null) sex = num(WB.self.sex);
+    for (var i = 0; i < (WB.characters || []).length; i++) {
+      var c = WB.characters[i];
+      if (c && c.name === WB.self.name && c.sex != null) { sex = num(c.sex); break; }
+    }
+    var avatar = pair[sex ? 1 : 0] || pair[0];
+    return { type: 'class', avatar: avatar, wpn: CLASS_WPN[ct] || 'sword1' };
+  }
+  function resolveAsset(e) {
+    if (!e) return { type: 'missing', reason: 'no_entity' };
+    if (e.kind === 'item') {
+      var nm = entityLabel(e);
+      return { type: 'item', name: nm, iconUrl: 'assets/icons/items/' + encodeURIComponent(nm) + '.png' };
+    }
+    if (e.kind === 'npc' && e.isMonster) {
+      var mname = e.displayName || e.name || '';
+      var dirKey = 'assets/anim/' + mname;
+      if (mname && WB_MANIFEST[dirKey]) return { type: 'mob', name: mname, dirKey: dirKey };
+      return { type: 'missing', kind: 'mob', name: mname, reason: 'missing_monster_anim', path: dirKey + '/idle_0.png', short: '缺怪物素材' };
+    }
+    if (e.kind === 'npc') {
+      var gfx = num(e.templateGfx || e.gfx);
+      var sp = (typeof NPC_SPR !== 'undefined' && gfx > 0) ? NPC_SPR[String(gfx)] : null;
+      if (sp) return { type: 'npc', gfx: gfx, name: entityLabel(e), short: 'gfx ' + gfx };
+      return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: 'gfx ' + gfx + ' 缺 NPC 素材' };
+    }
+    if (e.kind === 'player') {
+      return { type: 'missing', name: entityLabel(e), gfx: num(e.gfx), reason: 'player_gfx_not_mapped', path: 'assets/classanim/', short: '玩家 gfx ' + num(e.gfx) + ' 未對應' };
+    }
+    return { type: 'missing', name: entityLabel(e), reason: 'unknown_kind_' + (e.kind || ''), short: '未支援實體' };
+  }
+  function ensureNpcMeta(gfx) {
+    if (WB_NPC_META[gfx]) return WB_NPC_META[gfx];
+    var sp = (typeof NPC_SPR !== 'undefined' && NPC_SPR[String(gfx)]) || null;
+    var rec = { frames: (sp && sp.f) || 1, shadowFrames: 0, ready: false };
+    WB_NPC_META[gfx] = rec;
+    try {
+      fetch('assets/npc/' + gfx + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+        if (m && m.files && m.files.idle) {
+          if (m.files.idle.frames) rec.frames = m.files.idle.frames;
+          rec.shadowFrames = (m.files.idle_s && m.files.idle_s.frames) || 0;
+        }
+        rec.ready = true;
+        // e.g. assets/npc/6804 has body frames only (no idle_s_*.png): meta says
+        // idle_s absent → we never request the known 404 shadow file and never
+        // substitute another image; the NPC renders body-only.
+        Object.keys(WB_RT).forEach(function (k) {
+          var rt = WB_RT[k];
+          if (rt && rt.desc && rt.desc.type === 'npc' && rt.desc.gfx === gfx && rt.action === 'idle') startAnim(k, 'idle', { force: true });
+        });
+      }).catch(function () { rec.ready = true; });
+    } catch (e) { rec.ready = true; }
+    return rec;
+  }
+  function seqUrls(base, n) {
+    var a = [];
+    for (var i = 0; i < n; i++) a.push(base + i + '.png');
+    return a;
+  }
+  function framesFor(desc, action) {
+    if (!desc) return null;
+    if (desc.type === 'mob') {
+      var ent = WB_MANIFEST[desc.dirKey];
+      if (!ent) return null;
+      var pref = action + '_';
+      var n = ent[pref] || 0;
+      if (!n) return null;
+      var sn = ent[action + '_s_'] || 0;
+      var base = desc.dirKey + '/';
+      return { body: seqUrls(base + pref, n), shadow: sn ? seqUrls(base + action + '_s_', sn) : null };
+    }
+    if (desc.type === 'class') {
+      var dir = ((num(WB.self.heading) + 1) % 8 + 8) % 8;
+      var folder = desc.avatar + CLASS_DIR_SUFFIX[dir];
+      var dkey = 'assets/classanim/' + folder;
+      var ce = WB_MANIFEST[dkey];
+      if (!ce) return null;
+      var p = (action === 'skill' || action === 'death') ? (action + '_') : (desc.wpn + '_' + action + '_');
+      var cn = ce[p] || 0;
+      if (!cn) return null;
+      var sp = p.slice(0, -1) + '_s_';
+      var csn = ce[sp] || 0;
+      var cbase = 'assets/classanim/' + encodeURIComponent(folder) + '/';
+      return { body: seqUrls(cbase + p, cn), shadow: csn ? seqUrls(cbase + sp, csn) : null };
+    }
+    if (desc.type === 'npc') {
+      if (action !== 'idle') return null;
+      var meta = ensureNpcMeta(desc.gfx);
+      if (!meta.frames) return null;
+      var nb = 'assets/npc/' + desc.gfx + '/';
+      return { body: seqUrls(nb + 'idle_', meta.frames), shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
+    }
+    return null;
+  }
+  function preloadUrl(u) {
+    if (!u || WB_PRELOAD[u]) return;
+    WB_PRELOAD[u] = 1;
+    try { var im = new Image(); im.src = u; } catch (e) {}
+  }
+  function preloadDesc(desc) {
+    if (!desc) return;
+    if (desc.type === 'mob') {
+      ['idle', 'attack', 'hurt', 'death', 'skill'].forEach(function (a) {
+        var f = framesFor(desc, a);
+        if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
+      });
+    } else if (desc.type === 'class') {
+      ['idle', 'walk', 'attack', 'hurt', 'skill', 'death'].forEach(function (a) {
+        var f = framesFor(desc, a);
+        if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
+      });
+    } else if (desc.type === 'npc') {
+      var rec = ensureNpcMeta(desc.gfx);
+      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + desc.gfx + '/idle_' + i + '.png');
+    }
+  }
+
+  // ── Sprite animation runtime ─────────────────────────────────────────────
+  function rtKey(id) { return String(id) === String(WB.self.id) ? '__self__' : String(id); }
+  function initTokenInner(el, desc) {
+    if (desc.type === 'item') {
+      el.innerHTML = '<span class="wb-spr"><img class="wb-body wb-item-icon" alt="" draggable="false"></span><span class="wb-name"></span><span class="wb-sub"></span>';
+    } else if (desc.type === 'missing') {
+      el.innerHTML = '<span class="wb-spr"><span class="wb-missing-asset">缺素材</span></span><span class="wb-name"></span><span class="wb-sub"></span>';
+    } else {
+      el.innerHTML = '<span class="wb-spr"><img class="wb-shadow" alt="" draggable="false" style="display:none"><img class="wb-body" alt="" draggable="false"></span><span class="wb-name"></span><span class="wb-sub"></span><span class="wb-hp" style="display:none"><i></i></span>';
+    }
+  }
+  function initRt(key, el, desc, e) {
+    var body = el.querySelector('img.wb-body');
+    var shadow = el.querySelector('img.wb-shadow');
+    var rt = { key: key, el: el, body: body, shadow: shadow, desc: desc, action: null, frames: null, sframes: null, idx: -1, fps: 7, loop: false, started: 0, running: false, holdLast: false, fading: false, walkUntil: 0 };
+    WB_RT[key] = rt;
+    if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
+    if (desc.type === 'item') {
+      if (body) {
+        body.onerror = function () {
+          body.onerror = null;
+          body.style.display = 'none';
+          var s = el.querySelector('.wb-spr');
+          if (s) s.innerHTML = '<span class="wb-missing-asset">缺圖示</span>';
+          el.setAttribute('data-missing', '1');
+          recordMissing(e, { reason: 'missing_item_icon', path: desc.iconUrl });
+        };
+        body.src = desc.iconUrl;
+      }
+      return rt;
+    }
+    preloadDesc(desc);
+    startAnim(key, 'idle', { force: true });
+    ensureAnimTimer();
+    return rt;
+  }
+  function applyFrame(rt, idx) {
+    if (!rt.frames || !rt.frames.length) return;
+    idx = Math.max(0, Math.min(idx, rt.frames.length - 1));
+    if (rt.el) { rt.el.setAttribute('data-anim', rt.action || ''); rt.el.setAttribute('data-frame', String(idx)); }
+    if (rt.idx === idx) return;
+    rt.idx = idx;
+    var src = rt.frames[idx];
+    if (rt.body && rt.body.getAttribute('src') !== src) rt.body.src = src;
+    if (rt.sframes && rt.sframes.length && rt.shadow) {
+      var ss = rt.sframes[Math.min(idx, rt.sframes.length - 1)];
+      if (rt.shadow.getAttribute('src') !== ss) rt.shadow.src = ss;
+      rt.shadow.style.display = 'block';
+    } else if (rt.shadow) {
+      rt.shadow.style.display = 'none';
+    }
+  }
+  function startAnim(key, action, opts) {
+    opts = opts || {};
+    var rt = WB_RT[key];
+    if (!rt || !rt.desc) return false;
+    if (rt.desc.type === 'missing' || rt.desc.type === 'item') return false;
+    if (rt.action === 'death' && rt.running && !opts.force) return false;
+    var f = framesFor(rt.desc, action);
+    if (!f) {
+      if (action === 'walk') return false;
+      if (action === 'skill') { f = framesFor(rt.desc, 'attack'); if (f) action = 'attack'; }
+      if (!f) return false;
+    }
+    if (!f.body || !f.body.length) return false;
+    // Continuous walking: same facing/walk sequence → just extend the walk window.
+    if (action === 'walk' && rt.action === 'walk' && rt.running && rt.frames && rt.frames[0] === f.body[0]) {
+      rt.walkUntil = Date.now() + 340;
+      return true;
+    }
+    rt.action = action;
+    rt.frames = f.body;
+    rt.sframes = f.shadow || null;
+    rt.idx = -1;
+    rt.started = Date.now();
+    rt.running = true;
+    rt.fading = false;
+    rt.fps = WB_ANIM_FPS[action] || 8;
+    rt.loop = (action === 'idle' || action === 'walk');
+    rt.holdLast = (action === 'death');
+    rt.walkUntil = (action === 'walk') ? Date.now() + 340 : 0;
+    applyFrame(rt, 0);
+    return true;
+  }
+  function onDeathAnimDone(key, rt) {
+    var el = rt.el;
+    if (!el) return;
+    var id = el.getAttribute('data-entity-id');
+    if (id && WB.entities[String(id)]) { el.classList.add('wb-dead'); return; } // Whale hasn't removed it yet; keep corpse
+    rt.fading = true;
+    el.classList.add('wb-dead-fade');
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (WB_RT[key] === rt) delete WB_RT[key];
+    }, 520);
+  }
+  function animTick() {
+    if (!WB.inWorld) return;
+    var now = Date.now();
+    Object.keys(WB_RT).forEach(function (k) {
+      var rt = WB_RT[k];
+      if (!rt || !rt.running || !rt.frames || !rt.frames.length) return;
+      var n = rt.frames.length;
+      var dur = n / rt.fps * 1000;
+      var elapsed = now - rt.started;
+      if (rt.loop) {
+        if (rt.action === 'walk' && rt.walkUntil && now > rt.walkUntil) { startAnim(k, 'idle', { force: true }); return; }
+        applyFrame(rt, Math.floor(elapsed / 1000 * rt.fps) % n);
+      } else if (elapsed >= dur) {
+        if (rt.holdLast) { applyFrame(rt, n - 1); rt.running = false; onDeathAnimDone(k, rt); }
+        else { startAnim(k, 'idle', { force: true }); }
+      } else {
+        applyFrame(rt, Math.min(n - 1, Math.floor(elapsed / 1000 * rt.fps)));
+      }
+    });
+  }
+  function ensureAnimTimer() {
+    if (WB_ANIM_TIMER) return;
+    WB_ANIM_TIMER = setInterval(function () { try { animTick(); } catch (e) {} }, 60);
+  }
+  function playAction(id, action, opts) {
+    var key = rtKey(id);
+    if (!WB_RT[key]) {
+      // token may be created on a later render (renderWorld runs before events)
+      return false;
+    }
+    return startAnim(key, action, opts || {});
+  }
+  function refreshSelfFacing() {
+    var rt = WB_RT['__self__'];
+    if (rt && rt.desc && rt.desc.type === 'class' && rt.action === 'idle') startAnim('__self__', 'idle', { force: true });
+  }
+  function applyScene() {
+    var img = $('wb-scene-img'), miss = $('wb-scene-missing');
+    var mapId = num(WB.mapId);
+    var sc = WB_SCENES[mapId];
+    WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null, loaded: false };
+    if (!img) return;
+    if (!sc) {
+      img.style.display = 'none';
+      img.removeAttribute('src');
+      if (miss) { miss.style.display = 'block'; miss.textContent = 'Whale 地圖 ' + mapId + ' 尚無對應的 Classic 場景素材（未以替代品假裝）'; }
+      return;
+    }
+    if (miss) miss.style.display = 'none';
+    img.style.display = 'block';
+    if (img.getAttribute('src') !== sc.bg) {
+      img.onload = function () {
+        if (WB.scene && WB.scene.bg === sc.bg) {
+          WB.scene.loaded = true;
+          WB.scene.natural = { w: img.naturalWidth, h: img.naturalHeight };
+        }
+      };
+      img.onerror = function () { if (WB.scene) { WB.scene.loaded = false; WB.scene.error = 'scene_bg_load_failed'; } };
+      img.src = sc.bg;
+    } else if (img.complete && img.naturalWidth > 0) {
+      WB.scene.loaded = true;
+      WB.scene.natural = { w: img.naturalWidth, h: img.naturalHeight };
+    }
+    updateScenePan();
+  }
+  function updateScenePan() {
+    var img = $('wb-scene-img');
+    var sc = WB_SCENES[num(WB.mapId)];
+    if (!img || !sc || !sc.bounds) return;
+    var b = sc.bounds;
+    var nx = (num(WB.self.x) - b.x0) / Math.max(1, b.x1 - b.x0);
+    var ny = (num(WB.self.y) - b.y0) / Math.max(1, b.y1 - b.y0);
+    nx = Math.max(0, Math.min(1, nx));
+    ny = Math.max(0, Math.min(1, ny));
+    img.style.transform = 'translate(' + ((0.5 - nx) * 9).toFixed(2) + '%,' + ((0.5 - ny) * 9).toFixed(2) + '%)';
+  }
+  function spawnSkillFx(skillName, casterId, targetId) {
+    var host = $('wb-tokens');
+    if (!host || !skillName) return;
+    var cfg = (typeof SPELL_FX !== 'undefined' && SPELL_FX[skillName]) || null;
+    if (!cfg || !cfg.dir || !cfg.n) return;
+    var base = 'assets/fx/' + encodeURIComponent(cfg.dir) + '/';
+    var urls = [];
+    if (cfg.dirPrefix && cfg.dirs) {
+      var cp = tokenPos(casterId), tp0 = tokenPos(targetId);
+      var ang = Math.atan2(tp0.y - cp.y, tp0.x - cp.x);
+      var oct = Math.round(ang / (Math.PI / 2));
+      var di = ((oct % cfg.dirs) + cfg.dirs) % cfg.dirs;
+      for (var i = 0; i < cfg.n; i++) urls.push(base + cfg.dirPrefix + di + '_' + i + '.png');
+    } else if (cfg.prefix) {
+      for (var j = 0; j < cfg.n; j++) urls.push(base + cfg.prefix + '_' + j + '.png');
+    } else {
+      for (var k = 0; k < cfg.n; k++) urls.push(base + k + '.png');
+    }
+    var p = tokenPos(targetId);
+    var d = document.createElement('div');
+    d.className = 'wb-skillfx';
+    d.style.left = p.x + 'px';
+    d.style.top = p.y + 'px';
+    var img = document.createElement('img');
+    img.alt = ''; img.draggable = false;
+    d.appendChild(img);
+    host.appendChild(d);
+    var idx = 0;
+    var fps = cfg.fps || 12;
+    function step() {
+      if (!d.parentNode) return;
+      if (idx >= urls.length) { d.parentNode.removeChild(d); return; }
+      img.src = urls[idx++];
+      setTimeout(step, Math.round(1000 / fps));
+    }
+    step();
+  }
+
   function renderWorld() {
     var host = $('wb-tokens');
     if (!host) return;
     var m = WB.metrics;
     var seen = {};
-    // Self token
+    // Self token (Classic class sprite; avatar from classType+sex, heading dir)
     var selfEl = host.querySelector('.wb-tok.wb-self');
+    var sd = selfDesc();
     if (!selfEl) {
       selfEl = document.createElement('div');
       selfEl.className = 'wb-tok wb-self';
-      selfEl.innerHTML = '<span class="wb-name"></span><span class="wb-sub"></span>';
+      selfEl.setAttribute('data-self', '1');
       host.appendChild(selfEl);
+      initTokenInner(selfEl, sd);
+      initRt('__self__', selfEl, sd, null);
+    } else {
+      var srt = WB_RT['__self__'];
+      if (!srt || !srt.desc || srt.desc.type !== sd.type || srt.desc.avatar !== sd.avatar) {
+        if (srt) delete WB_RT['__self__'];
+        selfEl.innerHTML = '';
+        initTokenInner(selfEl, sd);
+        initRt('__self__', selfEl, sd, null);
+      }
     }
     selfEl.style.left = m.cx + 'px';
     selfEl.style.top = m.cy + 'px';
-    selfEl.querySelector('.wb-name').textContent = WB.self.name || '你';
-    selfEl.querySelector('.wb-sub').textContent = 'Lv.' + (WB.self.level || 1) + ' (' + WB.self.x + ',' + WB.self.y + ')';
-    selfEl.setAttribute('data-self', '1');
+    selfEl.style.zIndex = '4000';
+    selfEl.setAttribute('data-asset', sd.type);
+    if (sd.type === 'missing') { selfEl.setAttribute('data-missing', '1'); recordMissing({ kind: 'player', name: WB.self.name }, sd); }
+    var sname = selfEl.querySelector('.wb-name');
+    if (sname) sname.textContent = WB.self.name || '你';
+    var ssub = selfEl.querySelector('.wb-sub');
+    if (ssub) { ssub.textContent = 'Lv.' + (WB.self.level || 1) + ' (' + WB.self.x + ',' + WB.self.y + ')'; }
     // Entity tokens
     Object.keys(WB.entities).forEach(function (k) {
       var e = WB.entities[k];
@@ -549,35 +960,61 @@
       if (e.kind === 'object') return;
       seen[k] = true;
       var el = host.querySelector('.wb-tok[data-entity-id="' + k + '"]');
+      var desc = resolveAsset(e);
+      var rt = WB_RT[k];
       if (!el) {
         el = document.createElement('div');
         el.setAttribute('data-entity-id', k);
-        el.innerHTML = '<span class="wb-name"></span><span class="wb-sub"></span><span class="wb-hp" style="display:none"><i></i></span>';
         host.appendChild(el);
+        initTokenInner(el, desc);
+        initRt(k, el, desc, e);
+      } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx) {
+        if (rt) delete WB_RT[k];
+        el.innerHTML = '';
+        initTokenInner(el, desc);
+        initRt(k, el, desc, e);
       }
       var kind = e.kind || 'npc';
       var cls = 'wb-tok wb-' + (kind === 'npc' ? (e.isMonster ? 'mob' : 'npc') : kind);
-      if (e.status === 8 || e.dead) cls += ' wb-dead';
+      if (desc.type === 'missing') cls += ' wb-missing';
+      var rtNow = WB_RT[k];
+      if (e.status === 8 || e.dead) {
+        if (rtNow && rtNow.action === 'death' && (rtNow.running || rtNow.fading)) cls += ' wb-dying';
+        else cls += ' wb-dead';
+      }
       if (WB.targetUid != null && String(WB.targetUid) === k) cls += ' wb-target';
       el.className = cls;
       var p = posOf(e);
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
-      el.querySelector('.wb-name').textContent = entityLabel(e);
+      el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round((num(e.y) - num(WB.self.y)) * 10)));
+      el.setAttribute('data-asset', desc.type);
+      if (desc.type === 'missing') el.setAttribute('data-missing', '1'); else el.removeAttribute('data-missing');
+      var nameEl = el.querySelector('.wb-name');
+      if (nameEl) nameEl.textContent = entityLabel(e);
       var sub = '';
-      if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
+      if (desc.type === 'missing') sub = desc.short || '缺素材';
+      else if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
       else if (e.kind === 'item') sub = '×' + num(e.count);
-      else if (e.kind === 'npc') sub = 'NPC';
       else if (e.kind === 'player') sub = '玩家';
-      el.querySelector('.wb-sub').textContent = sub;
+      var subEl = el.querySelector('.wb-sub');
+      if (subEl) { subEl.textContent = sub; subEl.style.display = sub ? '' : 'none'; }
       var hp = el.querySelector('.wb-hp');
-      if (e.kind === 'npc' && e.isMonster && e.hpRatio != null && e.status !== 8) {
-        hp.style.display = 'block';
-        hp.firstChild.style.width = Math.max(0, Math.min(100, num(e.hpRatio))) + '%';
-      } else { hp.style.display = 'none'; }
+      if (hp) {
+        if (e.kind === 'npc' && e.isMonster && e.hpRatio != null && e.status !== 8) {
+          hp.style.display = 'block';
+          hp.firstChild.style.width = Math.max(0, Math.min(100, num(e.hpRatio))) + '%';
+        } else { hp.style.display = 'none'; }
+      }
     });
     Array.prototype.slice.call(host.querySelectorAll('.wb-tok[data-entity-id]')).forEach(function (el) {
-      if (!seen[el.getAttribute('data-entity-id')]) el.remove();
+      var id = el.getAttribute('data-entity-id');
+      if (!seen[id]) {
+        var rt = WB_RT[id];
+        if (rt && rt.action === 'death' && (rt.running || rt.fading)) return; // let death frames finish
+        el.remove();
+        if (rt) delete WB_RT[id];
+      }
     });
   }
   function tokenPos(id) {
@@ -858,6 +1295,7 @@
       if (ce.targetDead) {
         var t = WB.entities[String(id)];
         if (t) t.status = 8;
+        playAction(id, 'death', { force: true });
         if (String(WB.targetUid) === String(id)) WB.targetUid = null;
       }
       renderWorld(); renderTargetBar();
@@ -872,12 +1310,18 @@
       logSysSafe('<span class="text-amber-300">請先點選一隻怪物作為目標，再施放 ' + esc(sk.name) + '。</span>');
       return;
     }
+    WB._castingSkill = { name: sk ? sk.name : '', id: num(skillId), at: Date.now() };
     rpc('castSkill', payload).then(function (res) {
       if (!res.ok) {
         logSysSafe('<span class="text-amber-300">技能未成立：' + esc(res.error || 'unknown') + '（MP ' + num(WB.self.mp) + '/' + num(WB.self.maxMp) + '）</span>');
         return;
       }
       if (res.character) WB.self = Object.assign(WB.self, res.character);
+      // Whale 已回報成功：播放 Classic 施法動作與技能特效（純呈現，數值/MP/傷害皆來自 Whale 回包）
+      playAction(WB.self.id, 'skill', { force: true });
+      if (WB._castingSkill && WB._castingSkill.name) {
+        spawnSkillFx(WB._castingSkill.name, WB.self.id, WB.targetUid != null ? WB.targetUid : WB.self.id);
+      }
       renderHud();
       logCombatSafe('施放 <b>' + esc(sk ? sk.name : ('Skill#' + skillId)) + '</b>：Whale 回報 MP ' + res.mpBefore + '→' + res.mp + '（消耗 ' + res.mpConsumed + '），傷害 ' + res.damage + '，效果 ' + (res.effects ? res.effects.length : 0) + ' 筆', 'skill', 'player');
       logSysSafe('技能回饋：MP ' + res.mpBefore + '→' + res.mp + '（-' + res.mpConsumed + '）· 傷害 ' + res.damage);
@@ -970,18 +1414,23 @@
         break;
       }
       case 'world': {
+        var mapChanged = num(WB.mapId) !== num(d.mapId);
         WB.mapId = d.mapId; WB.self.mapId = d.mapId;
-        if (WB.inWorld) renderHud();
+        if (WB.inWorld) { if (mapChanged) { WB.entities = {}; applyScene(); } renderHud(); renderWorld(); }
         break;
       }
       case 'entity': {
         if (d.id == null) break;
         var k = String(d.id);
+        var existed = !!WB.entities[k];
+        var prevHeading = WB.self.heading;
         WB.entities[k] = Object.assign(WB.entities[k] || {}, d);
         if (String(d.id) === String(WB.self.id)) {
           if (d.x != null) WB.self.x = d.x;
           if (d.y != null) WB.self.y = d.y;
           if (d.heading != null) WB.self.heading = d.heading;
+          if (existed && d.heading != null && prevHeading !== d.heading) refreshSelfFacing();
+          updateScenePan();
         }
         if (WB.inWorld) { renderWorld(); renderTargetBar(); }
         break;
@@ -997,19 +1446,27 @@
       case 'move': {
         var e = WB.entities[String(d.id)];
         if (e) { e.x = d.x; e.y = d.y; e.heading = d.heading; }
-        if (String(d.id) === String(WB.self.id)) { WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading; if (WB.inWorld) renderHud(); }
+        var isSelfMove = String(d.id) === String(WB.self.id);
+        if (isSelfMove) {
+          WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
+          if (WB.inWorld) { renderHud(); playAction(WB.self.id, 'walk'); updateScenePan(); }
+        } else if (e && WB.inWorld) {
+          playAction(d.id, 'walk');
+        }
         if (WB.inWorld) renderWorld();
         break;
       }
       case 'heading': {
         var he = WB.entities[String(d.id)];
         if (he) he.heading = d.heading;
-        if (String(d.id) === String(WB.self.id)) WB.self.heading = d.heading;
+        if (String(d.id) === String(WB.self.id)) { WB.self.heading = d.heading; refreshSelfFacing(); }
         break;
       }
       case 'selfMove': {
         if (!WB.inWorld) break;
         WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
+        playAction(WB.self.id, 'walk');
+        updateScenePan();
         renderHud(); renderWorld();
         if (d.rejected) logSysSafe('<span class="text-amber-300">Whale 拒絕該步移動，已採用 Whale 校正座標 (' + d.x + ',' + d.y + ')。</span>');
         break;
@@ -1023,6 +1480,14 @@
       case 'attack': {
         if (!WB.inWorld) break;
         var atk = String(d.attackerId), tgt = String(d.targetId);
+        // Classic sprite action chain: attacker attack frames, target hurt frames.
+        var isSkillAtk = num(d.actionId) === 18;
+        playAction(d.attackerId, isSkillAtk ? 'skill' : 'attack');
+        playAction(d.targetId, 'hurt');
+        if (isSkillAtk) {
+          var castNm = (WB._castingSkill && Date.now() - WB._castingSkill.at < 2500) ? WB._castingSkill.name : '';
+          if (castNm) spawnSkillFx(castNm, d.attackerId, d.targetId);
+        }
         pulse(d.attackerId, 'wb-lunge', 320);
         pulse(d.targetId, 'wb-hit', 360);
         var tp = tokenPos(d.targetId);
@@ -1034,11 +1499,16 @@
       }
       case 'rangeSkill': {
         if (!WB.inWorld) break;
+        playAction(d.casterId, 'skill');
         pulse(d.casterId, 'wb-cast', 480);
         var cp0 = tokenPos(d.casterId);
         ring(cp0.x, cp0.y);
         var casterIsSelf = String(d.casterId) === String(WB.self.id);
+        var castName = (WB._castingSkill && Date.now() - WB._castingSkill.at < 2500) ? WB._castingSkill.name : '';
+        if (castName) spawnSkillFx(castName, d.casterId, d.casterId);
         (d.targets || []).forEach(function (t) {
+          playAction(t.id, 'hurt');
+          if (castName) spawnSkillFx(castName, d.casterId, t.id);
           pulse(t.id, 'wb-hit', 360);
           var p = tokenPos(t.id);
           ring(p.x, p.y);
@@ -1049,8 +1519,14 @@
       }
       case 'action': {
         var ae = WB.entities[String(d.id)];
+        if (num(d.action) === 19) {
+          // Whale S_DoActionGFX action=19 = cast/skill gesture (observed from C_UseSpell).
+          if (WB.inWorld) playAction(d.id, 'skill');
+        }
         if (num(d.action) === 8) {
           if (ae) { ae.status = 8; }
+          if (String(d.id) === String(WB.self.id) && WB.self) WB.self._dead = true;
+          playAction(d.id, 'death', { force: true });
           pulse(d.id, 'wb-hit', 500);
           if (WB.inWorld) { renderWorld(); renderTargetBar(); }
           logSysSafe('Whale S_DoActionGFX：' + esc(nameOf(d.id)) + ' 死亡（action=8）');

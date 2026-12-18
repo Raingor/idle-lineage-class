@@ -1,0 +1,172 @@
+/* In-game HUD only. The existing launch, character selection and creation screens are unchanged. */
+#game-screen:not(.hidden) {
+    --hud-gap: 12px;
+    --hud-bottom: max(var(--hud-gap), env(safe-area-inset-bottom));
+    --hud-left: min(210px, 20vw);
+    --hud-right: min(258px, 25vw);
+    --hud-log: clamp(118px, 17dvh, 155px);
+    --hud-clear: calc(var(--hud-log) + var(--hud-bottom) + 12px);
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    isolation: isolate;
+}
+#game-screen #mobile-vitals { display: none !important; }
+#game-screen #col-center { position: absolute; inset: 0; width: 100% !important; }
+#game-screen #map-view-panel {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #11151b;
+}
+#game-screen #map-view-panel > .panel-header {
+    position: absolute;
+    z-index: 2;
+    top: max(var(--hud-gap), env(safe-area-inset-top));
+    inset-inline: var(--hud-gap);
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(22, 19, 19, .88);
+}
+#game-screen #map-view-panel > .panel-header > span { font-size: 15px; }
+#game-screen #map-view-panel > .panel-header > div { flex-wrap: wrap; margin-left: auto; }
+#game-screen #map-view-panel > .panel-header :is(button, select) { font-size: 13px; }
+#game-screen #battle-view:not(.hidden),
+#game-screen #town-view:not(.hidden) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+#game-screen #town-npc-map { width: 100%; height: 100%; border-radius: 0; }
+#game-screen #battle-view.has-bg { background-size: cover; }
+#game-screen #battle-view:not(.hidden) {
+    padding-bottom: var(--hud-clear) !important;
+    background-origin: border-box;
+}
+#game-screen #battle-view #status-icon-bar { top: 60px; }
+#game-screen #battle-view :is(#player-morph-sprite, .party-sprite) {
+    translate: 0 calc(0px - var(--hud-clear));
+}
+#game-screen #battle-view #pet-layer { bottom: var(--hud-clear) !important; }
+#game-screen #battle-view #mob-list { max-width: 890px; }
+
+#game-screen #col-left,
+#game-screen #col-right {
+    position: absolute;
+    z-index: 3;
+    bottom: var(--hud-bottom);
+    min-height: 0;
+    flex-direction: column-reverse;
+    gap: 6px !important;
+}
+#game-screen #col-left { left: var(--hud-gap); width: var(--hud-left) !important; }
+#game-screen #col-right { right: var(--hud-gap); width: var(--hud-right) !important; }
+#game-screen #squad-panel { max-height: 24dvh; overflow: auto; }
+#game-screen #status-panel .panel-header { padding: 5px 8px; font-size: 13px; }
+#game-screen #status-panel .status-compact-body { padding: 5px 8px; font-size: 12px; }
+
+#game-screen #log-row {
+    position: absolute;
+    z-index: 3;
+    left: calc(var(--hud-left) + 2 * var(--hud-gap));
+    right: calc(var(--hud-right) + 2 * var(--hud-gap));
+    bottom: var(--hud-bottom);
+    height: var(--hud-log);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px !important;
+}
+#game-screen #log-row > .panel {
+    width: auto;
+    height: 100% !important;
+    min-height: 0;
+    background: rgba(22, 19, 24, .89);
+}
+#game-screen #log-row .panel-header { padding: 4px 6px; font-size: 12px !important; }
+#game-screen #log-row :is(#combat-log, #sys-log, #world-log) {
+    min-height: 0;
+    padding: 3px 6px !important;
+    font-size: 12px !important;
+}
+#game-screen #combat-log-panel .cf-pill { padding: 1px 4px; min-height: 0; }
+#game-screen #syslog-panel #sys-log-pins { max-height: 23%; padding: 2px 6px; }
+#game-screen #world-input-row { padding: 3px 5px; }
+#game-screen #world-input { min-width: 0; }
+
+#game-screen #col-right > .tab-bar {
+    position: static;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px !important;
+    padding: 4px !important;
+}
+#game-screen #col-right > .tab-bar .btn {
+    min-width: 0;
+    min-height: 25px;
+    padding: 3px 2px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+}
+#game-screen #tab-content-panel:not(.hidden) {
+    display: flex;
+    width: min(380px, calc(100vw - 2 * var(--hud-gap)));
+    align-self: flex-end;
+    flex: 0 0 auto !important;
+    height: min(600px, calc(100dvh - 205px)) !important;
+    min-height: 0 !important;
+    padding-top: 26px;
+}
+#game-screen #tab-content-panel.hidden { display: none !important; }
+#game-screen #tab-content-panel > :not(.hidden, #hud-drawer-close) { min-height: 0; overflow: auto; }
+#hud-drawer-close {
+    position: absolute;
+    z-index: 2;
+    top: 2px;
+    right: 4px;
+    min-width: 26px;
+    line-height: 20px;
+    padding: 0 4px;
+    font-size: 18px;
+}
+
+@media (max-width: 768px) {
+    #game-screen:not(.hidden) {
+        --hud-gap: 6px;
+        --hud-left: min(46vw, 230px);
+        --hud-right: min(49vw, 260px);
+        --hud-log: clamp(80px, 18dvh, 112px);
+        --hud-dock: 154px;
+        --hud-clear: calc(var(--hud-log) + var(--hud-dock) + var(--hud-bottom) + 10px);
+    }
+    #game-screen #log-row {
+        inset-inline: var(--hud-gap);
+        bottom: calc(var(--hud-dock) + var(--hud-bottom) + 4px);
+    }
+    #game-screen #map-view-panel > .panel-header { gap: 3px; padding: 4px 5px; }
+    #game-screen #map-view-panel > .panel-header > div { gap: 3px !important; }
+    #game-screen #map-view-panel > .panel-header :is(button, select) { min-height: 25px; height: 25px; }
+    #game-screen #map-view-panel > .panel-header button { flex: 1 1 auto; padding: 2px 4px !important; }
+    #game-screen #battle-view #status-icon-bar { top: 95px; }
+    #game-screen #battle-view #mob-list { max-width: 100%; }
+    #game-screen #log-row .panel-header { padding: 2px 4px; }
+    #game-screen #combat-log-panel .cf-pill { font-size: 9px; padding: 0 2px; }
+    #game-screen #sys-log-pins { display: none; }
+    #game-screen #status-panel .status-compact-body { padding: 3px 6px; gap: 4px; line-height: 1.2; }
+    #game-screen #status-panel .status-defense-row { flex-direction: row; justify-content: space-between; gap: 4px; }
+    #game-screen #status-panel .status-vitals-row { margin-top: 0; }
+    #game-screen #squad-panel { position: absolute; bottom: calc(var(--hud-dock) + var(--hud-log) + 9px); width: 100%; }
+    #game-screen #col-right:has(#tab-content-panel:not(.hidden)) { z-index: 4; }
+    #game-screen #tab-content-panel:not(.hidden) { height: min(520px, calc(100dvh - 155px)) !important; }
+}

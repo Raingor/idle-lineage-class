@@ -2721,9 +2721,22 @@ function pvpRevenge(i, choiceIndex) {
     updateUI();
     renderPvpTab();
 }
+// Full-screen HUD: keep the original tab actions, but only show their panel on demand.
+function closeHudDrawer() {
+    document.getElementById('tab-content-panel').classList.add('hidden');
+    const active = document.querySelector('#col-right .tab-bar .active');
+    if (active) {
+        active.setAttribute('aria-expanded', 'false');
+        active.focus();
+    }
+}
+
 function switchTab(t, btn) {
+    document.getElementById('tab-content-panel').classList.remove('hidden');
     Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    btn.parentElement.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    btn.setAttribute('aria-expanded', 'true');
     // 👇 更新陣列名單
     ['stats', 'equip', 'weapons', 'skill', 'armors', 'items', 'audit', 'pvp', 'clan', 'automation'].forEach(id => { let _e = document.getElementById(`tab-${id}`); if(_e) _e.classList.add('hidden'); });   // 🔧 v2.6.74 自動化設定改分頁內嵌（tab-automation）
     document.getElementById(`tab-${t}`).classList.remove('hidden');

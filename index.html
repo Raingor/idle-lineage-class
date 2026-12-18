@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/style.css?v=v4.0-login-frame-1">
     <link rel="stylesheet" href="css/floating-ui.css?v=v3.5.100-audit-tail">
     <link rel="stylesheet" href="css/tailwind-built.css"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
+    <link rel="stylesheet" href="css/game-hud.css?v=1">
 </head>
 <body class="h-screen w-screen overflow-hidden">
 
@@ -353,7 +354,8 @@
                 <button id="btn-automation" class="btn text-base py-2 font-bold px-0" style="background: linear-gradient(135deg, #0c4a5e 0%, #0e7490 28%, #0a3d4d 52%, #11657e 76%, #093440 100%); color: #a5f3fc; border-color: #0891b2;" onclick="switchTab('automation', this)" title="設定（獲得物品時自動排列背包·每10秒最多一次·與自動販賣同一開關）">設定</button>
             </div>
 
-            <div id="tab-content-panel" class="panel flex-1 flex flex-col overflow-hidden relative">
+            <div id="tab-content-panel" class="panel flex-1 flex flex-col overflow-hidden relative hidden" aria-label="角色功能">
+                <button id="hud-drawer-close" class="btn" type="button" aria-label="關閉角色功能" onclick="closeHudDrawer()">×</button>
                 <!-- 能力：400×825 經典資訊欄底圖；配點框只在回憶蠟燭流程顯示 -->
                 <div id="tab-stats" class="ability-window-tab h-full">
                     <div class="ability-window-shell">

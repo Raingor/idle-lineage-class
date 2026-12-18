@@ -621,6 +621,14 @@
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: 'gfx ' + gfx + ' 缺 NPC 素材' };
     }
     if (e.kind === 'player') {
+      // [lineC] remote player (non-self): Whale only sends gfx (=ClassID) +
+      // heading; gfx → Classic class/sex avatar comes from js/40 (Whale's own
+      // creation.lua gfx table). Unmapped gfx (polymorph / GM .class) stays
+      // explicit missing, never substituted.
+      if (window.WBRemotePlayers && typeof window.WBRemotePlayers.resolve === 'function') {
+        var rpDesc = window.WBRemotePlayers.resolve(e);
+        if (rpDesc) return rpDesc;
+      }
       return { type: 'missing', name: entityLabel(e), gfx: num(e.gfx), reason: 'player_gfx_not_mapped', path: 'assets/classanim/', short: '玩家 gfx ' + num(e.gfx) + ' 未對應' };
     }
     return { type: 'missing', name: entityLabel(e), reason: 'unknown_kind_' + (e.kind || ''), short: '未支援實體' };
@@ -666,7 +674,14 @@
       return { body: seqUrls(base + pref, n), shadow: sn ? seqUrls(base + action + '_s_', sn) : null };
     }
     if (desc.type === 'class') {
-      var dir = ((num(WB.self.heading) + 1) % 8 + 8) % 8;
+      // [lineC] EVERY class sprite uses its own heading: a remote player reads
+      // its live entity heading (never WB.self.heading); self keeps WB.self.heading.
+      var classHeading = num(WB.self.heading);
+      if (desc.remote) {
+        var hent = desc.entityId != null ? WB.entities[String(desc.entityId)] : null;
+        classHeading = num(hent && hent.heading != null ? hent.heading : desc.heading);
+      }
+      var dir = ((classHeading + 1) % 8 + 8) % 8;
       var folder = desc.avatar + CLASS_DIR_SUFFIX[dir];
       var dkey = 'assets/classanim/' + folder;
       var ce = WB_MANIFEST[dkey];
@@ -842,6 +857,14 @@
   function refreshSelfFacing() {
     var rt = WB_RT['__self__'];
     if (rt && rt.desc && rt.desc.type === 'class' && rt.action === 'idle') startAnim('__self__', 'idle', { force: true });
+  }
+  // [lineC] remote players keep their own facing state; re-render their idle
+  // frames on a heading change without touching the local self facing.
+  function refreshRemoteFacing(id) {
+    if (id == null || String(id) === String(WB.self.id)) return;
+    var rk = rtKey(id);
+    var rt = WB_RT[rk];
+    if (rt && rt.desc && rt.desc.type === 'class' && rt.desc.remote && rt.action === 'idle') startAnim(rk, 'idle', { force: true });
   }
   function applyScene() {
     var img = $('wb-scene-img'), miss = $('wb-scene-missing');
@@ -1426,6 +1449,7 @@
         var k = String(d.id);
         var existed = !!WB.entities[k];
         var prevHeading = WB.self.heading;
+        var prevEntHeading = existed ? WB.entities[k].heading : null;
         WB.entities[k] = Object.assign(WB.entities[k] || {}, d);
         if (String(d.id) === String(WB.self.id)) {
           if (d.x != null) WB.self.x = d.x;
@@ -1433,6 +1457,9 @@
           if (d.heading != null) WB.self.heading = d.heading;
           if (existed && d.heading != null && prevHeading !== d.heading) refreshSelfFacing();
           updateScenePan();
+        } else if (existed && WB.inWorld && d.heading != null && WB.entities[k].kind === 'player' && num(prevEntHeading) !== num(d.heading)) {
+          // [lineC] remote player re-sent with a new heading → re-face idle frames
+          refreshRemoteFacing(d.id);
         }
         if (WB.inWorld) { renderWorld(); renderTargetBar(); }
         break;
@@ -1462,6 +1489,10 @@
         var he = WB.entities[String(d.id)];
         if (he) he.heading = d.heading;
         if (String(d.id) === String(WB.self.id)) { WB.self.heading = d.heading; refreshSelfFacing(); }
+        else if (he && he.kind === 'player' && WB.inWorld) {
+          // [lineC] remote turn-in-place (S_CHANGEHEADING): re-face its idle frames
+          refreshRemoteFacing(d.id);
+        }
         break;
       }
       case 'selfMove': {
@@ -1484,6 +1515,12 @@
         var atk = String(d.attackerId), tgt = String(d.targetId);
         // Classic sprite action chain: attacker attack frames, target hurt frames.
         var isSkillAtk = num(d.actionId) === 18;
+        // [lineC] Whale S_Attack carries the attacker's facing heading: apply it to
+        // a remote player entity so its attack frames use the right direction.
+        if (d.heading != null && atk !== String(WB.self.id)) {
+          var atkEnt = WB.entities[atk];
+          if (atkEnt && atkEnt.kind === 'player') atkEnt.heading = d.heading;
+        }
         playAction(d.attackerId, isSkillAtk ? 'skill' : 'attack');
         playAction(d.targetId, 'hurt');
         if (isSkillAtk) {
@@ -1501,6 +1538,11 @@
       }
       case 'rangeSkill': {
         if (!WB.inWorld) break;
+        // [lineC] S_RangeSkill carries the caster's heading → remote player facing.
+        if (d.heading != null && String(d.casterId) !== String(WB.self.id)) {
+          var castEnt = WB.entities[String(d.casterId)];
+          if (castEnt && castEnt.kind === 'player') castEnt.heading = d.heading;
+        }
         playAction(d.casterId, 'skill');
         pulse(d.casterId, 'wb-cast', 480);
         var cp0 = tokenPos(d.casterId);

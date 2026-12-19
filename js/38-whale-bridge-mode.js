@@ -129,7 +129,11 @@
       '.wb-tok.wb-npc .wb-name{color:#fde68a;}',
       '.wb-tok.wb-mob .wb-name{color:#fecaca;}',
       '.wb-tok.wb-item .wb-name{color:#bbf7d0;font-size:10px;}',
-      '.wb-tok.wb-self .wb-name,.wb-tok.wb-player .wb-name,.wb-tok.wb-npc .wb-name,.wb-tok.wb-mob .wb-name{order:-1;}',
+      '.wb-tok.wb-self .wb-name,.wb-tok.wb-player .wb-name,.wb-tok.wb-npc .wb-name,.wb-tok.wb-mob .wb-name{order:-1;position:relative;z-index:2;}',
+      // Monster frames carry very different transparent headroom inside one 2×tile canvas;
+      // --wb-name-pull is measured per monster sprite (see ensureMobNamePull) so the name sits just
+      // above the opaque head instead of at the top of the canvas. Never onto the body.
+      '.wb-tok.wb-mob .wb-name{margin-bottom:calc(-1 * var(--wb-name-pull,0px));}',
       // The Classic player frames have transparent headroom; move only the local name into that gap.
       '.wb-tok.wb-self .wb-name{color:#fff;font-size:12px;font-weight:700;margin-bottom:calc(var(--wb-ts,44px) * -0.95);text-shadow:0 1px 2px #000,0 0 4px #000;}',
       '.wb-tok .wb-sub{font-size:9px;color:#cbd5e1;font-weight:400;text-shadow:0 1px 2px #000;}',
@@ -778,6 +782,54 @@
       rt.shadow.style.display = 'none';
     }
   }
+  // Transparent pixels above a monster's idle portrait are measured once per monster
+  // folder (from its idle_0 frame) and exposed as --wb-name-pull so the overhead name
+  // clears the opaque head by a few px instead of sitting at the top of the 2×tile
+  // canvas. Only moves the name; never scales or substitutes a sprite.
+  var WB_HEAD_FRAC = {};
+  function alphaTopFraction(img) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      var g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      var d = g.getImageData(0, 0, c.width, c.height).data;
+      var top = -1;
+      for (var y = 0; y < c.height && top < 0; y++) {
+        for (var x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] > 8) { top = y; break; } }
+      }
+      return top > 0 ? top / c.height : 0;
+    } catch (err) { return 0; }
+  }
+  function ensureMobNamePull(rt) {
+    if (!rt || !rt.el || !rt.body || !rt.desc || rt.desc.type !== 'mob') return;
+    var h = rt.body.clientHeight;
+    if (!h) return;
+    var key = rt.desc.dirKey || rt.desc.name || '';
+    if (!key) return;
+    var frac = WB_HEAD_FRAC[key];
+    if (frac === undefined) {
+      var f = framesFor(rt.desc, 'idle');
+      var url = f && f.body && f.body[0];
+      if (!url) { WB_HEAD_FRAC[key] = 0; frac = 0; }
+      else {
+        WB_HEAD_FRAC[key] = 'pending';
+        var im = new Image();
+        im.onload = function () {
+          WB_HEAD_FRAC[key] = alphaTopFraction(im);
+          Object.keys(WB_RT).forEach(function (k) { ensureMobNamePull(WB_RT[k]); });
+        };
+        im.onerror = function () { WB_HEAD_FRAC[key] = 0; };
+        im.src = url;
+        return;
+      }
+    }
+    if (frac === 'pending') return;
+    if (rt.namePullFrac === frac && rt.namePullH === h) return;
+    rt.namePullFrac = frac;
+    rt.namePullH = h;
+    rt.el.style.setProperty('--wb-name-pull', Math.max(0, Math.round(frac * h) - 4) + 'px');
+  }
   function startAnim(key, action, opts) {
     opts = opts || {};
     var rt = WB_RT[key];
@@ -1015,6 +1067,7 @@
       el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round((num(e.y) - num(WB.self.y)) * 10)));
       el.setAttribute('data-asset', desc.type);
       if (desc.type === 'missing') el.setAttribute('data-missing', '1'); else el.removeAttribute('data-missing');
+      if (kind === 'npc' && e.isMonster && rtNow) ensureMobNamePull(rtNow);
       var nameEl = el.querySelector('.wb-name');
       if (nameEl) nameEl.textContent = entityLabel(e);
       var sub = '';

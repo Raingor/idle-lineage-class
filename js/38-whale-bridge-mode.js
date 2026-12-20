@@ -526,8 +526,17 @@
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
   var WB_RT = {};          // entity key -> animation runtime
   var WB_PRELOAD = {};     // url -> 1
-  var WB_NPC_META = {};    // npc gfx -> { frames, shadowFrames, ready }
+  var WB_NPC_META = {};    // npc sprite key -> { frames, shadowFrames, ready }
   var WB_ANIM_TIMER = null;
+  // Whale NPC gfx → existing class-3 sprite key. Only gfx whose Whale sprite
+  // definition is byte-equal (or differs solely in 102.type) to the listed base
+  // is aliased, and every alias points at art already in this repo — no new
+  // image file is added, and no other gfx is substituted. Evidence:
+  // whale-bridge/signoff/map2005-npc-missing-assets-report.md §3.
+  //   148  (60542 警衛 L1Guard)      = list.spr #148 → 48=51  → assets/npc/51
+  //   986  (70517 卡斯 L1Merchant)   = list.spr #986 → 32=727  → assets/npc/727
+  //   7868 (81256 修練場管理員)      = list.spr #7868 → 64=1222 → assets/npc/1222
+  var WB_NPC_GFX_ALIAS = { 148: '51', 986: '727', 7868: '1222' };
 
   function layoutWorld() {
     var world = $('wb-world');
@@ -620,8 +629,10 @@
     }
     if (e.kind === 'npc') {
       var gfx = num(e.templateGfx || e.gfx);
-      var sp = (typeof NPC_SPR !== 'undefined' && gfx > 0) ? NPC_SPR[String(gfx)] : null;
-      if (sp) return { type: 'npc', gfx: gfx, name: entityLabel(e), short: 'gfx ' + gfx };
+      var alias = WB_NPC_GFX_ALIAS[gfx] || null;
+      var key = alias || String(gfx);
+      var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
+      if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: 'gfx ' + gfx + ' 缺 NPC 素材' };
     }
     if (e.kind === 'player') {
@@ -637,13 +648,13 @@
     }
     return { type: 'missing', name: entityLabel(e), reason: 'unknown_kind_' + (e.kind || ''), short: '未支援實體' };
   }
-  function ensureNpcMeta(gfx) {
-    if (WB_NPC_META[gfx]) return WB_NPC_META[gfx];
-    var sp = (typeof NPC_SPR !== 'undefined' && NPC_SPR[String(gfx)]) || null;
+  function ensureNpcMeta(key) {
+    if (WB_NPC_META[key]) return WB_NPC_META[key];
+    var sp = (typeof NPC_SPR !== 'undefined' && NPC_SPR[String(key)]) || null;
     var rec = { frames: (sp && sp.f) || 1, shadowFrames: 0, ready: false };
-    WB_NPC_META[gfx] = rec;
+    WB_NPC_META[key] = rec;
     try {
-      fetch('assets/npc/' + gfx + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      fetch('assets/npc/' + key + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
         if (m && m.files && m.files.idle) {
           if (m.files.idle.frames) rec.frames = m.files.idle.frames;
           rec.shadowFrames = (m.files.idle_s && m.files.idle_s.frames) || 0;
@@ -654,7 +665,7 @@
         // substitute another image; the NPC renders body-only.
         Object.keys(WB_RT).forEach(function (k) {
           var rt = WB_RT[k];
-          if (rt && rt.desc && rt.desc.type === 'npc' && rt.desc.gfx === gfx && rt.action === 'idle') startAnim(k, 'idle', { force: true });
+          if (rt && rt.desc && rt.desc.type === 'npc' && (rt.desc.key || String(rt.desc.gfx)) === String(key) && rt.action === 'idle') startAnim(k, 'idle', { force: true });
         });
       }).catch(function () { rec.ready = true; });
     } catch (e) { rec.ready = true; }
@@ -700,9 +711,10 @@
     }
     if (desc.type === 'npc') {
       if (action !== 'idle') return null;
-      var meta = ensureNpcMeta(desc.gfx);
+      var npcKey = desc.key || String(desc.gfx);
+      var meta = ensureNpcMeta(npcKey);
       if (!meta.frames) return null;
-      var nb = 'assets/npc/' + desc.gfx + '/';
+      var nb = 'assets/npc/' + npcKey + '/';
       return { body: seqUrls(nb + 'idle_', meta.frames), shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
     }
     return null;
@@ -725,8 +737,9 @@
         if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
       });
     } else if (desc.type === 'npc') {
-      var rec = ensureNpcMeta(desc.gfx);
-      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + desc.gfx + '/idle_' + i + '.png');
+      var npcKey2 = desc.key || String(desc.gfx);
+      var rec = ensureNpcMeta(npcKey2);
+      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + npcKey2 + '/idle_' + i + '.png');
     }
   }
 
@@ -1045,7 +1058,7 @@
         host.appendChild(el);
         initTokenInner(el, desc);
         initRt(k, el, desc, e);
-      } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx) {
+      } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx || rt.desc.key !== desc.key) {
         if (rt) delete WB_RT[k];
         el.innerHTML = '';
         initTokenInner(el, desc);

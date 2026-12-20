@@ -102,11 +102,11 @@
       '#wb-name-row input:focus{border-color:#d4a017;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
       '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;}',
-      '#wb-scene-img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .18s linear;}',
+      '#wb-scene-img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
-      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .15s linear,top .15s linear;}',
+      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .21s linear,top .21s linear;}',
       '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
       '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
@@ -526,17 +526,8 @@
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
   var WB_RT = {};          // entity key -> animation runtime
   var WB_PRELOAD = {};     // url -> 1
-  var WB_NPC_META = {};    // npc sprite key -> { frames, shadowFrames, ready }
+  var WB_NPC_META = {};    // npc gfx -> { frames, shadowFrames, ready }
   var WB_ANIM_TIMER = null;
-  // Whale NPC gfx → existing class-3 sprite key. Only gfx whose Whale sprite
-  // definition is byte-equal (or differs solely in 102.type) to the listed base
-  // is aliased, and every alias points at art already in this repo — no new
-  // image file is added, and no other gfx is substituted. Evidence:
-  // whale-bridge/signoff/map2005-npc-missing-assets-report.md §3.
-  //   148  (60542 警衛 L1Guard)      = list.spr #148 → 48=51  → assets/npc/51
-  //   986  (70517 卡斯 L1Merchant)   = list.spr #986 → 32=727  → assets/npc/727
-  //   7868 (81256 修練場管理員)      = list.spr #7868 → 64=1222 → assets/npc/1222
-  var WB_NPC_GFX_ALIAS = { 148: '51', 986: '727', 7868: '1222' };
 
   function layoutWorld() {
     var world = $('wb-world');
@@ -629,10 +620,8 @@
     }
     if (e.kind === 'npc') {
       var gfx = num(e.templateGfx || e.gfx);
-      var alias = WB_NPC_GFX_ALIAS[gfx] || null;
-      var key = alias || String(gfx);
-      var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
-      if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
+      var sp = (typeof NPC_SPR !== 'undefined' && gfx > 0) ? NPC_SPR[String(gfx)] : null;
+      if (sp) return { type: 'npc', gfx: gfx, name: entityLabel(e), short: 'gfx ' + gfx };
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: 'gfx ' + gfx + ' 缺 NPC 素材' };
     }
     if (e.kind === 'player') {
@@ -648,13 +637,13 @@
     }
     return { type: 'missing', name: entityLabel(e), reason: 'unknown_kind_' + (e.kind || ''), short: '未支援實體' };
   }
-  function ensureNpcMeta(key) {
-    if (WB_NPC_META[key]) return WB_NPC_META[key];
-    var sp = (typeof NPC_SPR !== 'undefined' && NPC_SPR[String(key)]) || null;
+  function ensureNpcMeta(gfx) {
+    if (WB_NPC_META[gfx]) return WB_NPC_META[gfx];
+    var sp = (typeof NPC_SPR !== 'undefined' && NPC_SPR[String(gfx)]) || null;
     var rec = { frames: (sp && sp.f) || 1, shadowFrames: 0, ready: false };
-    WB_NPC_META[key] = rec;
+    WB_NPC_META[gfx] = rec;
     try {
-      fetch('assets/npc/' + key + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      fetch('assets/npc/' + gfx + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
         if (m && m.files && m.files.idle) {
           if (m.files.idle.frames) rec.frames = m.files.idle.frames;
           rec.shadowFrames = (m.files.idle_s && m.files.idle_s.frames) || 0;
@@ -665,7 +654,7 @@
         // substitute another image; the NPC renders body-only.
         Object.keys(WB_RT).forEach(function (k) {
           var rt = WB_RT[k];
-          if (rt && rt.desc && rt.desc.type === 'npc' && (rt.desc.key || String(rt.desc.gfx)) === String(key) && rt.action === 'idle') startAnim(k, 'idle', { force: true });
+          if (rt && rt.desc && rt.desc.type === 'npc' && rt.desc.gfx === gfx && rt.action === 'idle') startAnim(k, 'idle', { force: true });
         });
       }).catch(function () { rec.ready = true; });
     } catch (e) { rec.ready = true; }
@@ -711,10 +700,9 @@
     }
     if (desc.type === 'npc') {
       if (action !== 'idle') return null;
-      var npcKey = desc.key || String(desc.gfx);
-      var meta = ensureNpcMeta(npcKey);
+      var meta = ensureNpcMeta(desc.gfx);
       if (!meta.frames) return null;
-      var nb = 'assets/npc/' + npcKey + '/';
+      var nb = 'assets/npc/' + desc.gfx + '/';
       return { body: seqUrls(nb + 'idle_', meta.frames), shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
     }
     return null;
@@ -737,9 +725,8 @@
         if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
       });
     } else if (desc.type === 'npc') {
-      var npcKey2 = desc.key || String(desc.gfx);
-      var rec = ensureNpcMeta(npcKey2);
-      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + npcKey2 + '/idle_' + i + '.png');
+      var rec = ensureNpcMeta(desc.gfx);
+      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + desc.gfx + '/idle_' + i + '.png');
     }
   }
 
@@ -856,6 +843,13 @@
       if (!f) return false;
     }
     if (!f.body || !f.body.length) return false;
+    // A running one-shot action (attack / skill / hurt) keeps its frames: Classic plays the action
+    // sequence through, then returns to the walk layer if the player is still moving. A walk
+    // request from a movement event must not cut the action mid-sequence.
+    if (action === 'walk' && !opts.force && rt.running && !rt.loop && (rt.action === 'attack' || rt.action === 'skill' || rt.action === 'hurt')) {
+      rt.walkUntil = Date.now() + 340;
+      return true;
+    }
     // Continuous walking: same facing/walk sequence → just extend the walk window.
     if (action === 'walk' && rt.action === 'walk' && rt.running && rt.frames && rt.frames[0] === f.body[0]) {
       rt.walkUntil = Date.now() + 340;
@@ -901,6 +895,7 @@
         applyFrame(rt, Math.floor(elapsed / 1000 * rt.fps) % n);
       } else if (elapsed >= dur) {
         if (rt.holdLast) { applyFrame(rt, n - 1); rt.running = false; onDeathAnimDone(k, rt); }
+        else if (rt.walkUntil && now <= rt.walkUntil) { startAnim(k, 'walk', { force: true }); }
         else { startAnim(k, 'idle', { force: true }); }
       } else {
         applyFrame(rt, Math.min(n - 1, Math.floor(elapsed / 1000 * rt.fps)));
@@ -922,6 +917,21 @@
   function refreshSelfFacing() {
     var rt = WB_RT['__self__'];
     if (rt && rt.desc && rt.desc.type === 'class' && rt.action === 'idle') startAnim('__self__', 'idle', { force: true });
+  }
+  // End the local walk layer without touching any running one-shot action (attack/skill/hurt).
+  // `face` re-draws the idle frame for the current authoritative heading (used after a reject).
+  function stopSelfWalk(face) {
+    var rt = WB_RT['__self__'];
+    if (!rt) return;
+    if (rt.action === 'walk') startAnim('__self__', 'idle', { force: true });
+    else if (face) refreshSelfFacing();
+  }
+  // Whale moveTo finished (arrived / rejected / teleported): let the current step's walk frame
+  // finish one 8fps tick (~125ms, same as Classic single-player: moving=false → idle next tick)
+  // instead of the 340ms inter-step hold.
+  function trimSelfWalk(ms) {
+    var rt = WB_RT['__self__'];
+    if (rt && rt.action === 'walk') rt.walkUntil = Math.min(rt.walkUntil || 0, Date.now() + ms);
   }
   // [lineC] remote players keep their own facing state; re-render their idle
   // frames on a heading change without touching the local self facing.
@@ -1058,7 +1068,7 @@
         host.appendChild(el);
         initTokenInner(el, desc);
         initRt(k, el, desc, e);
-      } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx || rt.desc.key !== desc.key) {
+      } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx) {
         if (rt) delete WB_RT[k];
         el.innerHTML = '';
         initTokenInner(el, desc);
@@ -1348,6 +1358,9 @@
         WB.self.x = res.character.x; WB.self.y = res.character.y;
         WB.self.heading = res.character.heading;
       }
+      // Whale moveTo 已回覆（到達／被拒／傳送）：步伐結束就把走路尾巴縮到一個 8fps tick（～125ms）。
+      trimSelfWalk(125);
+      updateScenePan();
       renderHud(); renderWorld();
       logSysSafe('移動至 (' + WB.self.x + ',' + WB.self.y + ') · 步數 ' + res.steps + (res.reached ? ' · 已到達' : '') + (res.rejected ? ' · Whale 拒絕並校正位置' : ''));
     });
@@ -1563,8 +1576,16 @@
       }
       case 'selfMove': {
         if (!WB.inWorld) break;
-        WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
-        playAction(WB.self.id, 'walk');
+        WB.self.x = d.x; WB.self.y = d.y;
+        if (d.rejected || d.teleported) {
+          // Whale rejected the step (S_OwnCharPack correction) or teleported us: the position and
+          // heading in Whale's own report are authoritative. Do not play a walk cycle for a step
+          // that did not happen and do not adopt the refused request heading.
+          stopSelfWalk(true);
+        } else {
+          if (d.heading != null) WB.self.heading = d.heading;
+          playAction(WB.self.id, 'walk');
+        }
         updateScenePan();
         renderHud(); renderWorld();
         if (d.rejected) logSysSafe('<span class="text-amber-300">Whale 拒絕該步移動，已採用 Whale 校正座標 (' + d.x + ',' + d.y + ')。</span>');

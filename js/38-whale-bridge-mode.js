@@ -86,8 +86,10 @@
     st.id = 'wb-mode-style';
     st.textContent = [
       // ── 登入卡片（依設計參考圖：深綠黑底 + 金色細雙框）──
-      '#wb-login-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;}',
-      '#wb-login-card{position:relative;box-sizing:border-box;width:min(440px,92vw);max-height:calc(100dvh - 32px);overflow:auto;padding:30px 34px 22px;color:#e8e0c8;background:radial-gradient(120% 80% at 50% 0%,rgba(46,84,58,.45),transparent 62%),linear-gradient(180deg,#12211a 0%,#0b1611 55%,#08110c 100%);border:1px solid #c9a961;border-radius:3px;box-shadow:0 0 0 1px rgba(201,169,97,.28),inset 0 0 0 1px rgba(0,0,0,.6),0 24px 80px rgba(0,0,0,.9);}',
+      // 位置／尺寸由 _layoutEntry() 依視口即時計算（桌面並排、手機堆疊），這裡只留靜態樣式。
+      '#main-menu.wb-entry{max-height:100%;}',
+      '#main-menu.wb-entry > button,#main-menu.wb-entry > p{display:none!important;}',
+      '#wb-login-card{position:relative;box-sizing:border-box;width:100%;max-height:100%;overflow:auto;padding:30px 34px 22px;color:#e8e0c8;background:radial-gradient(120% 80% at 50% 0%,rgba(46,84,58,.45),transparent 62%),linear-gradient(180deg,#12211a 0%,#0b1611 55%,#08110c 100%);border:1px solid #c9a961;border-radius:3px;box-shadow:0 0 0 1px rgba(201,169,97,.28),inset 0 0 0 1px rgba(0,0,0,.6),0 24px 80px rgba(0,0,0,.9);}',
       '#wb-login-card::before{content:"";position:absolute;inset:5px;border:1px solid rgba(201,169,97,.42);border-radius:2px;pointer-events:none;}',
       '#wb-login-card h2{color:#ead9a8;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:27px;font-weight:700;letter-spacing:.14em;margin:0 0 4px;text-align:center;text-shadow:0 2px 6px #000;}',
       '#wb-login-card p.wb-sub{color:#c4b78f;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:13px;letter-spacing:.22em;margin:0 0 12px;text-align:center;}',
@@ -114,9 +116,20 @@
       '#wb-login-card .wb-secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;margin-top:10px;padding:11px 14px;font-family:inherit;font-size:14px;letter-spacing:.04em;color:#ded3b0;cursor:pointer;border:1px solid rgba(201,169,97,.42);border-radius:3px;background:linear-gradient(180deg,rgba(22,42,30,.9),rgba(10,20,14,.95));}',
       '#wb-login-card .wb-secondary:hover{border-color:#c9a961;color:#f4eccd;}',
       '#wb-login-card p.wb-auth-note{color:#8b9a8b;font-size:12px;line-height:1.5;margin:16px 0 0;text-align:center;}',
-      '#wb-login-card p.wb-card-version{color:#75847a;font-size:12px;letter-spacing:.1em;margin:4px 0 0;text-align:center;}',
-      '#wb-login-card #wb-login-cancel{position:absolute;right:12px;top:10px;width:26px;height:26px;padding:0;line-height:1;display:flex;align-items:center;justify-content:center;background:rgba(8,18,13,.88);border:1px solid rgba(201,169,97,.4);border-radius:50%;color:#c9bd9c;font-size:16px;cursor:pointer;z-index:2;}',
-      '#wb-login-card #wb-login-cancel:hover{color:#f4eccd;border-color:#c9a961;}',
+      '#wb-login-card details{margin-top:8px;text-align:center;font-size:13px;color:#c9bd9c;}',
+      '#wb-login-card summary{cursor:pointer;}',
+      '#wb-login-card details button{width:100%;margin:4px 0;padding:6px;font-size:14px;}',
+      // 緊湊版（手機／矮屏）：保留標題、分頁、欄位、主按鈕與版本；次要文案與分隔線省略，避免卡片超過視口。
+      '@media(max-width:600px),(max-height:760px){',
+      '#wb-login-card{padding:14px 16px;line-height:1.25;}',
+      '#wb-login-card h2{font-size:21px;margin:0 0 8px;}',
+      '#wb-login-card .wb-sub,#wb-login-card .wb-divider,#wb-login-card .wb-secondary,#wb-login-card .wb-auth-note{display:none;}',
+      '#wb-login-card #wb-auth-tabs{margin-bottom:6px;}',
+      '#wb-login-card label,#wb-login-card label.wb-remember{margin:6px 0 2px;}',
+      '#wb-login-card input[type=text],#wb-login-card input[type=password]{height:38px;font-size:16px;}',
+      '#wb-login-card .wb-primary{margin-top:5px;padding:8px;}',
+      '#wb-login-card #wb-login-err,#wb-login-card #wb-reg-err{margin-top:4px;min-height:0;}',
+      '}',
       '#wb-login-err,#wb-reg-err{min-height:18px;color:#f2a6a6;font-size:12.5px;line-height:1.45;margin-top:10px;}',
       '#wb-name-row{position:absolute;z-index:30;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,.9);border:1px solid #b89243;border-radius:8px;padding:4px 8px;white-space:nowrap;}',
       '#wb-name-row span{color:#fde68a;font-weight:700;font-size:13px;}',
@@ -199,14 +212,13 @@
     document.head.appendChild(st);
   }
 
-  // ── Login modal ─────────────────────────────────────────────────────────
-  function ensureLoginModal() {
-    if ($('wb-login-modal')) return;
+  // Bridge-only entry in the existing lobby.
+  function mountLoginCard() {
+    if ($('wb-login-card')) return;
     var el = document.createElement('div');
-    el.id = 'wb-login-modal';
-    el.style.display = 'none';
-    el.innerHTML = '<div id="wb-login-card" role="dialog" aria-modal="true" aria-label="放置天堂 冒險者登入">'
-      + '<button type="button" id="wb-login-cancel" aria-label="關閉">×</button>'
+    var menu = $('main-menu');
+    menu.classList.add('wb-entry');
+    el.innerHTML = '<div id="wb-login-card" role="region" aria-label="放置天堂 冒險者登入">'
       + '<h2>放置天堂</h2>'
       + '<p class="wb-sub">冒險者登入</p>'
       + '<div class="wb-divider" aria-hidden="true"><span></span></div>'
@@ -241,13 +253,13 @@
       +   '<button type="button" id="wb-reg-cancel" class="wb-secondary">返回登入</button>'
       + '</div>'
       + '<p class="wb-auth-note">首次註冊後即可建立角色</p>'
-      + '<p class="wb-card-version" id="wb-card-version">v4.0</p>'
+      + '<details id="wb-effects"><summary>特效設定</summary></details>'
       + '</div>';
-    document.body.appendChild(el);
-    var _v = $('wb-card-version');
-    if (_v && typeof GAME_VERSION !== 'undefined') _v.textContent = GAME_VERSION;
+    menu.appendChild(el.firstElementChild);
+    ['btn-vfx-toggle', 'btn-vfxnum-toggle'].forEach(function (id) {
+      $('wb-effects').appendChild($(id));
+    });
     $('wb-login-submit').addEventListener('click', doLogin);
-    $('wb-login-cancel').addEventListener('click', function () { hideLoginModal(); });
     $('wb-login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
     $('wb-login-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-login-password').focus(); } });
     $('wb-login-toreg').addEventListener('click', function () {
@@ -276,7 +288,7 @@
     $('wb-reg-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-reg-password').focus(); } });
     $('wb-reg-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-reg-password2').focus(); } });
     // 分頁切換
-    Array.prototype.forEach.call(el.querySelectorAll('[data-wb-auth-tab]'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll('#wb-login-card [data-wb-auth-tab]'), function (btn) {
       btn.addEventListener('click', function () { setAuthTab(btn.getAttribute('data-wb-auth-tab')); });
     });
   }
@@ -300,6 +312,7 @@
   // 切換 登入／註冊 分頁（不重設已輸入內容，方便改打另一個）
   function setAuthTab(tab) {
     var isReg = tab === 'register';
+    if (window.__wbLayoutEntry) setTimeout(window.__wbLayoutEntry, 0);
     var pl = $('wb-pane-login'), pr = $('wb-pane-register');
     if (pl) pl.style.display = isReg ? 'none' : 'block';
     if (pr) pr.style.display = isReg ? 'block' : 'none';
@@ -312,10 +325,10 @@
     if (f) f.focus();
   }
 
-  function showLoginModal() {
-    ensureLoginModal();
-    var m = $('wb-login-modal');
-    m.style.display = 'flex';
+  function showLoginCard() {
+    mountLoginCard();
+    $('main-menu').classList.remove('hidden');
+    $('wb-effects').open = false;
     setText('wb-login-err', '');
     setText('wb-reg-err', '');
     setAuthTab('login');
@@ -337,7 +350,6 @@
     });
     if (acc && !acc.value) acc.focus(); else if (pw) pw.focus();
   }
-  function hideLoginModal() { var m = $('wb-login-modal'); if (m) m.style.display = 'none'; }
 
   var loggingIn = false;
   function doLogin() {
@@ -362,7 +374,6 @@
         if ($('wb-remember-account') && $('wb-remember-account').checked) localStorage.setItem('wb_remember_account', account);
         else localStorage.removeItem('wb_remember_account');
       } catch (e) {}
-      hideLoginModal();
       showWhaleLoadSelect();
       logSysSafe('<span class="text-emerald-300">已透過 whale-bridge 登入 Whale：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });
@@ -413,7 +424,6 @@
       WB.maxSlots = res.maxSlots || 6;
       $('wb-reg-password').value = '';
       $('wb-reg-password2').value = '';
-      hideLoginModal();
       showWhaleLoadSelect();
       logSysSafe('<span class="text-emerald-300">已建立 Whale 帳號：' + esc(account) + '（Whale 已接受憑証，角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });
@@ -1669,13 +1679,13 @@
       WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
       var gs = $('game-screen'); if (gs) gs.classList.add('hidden');
       var cs = $('creation-screen'); if (cs) cs.classList.remove('hidden');
-      var main = $('main-menu'); if (main) main.classList.add('hidden');
+      WB.characters = [];
       var cp = $('creation-panel'); if (cp) cp.classList.add('hidden');
       var load = $('load-select-panel'); if (load) load.classList.add('hidden');
       document.body.classList.remove('game-bg-dim');
       if ($('wb-dialog')) $('wb-dialog').style.display = 'none';
       logSysSafe('已登出 Whale（' + esc(res && res.loggedOut ? 'C_Quit + 斷線存檔' : 'done') + '），請重新登入。');
-      showLoginModal();
+      showLoginCard();
     });
   }
 
@@ -1955,8 +1965,7 @@
     window.__wbOrigSelectClassBase = window.selectClassBase;
     window.openLoadSelect = function () {
       if (!WB.characters || !WB.characters.length) {
-        // Need a Whale login session first; show modal over the existing menu.
-        showLoginModal();
+        showLoginCard();
         return;
       }
       showWhaleLoadSelect();
@@ -2010,7 +2019,44 @@
     WB.account = '';
     installStyles();
     installHooks();
-    ensureLoginModal();
+    window.loadBackToMenu = leaveToLogin;
+    mountLoginCard();
+    setAuthTab('login');
+    // 說明面板與登入卡：桌面左右並排（頂端對齊、整組垂直居中、左右間距均衡），
+    // 手機直向上下堆疊（先說明後登入卡、整組垂直居中）。v4.0 貼頁面底部居中，不進任何面板。
+    var _layoutEntry = function () {
+      var stage = $('login-art-stage'), menu = $('main-menu'), notes = $('login-title-layer'), ver = $('login-version');
+      if (!stage || !menu || !notes || !menu.classList.contains('wb-entry')) return;
+      var sw = stage.clientWidth, sh = stage.clientHeight;
+      var portrait = window.matchMedia('(max-width:600px) and (orientation:portrait)').matches;
+      notes.style.left = ''; notes.style.width = ''; notes.style.top = '';
+      menu.style.left = ''; menu.style.top = ''; menu.style.width = ''; menu.style.transform = 'none';
+      var nh = notes.offsetHeight, ch = menu.offsetHeight;
+      if (portrait) {
+        menu.style.width = '90%'; menu.style.left = '5%';
+        var total = nh + ch + 12, top = Math.max(4, (sh - total) / 2);
+        notes.style.top = Math.round(top) + 'px';
+        menu.style.top = Math.round(top + nh + 12) + 'px';
+      } else {
+        var cardW = Math.min(440, sw * 0.54);
+        menu.style.width = cardW + 'px';
+        var nl = notes.offsetLeft, nw = notes.offsetWidth;
+        var gap = Math.max(16, (sw - nl - nw - cardW) / 2);
+        menu.style.left = Math.round(nl + nw + gap) + 'px';
+        var top2 = Math.max(4, (sh - ch) / 2);
+        notes.style.top = Math.round(top2) + 'px';
+        menu.style.top = Math.round(top2) + 'px';
+      }
+      if (ver) {
+        ver.style.position = 'fixed'; ver.style.left = '50%'; ver.style.bottom = '8px';
+        ver.style.transform = 'translateX(-50%)'; ver.style.margin = '0'; ver.style.zIndex = '60';
+      }
+    };
+    window.__wbLayoutEntry = _layoutEntry;
+    _layoutEntry();
+    if (window.ResizeObserver && $('wb-login-card')) new ResizeObserver(_layoutEntry).observe($('wb-login-card'));
+    window.addEventListener('resize', _layoutEntry);
+    window.addEventListener('orientationchange', _layoutEntry);
     if (window.ClassicWhaleBridge && typeof window.ClassicWhaleBridge.on === 'function') {
       window.ClassicWhaleBridge.on('*', function (msg) {
         if (msg && msg.event) onEvent(msg.event, msg.data || {});

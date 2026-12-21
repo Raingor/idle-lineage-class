@@ -207,7 +207,7 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
 #wb-panel .wbp-srow {
     display: grid;
     grid-template-columns: auto 1fr auto;
-    grid-template-areas: "ic main act" "fb fb fb";
+    grid-template-areas: "ic main act" "why why why" "fb fb fb";
     align-items: center;
     gap: 3px 7px;
     padding: 5px 7px;
@@ -222,7 +222,7 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
 #wb-panel .wbp-smeta { font-size: 11px; color: #94a3b8; }
 #wb-panel .wbp-smeta .wbp-mp { color: #7dd3fc; font-weight: 700; }
 #wb-panel .wbp-srow .wbp-row-act { grid-area: act; }
-#wb-panel .wbp-why { grid-area: fb; font-size: 11px; color: #fbbf24; }
+#wb-panel .wbp-why { grid-area: why; font-size: 11px; color: #fbbf24; }
 #wb-panel .wbp-fb { grid-area: fb; font-size: 11px; padding: 2px 0 0; }
 #wb-panel .wbp-fb-good { color: #6ee7b7; }
 #wb-panel .wbp-fb-bad { color: #fca5a5; }

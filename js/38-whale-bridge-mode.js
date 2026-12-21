@@ -85,20 +85,14 @@
     var st = document.createElement('style');
     st.id = 'wb-mode-style';
     st.textContent = [
-      // ── 登入卡片（依設計參考圖：深綠黑底 + 金色細雙框 + 四角卷草花飾）──
+      // ── 登入卡片（依設計參考圖：深綠黑底 + 金色細雙框）──
       '#wb-login-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;}',
       '#wb-login-card{position:relative;box-sizing:border-box;width:min(440px,92vw);max-height:calc(100dvh - 32px);overflow:auto;padding:30px 34px 22px;color:#e8e0c8;background:radial-gradient(120% 80% at 50% 0%,rgba(46,84,58,.45),transparent 62%),linear-gradient(180deg,#12211a 0%,#0b1611 55%,#08110c 100%);border:1px solid #c9a961;border-radius:3px;box-shadow:0 0 0 1px rgba(201,169,97,.28),inset 0 0 0 1px rgba(0,0,0,.6),0 24px 80px rgba(0,0,0,.9);}',
       '#wb-login-card::before{content:"";position:absolute;inset:5px;border:1px solid rgba(201,169,97,.42);border-radius:2px;pointer-events:none;}',
-      '#wb-login-card .wb-cnr{position:absolute;width:44px;height:44px;pointer-events:none;opacity:.9;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2242%22%20height%3D%2242%22%20viewBox%3D%220%200%2042%2042%22%3E%3Cpath%20d%3D%22M1%2041%20V13%20Q1%201%2013%201%20H41%22%20fill%3D%22none%22%20stroke%3D%22%23c9a961%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M6%2041%20V15%20Q6%206%2015%206%20H41%22%20fill%3D%22none%22%20stroke%3D%22%23c9a961%22%20stroke-width%3D%220.7%22%20opacity%3D%220.6%22%2F%3E%3Cpath%20d%3D%22M13%2023%20q0-9%209-9%20q7%200%207%206%20q0%204.5-4.5%204.5%20q-3.2%200-3.2-3.2%22%20fill%3D%22none%22%20stroke%3D%22%23c9a961%22%20stroke-width%3D%220.9%22%20opacity%3D%220.85%22%2F%3E%3C%2Fsvg%3E");}',
-      '#wb-login-card .wb-cnr.tl{left:3px;top:3px;}',
-      '#wb-login-card .wb-cnr.tr{right:3px;top:3px;transform:scaleX(-1);}',
-      '#wb-login-card .wb-cnr.bl{left:3px;bottom:3px;transform:scaleY(-1);}',
-      '#wb-login-card .wb-cnr.br{right:3px;bottom:3px;transform:scale(-1,-1);}',
       '#wb-login-card h2{color:#ead9a8;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:27px;font-weight:700;letter-spacing:.14em;margin:0 0 4px;text-align:center;text-shadow:0 2px 6px #000;}',
       '#wb-login-card p.wb-sub{color:#c4b78f;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:13px;letter-spacing:.22em;margin:0 0 12px;text-align:center;}',
       '#wb-login-card .wb-divider{display:flex;align-items:center;gap:10px;margin:0 0 14px;}',
       '#wb-login-card .wb-divider span{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(201,169,97,.55),transparent);}',
-      '#wb-login-card .wb-divider i{width:7px;height:7px;background:#c9a961;transform:rotate(45deg);box-shadow:0 0 8px rgba(201,169,97,.5);}',
       '#wb-login-card #wb-auth-tabs{display:flex;gap:8px;margin:0 0 14px;}',
       '#wb-login-card #wb-auth-tabs button{flex:1;padding:9px 8px;border-radius:3px;font-family:inherit;font-weight:700;font-size:14px;letter-spacing:.08em;cursor:pointer;border:1px solid rgba(201,169,97,.35);background:rgba(8,18,13,.7);color:#9fae9c;}',
       '#wb-login-card #wb-auth-tabs button.wb-active{border-color:#c9a961;background:linear-gradient(180deg,rgba(48,86,60,.9),rgba(20,42,28,.9));color:#f0e2b8;}',
@@ -106,26 +100,19 @@
       '#wb-login-card p.wb-auth-hint{color:#8b9a8b;font-size:12px;line-height:1.5;margin:0 0 12px;text-align:center;}',
       '#wb-login-card label{display:block;font-size:13px;color:#c9bd9c;margin:12px 0 6px;letter-spacing:.06em;}',
       '#wb-login-card label.wb-remember{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:13px;color:#d5caa8;cursor:pointer;}',
-      '#wb-login-card label.wb-remember input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1px solid #c9a961;border-radius:3px;background:#0a1410;cursor:pointer;position:relative;flex:0 0 auto;}',
-      '#wb-login-card label.wb-remember input:checked{background:linear-gradient(180deg,#3f8f5a,#28603c);border-color:#8fd0a6;}',
-      '#wb-login-card label.wb-remember input:checked::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #f3f8f0;border-width:0 2px 2px 0;transform:rotate(45deg);}',
+      '#wb-login-card label.wb-remember input{appearance:auto;accent-color:#28603c;width:18px;height:18px;margin:0;cursor:pointer;flex:none;}',
       '#wb-login-card p.wb-remember-note{color:#7f8f80;font-size:11px;line-height:1.45;margin:0 0 4px 24px;}',
       '#wb-login-card input[type=text],#wb-login-card input[type=password]{width:100%;box-sizing:border-box;height:46px;background:#0a1410;border:1px solid #46554a;border-radius:3px;color:#f2ecdc;padding:0 12px;font-size:15px;outline:none;font-family:inherit;transition:border-color .12s;}',
       '#wb-login-card input[type=text]:focus,#wb-login-card input[type=password]:focus{border-color:#c9a961;box-shadow:0 0 0 1px rgba(201,169,97,.3);}',
       '#wb-login-card .wb-pw-wrap{position:relative;}',
-      '#wb-login-card .wb-pw-wrap input{padding-right:46px;}',
-      '#wb-login-card .wb-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:3px;cursor:pointer;color:#9db0a0;padding:0;}',
-      '#wb-login-card .wb-eye:hover,#wb-login-card .wb-eye:focus-visible{color:#e6d6a6;outline:none;}',
-      '#wb-login-card .wb-eye svg{width:20px;height:20px;display:block;pointer-events:none;}',
+      '#wb-login-card .wb-pw-wrap input{padding-right:60px;}',
+      '#wb-login-card .wb-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-family:inherit;font-size:14px;width:48px;height:36px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:3px;cursor:pointer;color:#9db0a0;padding:0;}',
+      '#wb-login-card .wb-eye:hover,#wb-login-card .wb-eye:focus-visible{color:#e6d6a6;}',
       '#wb-login-card .wb-primary{position:relative;display:block;width:100%;box-sizing:border-box;margin-top:18px;padding:14px 16px;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:19px;font-weight:700;letter-spacing:.16em;color:#f4eccd;cursor:pointer;border:1px solid #c9a961;border-radius:3px;background:linear-gradient(180deg,#2c6a45 0%,#1b4730 52%,#12301f 100%);box-shadow:inset 0 1px 0 rgba(190,235,205,.22),inset 0 -10px 18px rgba(0,0,0,.35),0 0 14px rgba(0,0,0,.65);text-shadow:0 2px 4px #000;}',
       '#wb-login-card .wb-primary:hover{background:linear-gradient(180deg,#377f54 0%,#22563a 52%,#173c26 100%);}',
       '#wb-login-card .wb-primary:disabled{opacity:.55;cursor:default;}',
-      '#wb-login-card .wb-primary .wb-orn{position:absolute;top:50%;width:9px;height:9px;background:#c9a961;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 6px rgba(201,169,97,.7);}',
-      '#wb-login-card .wb-primary .wb-orn.l{left:12px;}',
-      '#wb-login-card .wb-primary .wb-orn.r{right:12px;}',
       '#wb-login-card .wb-secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;margin-top:10px;padding:11px 14px;font-family:inherit;font-size:14px;letter-spacing:.04em;color:#ded3b0;cursor:pointer;border:1px solid rgba(201,169,97,.42);border-radius:3px;background:linear-gradient(180deg,rgba(22,42,30,.9),rgba(10,20,14,.95));}',
       '#wb-login-card .wb-secondary:hover{border-color:#c9a961;color:#f4eccd;}',
-      '#wb-login-card .wb-secondary svg{width:17px;height:17px;flex:0 0 auto;}',
       '#wb-login-card p.wb-auth-note{color:#8b9a8b;font-size:12px;line-height:1.5;margin:16px 0 0;text-align:center;}',
       '#wb-login-card p.wb-card-version{color:#75847a;font-size:12px;letter-spacing:.1em;margin:4px 0 0;text-align:center;}',
       '#wb-login-card #wb-login-cancel{position:absolute;right:12px;top:10px;width:26px;height:26px;padding:0;line-height:1;display:flex;align-items:center;justify-content:center;background:rgba(8,18,13,.88);border:1px solid rgba(201,169,97,.4);border-radius:50%;color:#c9bd9c;font-size:16px;cursor:pointer;z-index:2;}',
@@ -219,11 +206,10 @@
     el.id = 'wb-login-modal';
     el.style.display = 'none';
     el.innerHTML = '<div id="wb-login-card" role="dialog" aria-modal="true" aria-label="放置天堂 冒險者登入">'
-      + '<span class="wb-cnr tl"></span><span class="wb-cnr tr"></span><span class="wb-cnr bl"></span><span class="wb-cnr br"></span>'
       + '<button type="button" id="wb-login-cancel" aria-label="關閉">×</button>'
       + '<h2>放置天堂</h2>'
       + '<p class="wb-sub">冒險者登入</p>'
-      + '<div class="wb-divider" aria-hidden="true"><span></span><i></i><span></span></div>'
+      + '<div class="wb-divider" aria-hidden="true"><span></span></div>'
       + '<div id="wb-auth-tabs" role="tablist">'
       +   '<button type="button" role="tab" id="wb-tab-login" data-wb-auth-tab="login" aria-selected="true">登入</button>'
       +   '<button type="button" role="tab" id="wb-tab-register" data-wb-auth-tab="register" aria-selected="false">註冊</button>'
@@ -233,13 +219,12 @@
       +   '<label for="wb-login-account">帳號</label><input id="wb-login-account" type="text" autocomplete="username" maxlength="32">'
       +   '<label for="wb-login-password">密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-login-password" type="password" autocomplete="current-password" maxlength="64">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-login" aria-label="顯示密碼" aria-pressed="false">' + wbEyeSvg(false) + '</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-login" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
       +   '<label class="wb-remember"><input type="checkbox" id="wb-remember-account"><span>記住帳號</span></label>'
       +   '<p class="wb-remember-note">只記住帳號，密碼不會儲存在此瀏覽器</p>'
       +   '<div id="wb-login-err"></div>'
-      +   '<button type="button" id="wb-login-submit" class="wb-primary"><span class="wb-orn l"></span>進入遊戲<span class="wb-orn r"></span></button>'
+      +   '<button type="button" id="wb-login-submit" class="wb-primary">進入遊戲</button>'
       +   '<button type="button" id="wb-login-toreg" class="wb-secondary">'
-      +     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-4.1 3.4-6.4 7.5-6.4s7.5 2.3 7.5 6.4"/></svg>'
       +     '<span>請輸入帳號後點我即可註冊</span></button>'
       + '</div>'
       // ── 註冊分頁
@@ -247,12 +232,12 @@
       +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
       +   '<label for="wb-reg-password">密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 4 字">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false">' + wbEyeSvg(false) + '</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
       +   '<label for="wb-reg-password2">確認密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-reg2" aria-label="顯示密碼" aria-pressed="false">' + wbEyeSvg(false) + '</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-reg2" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
       +   '<div id="wb-reg-err"></div>'
-      +   '<button type="button" id="wb-reg-submit" class="wb-primary"><span class="wb-orn l"></span>建立帳號<span class="wb-orn r"></span></button>'
+      +   '<button type="button" id="wb-reg-submit" class="wb-primary">建立帳號</button>'
       +   '<button type="button" id="wb-reg-cancel" class="wb-secondary">返回登入</button>'
       + '</div>'
       + '<p class="wb-auth-note">首次註冊後即可建立角色</p>'
@@ -279,7 +264,7 @@
       btn.addEventListener('click', function () {
         var show = inp.type === 'password';
         inp.type = show ? 'text' : 'password';
-        btn.innerHTML = wbEyeSvg(show);
+        btn.textContent = show ? '隱藏' : '顯示';
         btn.setAttribute('aria-pressed', show ? 'true' : 'false');
         btn.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
       });
@@ -310,13 +295,6 @@
     if (e === 'account_required') return '請輸入帳號';
     if (e === 'version_send_failed' || e === 'login_send_failed') return '與伺服器連線失敗，請稍後再試';
     return '登入失敗' + (e ? '（' + e + (reason != null ? ' / ' + reason : '') + '）' : '');
-  }
-
-  // 眼睛圖示（純前端，不動 Whale 協定）
-  function wbEyeSvg(off) {
-    var slash = off ? '<path d="M4 4l16 16"/>' : '';
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      + '<path d="M1.8 12S5.4 5.6 12 5.6 22.2 12 22.2 12 18.6 18.4 12 18.4 1.8 12 1.8 12Z"/><circle cx="12" cy="12" r="3.1"/>' + slash + '</svg>';
   }
 
   // 切換 登入／註冊 分頁（不重設已輸入內容，方便改打另一個）
@@ -353,7 +331,7 @@
       var btn = $(p[0]), inp = $(p[1]);
       if (!inp || !btn) return;
       inp.type = 'password';
-      btn.innerHTML = wbEyeSvg(false);
+      btn.textContent = '顯示';
       btn.setAttribute('aria-pressed', 'false');
       btn.setAttribute('aria-label', '顯示密碼');
     });

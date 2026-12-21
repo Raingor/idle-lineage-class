@@ -88,6 +88,15 @@
       '#wb-login-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.74);display:flex;align-items:center;justify-content:center;padding:12px;}',
       '#wb-login-card{width:min(380px,94vw);background:rgba(15,23,42,.97);border:2px solid #b89243;border-radius:12px;padding:18px;color:#e5e7eb;box-shadow:0 20px 70px #000;}',
       '#wb-login-card h2{color:#fde68a;font-size:18px;font-weight:700;margin:0 0 4px;text-align:center;}',
+      '#wb-auth-tabs{display:flex;gap:6px;margin:10px 0 8px;}',
+      '#wb-auth-tabs button{flex:1;padding:7px 8px;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #475569;background:#1e293b;color:#cbd5e1;}',
+      '#wb-auth-tabs button.wb-active{border-color:#b89243;background:linear-gradient(180deg,#786030,#4a3c1a);color:#fff3c7;}',
+      '#wb-login-card .wb-auth-pane{display:block;}',
+      '#wb-reg-err{min-height:18px;color:#fca5a5;font-size:12px;margin-top:8px;}',
+      '#wb-reg-btns{display:flex;gap:8px;margin-top:10px;}',
+      '#wb-reg-btns button{flex:1;padding:9px 10px;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;border:1px solid #6e5824;background:linear-gradient(180deg,#786030,#4a3c1a);color:#fff3c7;}',
+      '#wb-reg-btns button.wb-cancel{border-color:#475569;background:#334155;color:#e2e8f0;}',
+      '#wb-login-card p.wb-auth-note{color:#64748b;font-size:11px;line-height:1.4;margin:10px 0 0;text-align:center;}',
       '#wb-login-card p.wb-sub{color:#94a3b8;font-size:12px;margin:0 0 12px;text-align:center;}',
       '#wb-login-card label{display:block;font-size:12px;color:#cbd5e1;margin:8px 0 3px;}',
       '#wb-login-card input{width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#f8fafc;padding:8px 10px;font-size:14px;outline:none;}',
@@ -183,29 +192,77 @@
     var el = document.createElement('div');
     el.id = 'wb-login-modal';
     el.style.display = 'none';
-    el.innerHTML = '<div id="wb-login-card" role="dialog" aria-label="Whale 帳號登入">'
-      + '<h2>L1JGO-Whale 登入</h2>'
-      + '<p class="wb-sub">透過 whale-bridge 連線到權威 Whale 伺服器（測試環境）</p>'
-      + '<label for="wb-login-account">帳號</label><input id="wb-login-account" type="text" autocomplete="username" maxlength="32">'
-      + '<label for="wb-login-password">密碼</label><input id="wb-login-password" type="password" autocomplete="current-password" maxlength="64">'
-      + '<div id="wb-login-err"></div>'
-      + '<div id="wb-login-btns"><button type="button" id="wb-login-submit">登入</button><button type="button" id="wb-login-cancel" class="wb-cancel">返回</button></div>'
+    el.innerHTML = '<div id="wb-login-card" role="dialog" aria-label="放置天堂 帳號登入">'
+      + '<h2>放置天堂</h2>'
+      + '<div id="wb-auth-tabs" role="tablist">'
+      +   '<button type="button" role="tab" id="wb-tab-login" data-wb-auth-tab="login" aria-selected="true">登入</button>'
+      +   '<button type="button" role="tab" id="wb-tab-register" data-wb-auth-tab="register" aria-selected="false">註冊</button>'
+      + '</div>'
+      + '<p class="wb-sub" id="wb-auth-sub">請輸入帳號密碼</p>'
+      // ── 登入分頁
+      + '<div id="wb-pane-login" class="wb-auth-pane">'
+      +   '<label for="wb-login-account">帳號</label><input id="wb-login-account" type="text" autocomplete="username" maxlength="32">'
+      +   '<label for="wb-login-password">密碼</label><input id="wb-login-password" type="password" autocomplete="current-password" maxlength="64">'
+      +   '<div id="wb-login-err"></div>'
+      +   '<div id="wb-login-btns"><button type="button" id="wb-login-submit">登入</button><button type="button" id="wb-login-cancel" class="wb-cancel">返回</button></div>'
+      + '</div>'
+      // ── 註冊分頁
+      + '<div id="wb-pane-register" class="wb-auth-pane" style="display:none">'
+      +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
+      +   '<label for="wb-reg-password">密碼</label><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 4 字">'
+      +   '<label for="wb-reg-password2">確認密碼</label><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'
+      +   '<div id="wb-reg-err"></div>'
+      +   '<div id="wb-reg-btns"><button type="button" id="wb-reg-submit">建立帳號</button><button type="button" id="wb-reg-cancel" class="wb-cancel">返回</button></div>'
+      + '</div>'
+      + '<p class="wb-auth-note">帳號由 Whale 權威伺服器建立與驗證；登入時帳號不存在會自動建號。</p>'
       + '</div>';
     document.body.appendChild(el);
     $('wb-login-submit').addEventListener('click', doLogin);
     $('wb-login-cancel').addEventListener('click', function () { hideLoginModal(); });
     $('wb-login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
     $('wb-login-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-login-password').focus(); } });
+    // 註冊分頁
+    $('wb-reg-submit').addEventListener('click', doRegister);
+    $('wb-reg-cancel').addEventListener('click', function () { hideLoginModal(); });
+    $('wb-reg-password2').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doRegister(); } });
+    $('wb-reg-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-reg-password').focus(); } });
+    $('wb-reg-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-reg-password2').focus(); } });
+    // 分頁切換
+    Array.prototype.forEach.call(el.querySelectorAll('[data-wb-auth-tab]'), function (btn) {
+      btn.addEventListener('click', function () { setAuthTab(btn.getAttribute('data-wb-auth-tab')); });
+    });
   }
+
+  // 切換 登入／註冊 分頁（不重設已輸入內容，方便改打另一個）
+  function setAuthTab(tab) {
+    var isReg = tab === 'register';
+    var pl = $('wb-pane-login'), pr = $('wb-pane-register');
+    if (pl) pl.style.display = isReg ? 'none' : 'block';
+    if (pr) pr.style.display = isReg ? 'block' : 'none';
+    var tl = $('wb-tab-login'), tr = $('wb-tab-register');
+    if (tl) { tl.setAttribute('aria-selected', isReg ? 'false' : 'true'); tl.classList.toggle('wb-active', !isReg); }
+    if (tr) { tr.setAttribute('aria-selected', isReg ? 'true' : 'false'); tr.classList.toggle('wb-active', isReg); }
+    setText('wb-auth-sub', isReg ? '建立新帳號（由 Whale 權威伺服器建立）' : '請輸入帳號密碼');
+    setText('wb-login-err', '');
+    setText('wb-reg-err', '');
+    var f = isReg ? $('wb-reg-account') : $('wb-login-account');
+    if (f) f.focus();
+  }
+
   function showLoginModal() {
     ensureLoginModal();
     var m = $('wb-login-modal');
     m.style.display = 'flex';
     setText('wb-login-err', '');
+    setText('wb-reg-err', '');
+    setAuthTab('login');
     var acc = $('wb-login-account');
     if (acc && !acc.value && WB.account) acc.value = WB.account;
     var pw = $('wb-login-password');
     if (pw) pw.value = '';
+    var rp = $('wb-reg-password'), rp2 = $('wb-reg-password2');
+    if (rp) rp.value = '';
+    if (rp2) rp2.value = '';
     if (acc && !acc.value) acc.focus(); else if (pw) pw.focus();
   }
   function hideLoginModal() { var m = $('wb-login-modal'); if (m) m.style.display = 'none'; }
@@ -231,6 +288,57 @@
       hideLoginModal();
       showWhaleLoadSelect();
       logSysSafe('<span class="text-emerald-300">已透過 whale-bridge 登入 Whale：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
+    });
+  }
+
+  // ── Register ────────────────────────────────────────────────────────────
+  // L1JGO-Whale 沒有獨立註冊封包：只有 C_OPCODE_LOGIN(119)，且 config
+  // auto_create_accounts = true → 帳號不存在時 Whale 自己 INSERT。因此註冊分頁
+  // 打 whale-bridge 的 register RPC（內部就是真實 C_LOGIN），成不成功都看 Whale 回應。
+  var registering = false;
+  function doRegister() {
+    if (registering) return;
+    var account = ($('wb-reg-account').value || '').trim();
+    var password = $('wb-reg-password').value || '';
+    var password2 = $('wb-reg-password2').value || '';
+
+    // 前端檢查（繁中提示）；真正的權威仍是 Whale
+    if (!account) { setText('wb-reg-err', '請輸入帳號'); $('wb-reg-account').focus(); return; }
+    if (account.length < 3) { setText('wb-reg-err', '帳號至少 3 個字'); $('wb-reg-account').focus(); return; }
+    if (account.length > 32) { setText('wb-reg-err', '帳號最多 32 個字'); $('wb-reg-account').focus(); return; }
+    if (!/^[A-Za-z0-9_]+$/.test(account)) { setText('wb-reg-err', '帳號只能使用英文字母、數字與底線'); $('wb-reg-account').focus(); return; }
+    if (!password) { setText('wb-reg-err', '請輸入密碼'); $('wb-reg-password').focus(); return; }
+    if (password.length < 4) { setText('wb-reg-err', '密碼至少 4 個字'); $('wb-reg-password').focus(); return; }
+    if (password.length > 64) { setText('wb-reg-err', '密碼最多 64 個字'); $('wb-reg-password').focus(); return; }
+    if (password !== password2) { setText('wb-reg-err', '兩次輸入的密碼不一致'); $('wb-reg-password2').focus(); return; }
+
+    registering = true;
+    setText('wb-reg-err', '建立帳號中…');
+    rpc('register', { account: account, password: password }).then(function (res) {
+      registering = false;
+      if (!res.ok) {
+        var msg;
+        if (res.error === 'account_exists') msg = '此帳號已存在，請改用其他帳號或回登入分頁。';
+        else if (res.error === 'account_already_online') msg = '此帳號正在線上，請先登出再試。';
+        else if (res.error === 'account_required') msg = '請輸入帳號';
+        else if (res.error === 'password_required') msg = '請輸入密碼';
+        else if (res.error === 'whale_unreachable') msg = '無法連線到 Whale 伺服器，請稍後再試。';
+        else msg = '註冊失敗：' + (res.error || 'unknown') + (res.reason != null ? '（原因 ' + res.reason + '）' : '');
+        setText('wb-reg-err', msg);
+        return;
+      }
+      // Whale 已接受憑証。註冊成功後**不自動假裝登入**：先確認新帳號確實進了選角，
+      // 再把同一組憑証交給既有的登入路徑，讓使用者看到真實的 Whale 選角畫面。
+      // 理由：註冊與登入是兩個意圖，直接跳進遊戲會讓使用者無法分辨「註冊成功」與「已登入」；
+      // 這裡只在 Whale 已回傳合法 session 的前提下才進選角，不做任何前端偽造。
+      WB.account = account;
+      WB.characters = res.characters || res.characterSlots || [];
+      WB.maxSlots = res.maxSlots || 6;
+      $('wb-reg-password').value = '';
+      $('wb-reg-password2').value = '';
+      hideLoginModal();
+      showWhaleLoadSelect();
+      logSysSafe('<span class="text-emerald-300">已建立 Whale 帳號：' + esc(account) + '（Whale 已接受憑証，角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });
   }
 

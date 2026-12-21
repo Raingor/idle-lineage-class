@@ -193,3 +193,30 @@
     #game-screen #world-input { padding: 4px 8px !important; }
     #game-screen #world-send { padding: 4px 10px !important; }
 }
+
+/* CLS3 /play/: original Classic artwork + a permanent label in each of the 12 cells. */
+#game-screen #col-right > .tab-bar .hud-tab-icon { display: none; }
+#game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 33px;
+    padding: 1px 2px !important;
+    line-height: 1.1;
+}
+#game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+    display: block;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    object-fit: contain;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+#game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
+    display: block;
+    font-size: clamp(10px, 2.8vw, 12px);
+    white-space: nowrap;
+}

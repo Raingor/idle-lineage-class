@@ -2153,7 +2153,7 @@ function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」
 function _renderAutoSellBtn() {
     let b = document.getElementById('btn-autosell'); if (!b) return;
     let on = !player || player.autoSellOn !== false;   // 預設(undefined)＝開
-    b.textContent = on ? '自動賣出' : '停止賣出';
+    (b.querySelector('.hud-tab-label') || b).textContent = on ? '自動賣出' : '停止賣出';
     b.style.opacity = on ? '' : '0.4';            // 變暗＝停止
     b.style.filter = on ? '' : 'grayscale(0.85)';
     b.title = on ? '自動販賣已開啟。' : '自動販賣已停止。';

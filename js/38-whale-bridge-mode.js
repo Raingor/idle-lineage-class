@@ -86,24 +86,19 @@
     st.id = 'wb-mode-style';
     st.textContent = [
       // ── 登入卡片（依設計參考圖：深綠黑底 + 金色細雙框）──
-      // 310.png combines the hall and frame. Mirror the unframed wall over the baked-in panel.
-      '#login-art-stage.wb-lobby{display:flex;align-items:flex-start;justify-content:center;gap:clamp(20px,5vw,80px);box-sizing:border-box;padding:0 4%;align-content:center;flex-wrap:wrap;}',
-      '#login-art-stage.wb-lobby:before{content:"";position:absolute;inset:0 58% 36.25% 0;background:url(public/assets/login/310.png) right top/300% 156.863%;transform:scaleX(-1);mask-image:linear-gradient(to right,transparent,#000 14%);z-index:1;pointer-events:none;}',
-      '#login-art-stage.wb-lobby #login-anim-image{z-index:2;}',
-      '#login-art-stage.wb-lobby #login-title-layer,#main-menu.wb-entry{position:relative;left:auto;top:auto;transform:none;width:min(440px,45%);box-sizing:border-box;}',
-      '#login-art-stage.wb-lobby #login-title-layer{padding:44px 32px;background:url(public/assets/login/310.png) 3.3% 17.6%/299% 178% no-repeat;}',
-      '#login-art-stage.wb-lobby h1{font-size:clamp(16px,6.4cqw,24px);}',
-      '#login-art-stage.wb-lobby #login-update-notes{width:100%;font-size:clamp(12px,4cqw,15px);line-height:1.6;}',
+      // Keep the original hall, frame and notes together. Only position the bridge controls.
+      '#main-menu.wb-entry{left:calc(50% + min(220px,22.5%) + min(2.5vw,40px));top:50%;transform:translate(-50%,-50%);width:min(440px,45%);box-sizing:border-box;}',
       '#login-art-stage.wb-lobby #login-meta-layer{position:fixed;top:auto!important;bottom:8px!important;left:0;width:100%;height:auto!important;transform:none;pointer-events:none;}',
       '#login-art-stage.wb-lobby #login-version{margin:0!important;}',
       '#main-menu.wb-entry{max-height:calc(100dvh - 86px);}',
       '@media(max-width:600px) and (orientation:portrait){',
-      '#login-art-stage.wb-lobby{gap:14px;overflow:auto;padding:40px 5%;align-content:safe center;}',
-      '#login-art-stage.wb-lobby:before{display:none;}',
-      '#login-art-stage.wb-lobby #login-bg-image{inset:0;width:100%;height:100%;object-fit:cover;object-position:right;}',
-      '#login-art-stage.wb-lobby #login-title-layer,#main-menu.wb-entry{width:100%;}',
-      '#login-art-stage.wb-lobby #login-title-layer{padding:33px 26px;}',
-      '#login-art-stage.wb-lobby #login-update-notes{font-size:13px;line-height:1.4;}',
+      '#main-menu.wb-entry{left:5%;top:calc(var(--art-y) + 128cqw);transform:none;width:90%;max-height:calc(100dvh - var(--art-y) - 128cqw - 34px);}',
+      '#main-menu.wb-entry #wb-login-card{padding:10px 14px;}',
+      '#wb-login-card .wb-auth-pane:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 8px;}',
+      '#wb-login-card .wb-auth-pane > :is(button,.wb-remember,p,#wb-reg-err,#wb-login-err){grid-column:1/-1;margin:0;}',
+      '#wb-login-card .wb-auth-pane > :empty:not(input){display:none;}',
+      '#wb-login-card:has(details[open]) h2{display:none;}',
+      '#wb-login-card details[open] button{width:49%;font-size:12px;padding:4px 0;}',
       '}',
       '#main-menu.wb-entry > button,#main-menu.wb-entry > p{display:none!important;}',
       '#wb-login-card{position:relative;box-sizing:border-box;width:100%;max-height:100%;overflow:auto;padding:30px 34px 22px;color:#e8e0c8;background:radial-gradient(120% 80% at 50% 0%,rgba(46,84,58,.45),transparent 62%),linear-gradient(180deg,#12211a 0%,#0b1611 55%,#08110c 100%);border:1px solid #c9a961;border-radius:3px;box-shadow:0 0 0 1px rgba(201,169,97,.28),inset 0 0 0 1px rgba(0,0,0,.6),0 24px 80px rgba(0,0,0,.9);}',
@@ -115,7 +110,7 @@
       '#wb-login-card #wb-auth-tabs{display:flex;gap:8px;margin:0 0 14px;}',
       '#wb-login-card #wb-auth-tabs button{flex:1;padding:9px 8px;border-radius:3px;font-family:inherit;font-weight:700;font-size:14px;letter-spacing:.08em;cursor:pointer;border:1px solid rgba(201,169,97,.35);background:rgba(8,18,13,.7);color:#9fae9c;}',
       '#wb-login-card #wb-auth-tabs button.wb-active{border-color:#c9a961;background:linear-gradient(180deg,rgba(48,86,60,.9),rgba(20,42,28,.9));color:#f0e2b8;}',
-      '#wb-login-card .wb-auth-pane{display:block;}',
+      '#wb-login-card .wb-auth-pane[hidden]{display:none;}',
       '#wb-login-card p.wb-auth-hint{color:#8b9a8b;font-size:12px;line-height:1.5;margin:0 0 12px;text-align:center;}',
       '#wb-login-card label{display:block;font-size:13px;color:#c9bd9c;margin:12px 0 6px;letter-spacing:.06em;}',
       '#wb-login-card label.wb-remember{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:13px;color:#d5caa8;cursor:pointer;}',
@@ -258,7 +253,7 @@
       +     '<span>請輸入帳號後點我即可註冊</span></button>'
       + '</div>'
       // ── 註冊分頁
-      + '<div id="wb-pane-register" class="wb-auth-pane" style="display:none">'
+      + '<div id="wb-pane-register" class="wb-auth-pane" hidden>'
       +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
       +   '<label for="wb-reg-password">密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 4 字">'
@@ -331,8 +326,8 @@
   function setAuthTab(tab) {
     var isReg = tab === 'register';
     var pl = $('wb-pane-login'), pr = $('wb-pane-register');
-    if (pl) pl.style.display = isReg ? 'none' : 'block';
-    if (pr) pr.style.display = isReg ? 'block' : 'none';
+    if (pl) pl.hidden = isReg;
+    if (pr) pr.hidden = !isReg;
     var tl = $('wb-tab-login'), tr = $('wb-tab-register');
     if (tl) { tl.setAttribute('aria-selected', isReg ? 'false' : 'true'); tl.classList.toggle('wb-active', !isReg); }
     if (tr) { tr.setAttribute('aria-selected', isReg ? 'true' : 'false'); tr.classList.toggle('wb-active', isReg); }

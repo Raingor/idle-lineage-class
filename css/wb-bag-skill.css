@@ -20,8 +20,20 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active {
     padding-top: 0;
 }
 
+/* 關閉控制只有一顆：沿用既有的 #hud-drawer-close（×，主線腳本與 closeHudDrawer 都用它），
+   在 bridge 模式下放大到可點尺寸並固定在面板標題列右側（標題列右側已預留空間）。 */
 body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
-    display: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    top: 3px;
+    right: 4px;
+    min-width: 30px;
+    min-height: 28px;
+    padding: 0 6px;
+    line-height: 1;
+    font-size: 17px;
+    z-index: 5;
 }
 #game-screen #tab-content-panel.wbp-active > #wb-panel {
     flex: 1 1 auto;
@@ -53,7 +65,8 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 6px 4px 8px;
+    /* 右側留 42px 給既有的 × 關閉鈕（#hud-drawer-close），不與標題重疊 */
+    padding: 4px 42px 4px 8px;
     border-bottom: 1px solid #805839;
     background: linear-gradient(180deg, #302a29 0%, #211e22 52%, #17161b 100%);
     flex: 0 0 auto;
@@ -66,18 +79,6 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
 }
 #wb-panel .wbp-count { color: #94a3b8; font-size: 11px; white-space: nowrap; }
 #wb-panel .wbp-head-spacer { flex: 1 1 auto; }
-#wb-panel .wbp-close {
-    flex: 0 0 auto;
-    min-height: 26px;
-    padding: 2px 9px;
-    border-radius: 5px;
-    border: 1px solid #6e5824;
-    background: #3b2f16;
-    color: #fff3c7;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-}
 
 /* ── 總覽（金幣只在此出現一次）──────────────────────────────────────────── */
 #wb-panel .wbp-sum {
@@ -253,7 +254,6 @@ body.wbp-on #game-screen #tab-content-panel.wbp-active > #hud-drawer-close {
     }
     #wb-panel { font-size: 13.5px; }
     #wb-panel .wbp-btn { min-height: 34px; padding: 5px 11px; font-size: 13px; }
-    #wb-panel .wbp-close { min-height: 32px; padding: 4px 11px; font-size: 13px; }
     #wb-panel .wbp-row, #wb-panel .wbp-srow { min-height: 50px; }
     #wb-panel .wbp-ic { width: 34px; height: 34px; }
     #wb-panel .wbp-scroll { padding: 5px 5px 8px; }

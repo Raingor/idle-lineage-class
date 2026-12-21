@@ -160,7 +160,6 @@
       el.setAttribute('aria-label', '背包與技能');
       // Keep the close button mounted across Whale pushes and action results.
       el.innerHTML = headHtml() + '<div class="wbp-content"></div>';
-      el.querySelector('[data-wbp-close]').addEventListener('click', closePanel);
       // 面板內部的點擊／捲動不得冒泡到世界層（世界層只在 #wb-world 上有 listener，
       // 這裡再擋一次，確保在面板上拖曳捲動永遠不會被解讀成走路）。
       ['click', 'pointerdown', 'touchstart', 'wheel', 'mousedown'].forEach(function (evt) {
@@ -272,10 +271,10 @@
   }
 
   function headHtml() {
+    // 關閉控制沿用 #tab-content-panel 既有的 #hud-drawer-close（×）：主線驗收腳本與
+    // closeHudDrawer 都用它，這裡不另外生第二顆按鈕，避免兩顆重疊或其中一顆失效。
     return '<div class="wbp-head">'
       + '<span class="wbp-title"></span><span class="wbp-count"></span>'
-      + '<span class="wbp-head-spacer"></span>'
-      + '<button type="button" class="wbp-close" data-wbp-close="1">關閉</button>'
       + '</div>';
   }
 
@@ -537,6 +536,13 @@
     P.skillLock[id] = true;
     P.casting = { id: id, name: sk.name, at: Date.now(), events: [] };
     delete P.castFb[id];
+    // js/38 的施法特效（spawnSkillFx）以 WB._castingSkill 決定要播哪個技能特效，
+    // 並由它自己的 attack/rangeSkill 事件處理器在 2500ms 內取用。本檔直接呼叫
+    // castSkill，因此在送出前把同一個公開鏡像欄位填好，讓特效仍走主線那條路徑
+    // （不重寫特效邏輯、不猜技能）。離開世界時 js/38 會自己清掉這個欄位。
+    try {
+      W._castingSkill = { name: sk.name, id: id, at: Date.now() };
+    } catch (e) {}
     render(true);
 
     rpc('castSkill', payload).then(function (res) {

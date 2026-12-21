@@ -18,6 +18,44 @@
     <link rel="stylesheet" href="css/floating-ui.css?v=v3.5.100-audit-tail">
     <link rel="stylesheet" href="css/tailwind-built.css"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <link rel="stylesheet" href="css/game-hud.css?v=3">
+    <!-- 📌 登入畫面：版本號貼齊金框底部（只改垂直錨定，水平位置沿用原設定不動）。
+         金框實測（310.png 像素掃描）：上 8.75%、內框底線 60.8%（底部花紋到 62.9%）；
+         #login-meta-layer 原 left:5.8% / width:25.4%（桌機）不變。 -->
+    <style>
+      /* 桌機／預設：#login-meta-layer 從金框上緣撐到框底線，版本號用 flex-end 貼底 */
+      #login-meta-layer {
+        top: 8.75% !important;
+        bottom: 39.2% !important;      /* 100% - 60.8% 金框底線 */
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+      }
+      #login-version { margin-bottom: 3.4% !important; margin-top: auto !important; }
+
+      /* 小橫向（矮屏）：底圖以 height:75cqw 縮放、自 stage 頂端排（198.75→75cqw 等比例） */
+      @media (max-height: 480px) and (orientation: landscape) {
+        #login-meta-layer {
+          top: 6.56cqw !important;                       /* 8.75% × 75cqw */
+          bottom: auto !important;
+          height: calc(45.62cqw - 6.56cqw) !important;   /* 60.8% × 75cqw */
+          transform: none !important;
+        }
+        #login-version { margin-bottom: 2.6cqw !important; }
+      }
+
+      /* 手機直向：底圖以 198.75cqw 放大裁切，金框底同步用 cqw 跟隨底圖 */
+      @media (max-width: 600px) and (orientation: portrait) {
+        #login-meta-layer {
+          top: calc(var(--art-y) + 17.39cqw) !important;   /* 8.75%  × 198.75cqw */
+          bottom: auto !important;
+          height: calc(120.84cqw - 17.39cqw) !important;   /* 60.8%  × 198.75cqw */
+          transform: none !important;
+        }
+        #login-version { margin-bottom: 6.8cqw !important; }
+      }
+    </style>
 </head>
 <body class="h-screen w-screen overflow-hidden">
 
@@ -49,7 +87,9 @@
         </div>
 
         <div id="login-meta-layer">
-            <!-- 🏷️ 版本號由 js/14 window.onload 依 GAME_VERSION 填入；後備文字同步本次發布版本。 -->
+            <!-- 🏷️ 版本號由 js/14 window.onload 依 GAME_VERSION 填入；後備文字同步本次發布版本。
+                 📌 貼底：層改為撐滿金框內側（inset 見 <head> 內 #login-meta-layer 覆寫），版本號以 margin-top:auto 貼齊框底。
+                 手機的 --art-y 位移一併套用，才不會在窄屏壓到選單或溢出。 -->
             <div id="login-version" class="text-center text-sm text-slate-300 font-medium tracking-wide select-none">v4.0</div>
         </div>
       </div>

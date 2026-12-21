@@ -119,16 +119,16 @@
       '#wb-login-card input[type=text],#wb-login-card input[type=password]{width:100%;box-sizing:border-box;height:44px;background:rgba(16,9,7,.62);border:1px solid rgba(160,122,66,.55);border-radius:2px;color:#f6ecd6;padding:0 12px;font-size:15px;outline:none;font-family:inherit;transition:border-color .12s;}',
       '#wb-login-card input[type=text]:focus,#wb-login-card input[type=password]:focus{border-color:#e0b970;background:rgba(26,14,10,.72);box-shadow:0 0 0 1px rgba(224,185,112,.32);}','#wb-login-card input::placeholder{color:#8f7c66;}','#wb-login-card input:focus-visible{outline:none;}',
       '#wb-login-card .wb-pw-wrap{position:relative;}',
-      '#wb-login-card .wb-pw-wrap input{padding-right:60px;}',
-      '#wb-login-card .wb-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-family:inherit;font-size:13px;letter-spacing:.06em;width:48px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:2px;cursor:pointer;color:#b09a78;padding:0;}',
-      '#wb-login-card .wb-eye:hover,#wb-login-card .wb-eye:focus-visible{color:#f3dcae;}','#wb-login-card .wb-eye:focus-visible{outline:1px solid rgba(224,185,112,.6);outline-offset:-2px;}',
+      '#wb-login-card .wb-pw-wrap input{padding-right:46px;}',
+      '#wb-login-card .wb-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:2px;cursor:pointer;color:#c3a274;padding:0;}',
+      '#wb-login-card .wb-eye svg{width:19px;height:19px;display:block;pointer-events:none;}','#wb-login-card .wb-eye:hover,#wb-login-card .wb-eye:focus-visible{color:#f6dfb0;}','#wb-login-card .wb-eye:focus-visible{outline:1px solid rgba(224,185,112,.6);outline-offset:-2px;}',
       '#wb-login-card .wb-primary{position:relative;display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:13px 16px;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:19px;font-weight:700;letter-spacing:.16em;color:#f8e9c4;cursor:pointer;border:1px solid #c9a05a;border-radius:2px;background:linear-gradient(180deg,#7c3b2a 0%,#5e2a1f 52%,#3d1a13 100%);box-shadow:inset 0 1px 0 rgba(255,222,168,.24),inset 0 -10px 18px rgba(0,0,0,.32),0 8px 22px rgba(0,0,0,.5);text-shadow:0 1px 3px rgba(0,0,0,.85);transition:filter .15s,border-color .15s;}',
       '#wb-login-card .wb-primary:hover{filter:brightness(1.12);border-color:#e3b870;}','#wb-login-card .wb-primary:focus-visible{outline:2px solid rgba(232,196,124,.75);outline-offset:2px;}',
       '#wb-login-card .wb-primary:disabled{opacity:.55;cursor:default;}',
       '#wb-login-card .wb-secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;margin-top:10px;padding:11px 14px;font-family:inherit;font-size:14px;letter-spacing:.04em;color:#dcc7a0;cursor:pointer;border:1px solid rgba(176,136,74,.45);border-radius:2px;background:linear-gradient(180deg,rgba(44,24,17,.72),rgba(22,12,9,.80));}',
       '#wb-login-card .wb-secondary:hover{border-color:#d3ac68;color:#f7e6bd;}','#wb-login-card .wb-secondary:focus-visible{outline:1px solid rgba(224,185,112,.6);outline-offset:2px;}',
       '#wb-login-card p.wb-auth-note{color:#a3907a;font-size:12px;line-height:1.5;margin:16px 0 0;text-align:center;}',
-      '#wb-login-card details{margin-top:8px;text-align:center;font-size:12.5px;color:#bda482;}','#wb-login-card summary{list-style:none;}','#wb-login-card summary::-webkit-details-marker{display:none;}',
+      '#wb-login-card details{margin-top:8px;text-align:center;font-size:12.5px;color:#bda482;}','#wb-login-card summary{list-style:none;}','#wb-login-card summary::-webkit-details-marker{display:none;}','#wb-login-card summary::before{content:"▸";display:inline-block;margin-right:5px;color:#c9a05a;transition:transform .15s,color .15s;}','#wb-login-card details[open] summary{color:#f3dfae;}','#wb-login-card details[open] summary::before{transform:rotate(90deg);color:#f3dfae;}',
       '#wb-login-card summary{cursor:pointer;}',
       '#wb-login-card details button{width:100%;margin:4px 0;padding:7px 6px;font-size:13px;color:#e4d0aa;border:1px solid rgba(176,136,74,.42);border-radius:2px;background:rgba(30,17,12,.72);cursor:pointer;}','#wb-login-card details button:hover{border-color:#d3ac68;color:#f7e6bd;}',
       // 緊湊版（手機／矮屏）：保留標題、分頁、欄位、主按鈕與版本；次要文案與分隔線省略，避免卡片超過視口。
@@ -225,11 +225,26 @@
   }
 
   // Bridge-only entry in the existing lobby.
+  // 登入卡片顯示期間隱藏宿主頁的技術徽標（#bridgeBar）；登入成功進選角後恢復。
+  function wbBridgeBar(show) {
+    try {
+      var d = window.parent && window.parent !== window ? window.parent.document : null;
+      var bar = d && d.getElementById('bridgeBar');
+      if (bar) bar.style.display = show ? '' : 'none';
+    } catch (e) {}
+  }
+  function wbEyeSvg(slashed) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M1.9 12S5.5 5.8 12 5.8 22.1 12 22.1 12 18.5 18.2 12 18.2 1.9 12 1.9 12Z"/><circle cx="12" cy="12" r="3.1"/>'
+      + (slashed ? '<path d="M4 20 20 4"/>' : '')
+      + '</svg>';
+  }
   function mountLoginCard() {
     if ($('wb-login-card')) return;
     var el = document.createElement('div');
     var menu = $('main-menu');
     $('login-art-stage').classList.add('wb-lobby');
+    wbBridgeBar(false);
     menu.classList.add('wb-entry');
     el.innerHTML = '<div id="wb-login-card" role="region" aria-label="放置天堂 冒險者登入">'
       + '<h2>放置天堂</h2>'
@@ -244,7 +259,7 @@
       +   '<label for="wb-login-account">帳號</label><input id="wb-login-account" type="text" autocomplete="username" maxlength="32">'
       +   '<label for="wb-login-password">密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-login-password" type="password" autocomplete="current-password" maxlength="64">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-login" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-login" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<label class="wb-remember"><input type="checkbox" id="wb-remember-account"><span>記住帳號</span></label>'
       +   '<p class="wb-remember-note">只記住帳號，密碼不會儲存在此瀏覽器</p>'
       +   '<div id="wb-login-err"></div>'
@@ -257,10 +272,10 @@
       +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
       +   '<label for="wb-reg-password">密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 4 字">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<label for="wb-reg-password2">確認密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'
-      +     '<button type="button" class="wb-eye" id="wb-eye-reg2" aria-label="顯示密碼" aria-pressed="false">顯示</button></div>'
+      +     '<button type="button" class="wb-eye" id="wb-eye-reg2" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<div id="wb-reg-err"></div>'
       +   '<button type="button" id="wb-reg-submit" class="wb-primary">建立帳號</button>'
       +   '<button type="button" id="wb-reg-cancel" class="wb-secondary">返回登入</button>'
@@ -280,6 +295,7 @@
       setAuthTab('register');
       if (acc && !$('wb-reg-account').value) $('wb-reg-account').value = acc;
     });
+    ['wb-eye-login', 'wb-eye-reg', 'wb-eye-reg2'].forEach(function (id) { var b = $(id); if (b) b.innerHTML = wbEyeSvg(false); });
     // 記住帳號：只存帳號，不存密碼
     try { var _ra = localStorage.getItem('wb_remember_account'); if (_ra) { $('wb-login-account').value = _ra; $('wb-remember-account').checked = true; } } catch (e) {}
     // 密碼顯示／隱藏
@@ -289,7 +305,7 @@
       btn.addEventListener('click', function () {
         var show = inp.type === 'password';
         inp.type = show ? 'text' : 'password';
-        btn.textContent = show ? '隱藏' : '顯示';
+        btn.innerHTML = wbEyeSvg(show);
         btn.setAttribute('aria-pressed', show ? 'true' : 'false');
         btn.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
       });
@@ -339,6 +355,7 @@
 
   function showLoginCard() {
     mountLoginCard();
+    wbBridgeBar(false);
     $('main-menu').classList.remove('hidden');
     $('wb-effects').open = false;
     setText('wb-login-err', '');
@@ -356,7 +373,7 @@
       var btn = $(p[0]), inp = $(p[1]);
       if (!inp || !btn) return;
       inp.type = 'password';
-      btn.textContent = '顯示';
+      btn.innerHTML = wbEyeSvg(false);
       btn.setAttribute('aria-pressed', 'false');
       btn.setAttribute('aria-label', '顯示密碼');
     });
@@ -476,6 +493,7 @@
     if (main) main.classList.add('hidden');
     if (create) create.classList.add('hidden');
     if (load) load.classList.remove('hidden');
+    wbBridgeBar(true);
     _loadLastClickSlot = 0; _loadLastClickAt = 0;
     _loadPage = 0;
     _loadSelectedSlot = 1;

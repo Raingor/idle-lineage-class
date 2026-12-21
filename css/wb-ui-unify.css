@@ -361,6 +361,8 @@ body.wb-mode #creation-pts {
 }
 body.wb-mode #creation-pts::before {
     content: "剩餘點數";
+    flex: none;
+    white-space: nowrap;
     margin-right: 5px;
     color: var(--wb-ink-faint);
     font-size: 10px;
@@ -695,7 +697,7 @@ body.wb-mode #stat-allocation { inset:60% auto auto 56%; width:40%; height:13%; 
 body.wb-mode #stat-allocation .creation-stat-control { position:static; transform:none; width:auto; height:auto; grid-template-columns:36px 28px 26px 26px; justify-content:center; gap:3px; }
 body.wb-mode #stat-allocation .creation-stat-control::before { position:static; transform:none; width:auto; font-size:13px; }
 body.wb-mode #stat-allocation .creation-stat-btn { width:26px; height:26px; font-size:15px; }
-body.wb-mode #stat-allocation #creation-pts { top:-29px; left:auto; right:0; width:100px; height:28px; transform:none; white-space:nowrap; }
+body.wb-mode #stat-allocation #creation-pts { top:-29px; left:auto; right:0; width:max-content; min-width:100px; height:28px; transform:none; white-space:nowrap; }
 body.wb-mode #creation-panel #wb-name-row { top:74%; left:56%; width:40%; height:58px; padding:5px 10px 24px; }
 body.wb-mode #wb-rule, body.wb-mode #wb-name-msg { position:absolute; inset:auto 3px 2px; font:11px/18px var(--wb-serif); color:var(--wb-ink); max-width:none; text-align:center; padding:0; }
 body.wb-mode #wb-name-msg { color:#ffb4a2; }
@@ -732,4 +734,761 @@ body.wb-mode #wb-remember-account:checked { background:var(--wb-amber); box-shad
     body.wb-mode #creation-panel :is(#btn-start,#creation-back-button) { top:779px; left:3%; width:45%; }
     body.wb-mode #creation-panel #creation-back-button { left:52%; }
     body.wb-mode #game-screen #tab-content-panel:not(.hidden) { height: min(200px,24dvh) !important; }
+}
+
+/* ── 6. 手機橫屏（orientation: landscape，矮視口） ──────────────────────────
+   目標：在 844×390 / 780×360 / 740×360 這類手機橫屏把大廳、選角、建角與遊戲內 HUD
+   重新排成「左右分欄、按鈕不小於 40px、地圖中央留給角色」的版面；
+   全部掛在 body.wb-mode 且限定橫向矮視口，桌機（≥1000px 或高度 >520px）與
+   直向 390×844 的既有版面完全不變。安全區用 env(safe-area-inset-*) 預留。 */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1000px) {
+
+/* ── 6.1 大廳／登入卡 ───────────────────────────────────────────────────── */
+body.wb-mode #main-menu.wb-entry {
+    left: auto;
+    right: max(2.5%, env(safe-area-inset-right));
+    top: 50%;
+    transform: translateY(-50%);
+    width: min(370px, 44vw);
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+body.wb-mode #main-menu.wb-entry #wb-login-card {
+    padding: 8px 12px;
+    line-height: 1.2;
+}
+body.wb-mode #wb-login-card h2 {
+    font-size: 19px;
+    line-height: 1.2;
+    letter-spacing: .12em;
+    margin: 0 0 4px;
+}
+body.wb-mode #wb-login-card .wb-sub,
+body.wb-mode #wb-login-card .wb-divider,
+body.wb-mode #wb-login-card .wb-secondary,
+body.wb-mode #wb-login-card .wb-auth-note { display: none; }
+body.wb-mode #wb-login-card #wb-auth-tabs { gap: 6px; margin: 0 0 4px; }
+body.wb-mode #wb-login-card #wb-auth-tabs button {
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 14px;
+    letter-spacing: .08em;
+}
+body.wb-mode #wb-login-card .wb-auth-pane:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
+}
+body.wb-mode #wb-login-card .wb-auth-pane[hidden] { display: none; }
+body.wb-mode #wb-login-card .wb-auth-pane > :is(button, .wb-remember, p, #wb-login-err, #wb-reg-err) {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+body.wb-mode #wb-login-card .wb-auth-pane > :empty:not(input) { display: none; }
+body.wb-mode #wb-login-card .wb-auth-pane > label:not(.wb-remember) {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1;
+    white-space: nowrap;
+}
+body.wb-mode #wb-login-card input[type=text],
+body.wb-mode #wb-login-card input[type=password] {
+    height: 40px;
+    padding: 0 8px !important;
+    font-size: 16px;
+}
+body.wb-mode #wb-login-card .wb-pw-wrap { width: 100%; }
+body.wb-mode #wb-login-card .wb-pw-wrap input { padding-right: 44px !important; }
+body.wb-mode #wb-login-card .wb-eye { right: 0; width: 40px; height: 40px; }
+body.wb-mode #wb-login-card .wb-eye svg { width: 20px; height: 20px; }
+body.wb-mode #wb-login-card label.wb-remember {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0 0 0 26px;
+    font-size: 13px;
+    line-height: 1;
+}
+body.wb-mode #wb-login-card label.wb-remember input#wb-remember-account {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: pointer;
+    z-index: 2;
+}
+body.wb-mode #wb-login-card label.wb-remember::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border: 1px solid var(--wb-gold);
+    border-radius: 2px;
+    background: #180e09;
+}
+body.wb-mode #wb-login-card label.wb-remember:has(input:checked)::before {
+    background: var(--wb-amber);
+    box-shadow: inset 0 0 0 3px #180e09;
+}
+body.wb-mode #wb-login-card label.wb-remember:has(input:focus-visible)::before {
+    outline: 1px solid rgba(224, 185, 112, .7);
+    outline-offset: 2px;
+}
+body.wb-mode #wb-login-card p.wb-remember-note { margin: 0; font-size: 10.5px; line-height: 1.2; }
+body.wb-mode #wb-login-card #wb-login-err,
+body.wb-mode #wb-login-card #wb-reg-err { margin: 0; min-height: 0; font-size: 12px; line-height: 1.25; }
+body.wb-mode #wb-login-card .wb-primary {
+    margin: 0;
+    padding: 8px 12px;
+    min-height: 40px;
+    font-size: 16px;
+    line-height: 1.2;
+}
+body.wb-mode #wb-login-card details { margin-top: 2px; }
+body.wb-mode #wb-login-card details summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    font-size: 12.5px;
+    line-height: 1;
+}
+body.wb-mode #wb-login-card details[open] summary { min-height: 40px; }
+body.wb-mode #wb-login-card details button { min-height: 40px; margin: 3px 0 0; padding: 6px; font-size: 12.5px; }
+/* 版本號：桌機橫向矮屏原是用 cqw 撐成巨大字（固定層寬 cqw 以視口算），這裡縮回左下小字不壓卡片 */
+body.wb-mode #login-art-stage.wb-lobby #login-meta-layer {
+    transform: none !important;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    width: max-content !important;
+    container-type: normal;
+    height: auto !important;
+}
+body.wb-mode #login-art-stage.wb-lobby #login-version {
+    margin: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.2;
+}
+
+/* ── 6.2 選角：改為全視口橫向版面（卡片左上 4×1、資訊右側、按鈕右下） ────── */
+body.wb-mode #load-select-panel:not(.hidden) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background: #050403;
+}
+body.wb-mode #load-art-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+    background: #050403;
+    box-shadow: none;
+}
+body.wb-mode #load-select-bg { object-fit: cover; object-position: center top; opacity: .40; }
+body.wb-mode #load-select-overlay { display: none; }
+body.wb-mode #load-slot-grid {
+    left: max(10px, env(safe-area-inset-left));
+    top: max(10px, env(safe-area-inset-top));
+    width: calc(52% - env(safe-area-inset-left));
+    height: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 6px;
+}
+body.wb-mode .load-slot-card {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 132 / 277;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid rgba(124, 94, 57, .72);
+    background: rgba(0, 0, 0, .42);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, .72);
+}
+body.wb-mode .load-slot-card img { transform: scale(1.02); }
+body.wb-mode .load-slot-card[data-key="m_warrior"] img,
+body.wb-mode .load-slot-card[data-key="f_warrior"] img { transform: scale(1.12); }
+body.wb-mode .load-slot-card.empty::after {
+    left: 19%;
+    right: 19%;
+    font-size: 12.5px;
+    letter-spacing: .1em;
+    text-indent: .1em;
+}
+body.wb-mode #load-page-tabs {
+    left: max(10px, env(safe-area-inset-left));
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 96px;
+    height: 44px;
+    transform: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+body.wb-mode #load-page-tabs button {
+    position: relative;
+    top: auto;
+    left: auto !important;
+    right: auto !important;
+    width: 44px;
+    height: 44px;
+    transform: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(180, 139, 65, .62);
+    border-radius: 50%;
+    color: #e6d4a4;
+    background: rgba(12, 10, 8, .8);
+    font: 700 18px Georgia, "Times New Roman", serif;
+    text-shadow: 0 1px 2px #000;
+}
+body.wb-mode #load-page-tabs button.active {
+    background: radial-gradient(circle, rgba(255, 241, 178, .30) 0%, rgba(232, 185, 75, .20) 42%, rgba(255, 220, 105, .06) 68%, transparent 82%);
+    box-shadow: 0 0 12px rgba(235, 196, 93, .55), inset 0 0 16px rgba(255, 236, 177, .35);
+    color: #fff3c7;
+}
+body.wb-mode #load-page-1::after { content: "1"; }
+body.wb-mode #load-page-2::after { content: "2"; }
+body.wb-mode #load-info-panel {
+    position: absolute;
+    z-index: 4;
+    left: 55%;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+    height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)) - 64px);
+    padding: 6px;
+    box-sizing: border-box;
+    background: rgba(22, 13, 10, .88);
+    border: 1px solid var(--wb-gold-line);
+    pointer-events: none;
+}
+body.wb-mode #load-info-panel .load-info-row {
+    font-size: 12px;
+    min-height: 0;
+    border-bottom: 1px solid rgba(103, 83, 65, .28);
+}
+body.wb-mode #load-info-panel strong {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 4px;
+    font-size: 12px;
+    overflow: hidden;
+}
+body.wb-mode #load-action-panel {
+    left: 55%;
+    top: auto;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+body.wb-mode #load-action-panel button {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 13px;
+    letter-spacing: .06em;
+}
+body.wb-mode #load-action-panel button.hidden { display: none !important; }
+
+/* ── 6.3 建角：整頁橫向排版（左說明／中角色與職業／右配點與名稱／底部按鈕） ── */
+body.wb-mode #creation-screen { overflow: hidden; }
+body.wb-mode #creation-panel:not(.hidden) {
+    position: fixed;
+    inset: 0;
+    left: 0;
+    top: 0;
+    transform: none;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+    display: block !important;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #090807;
+    box-shadow: none;
+}
+body.wb-mode #creation-bg-image { object-fit: cover; object-position: center 32%; opacity: .55; }
+body.wb-mode #creation-class-desc-frame {
+    left: max(8px, env(safe-area-inset-left));
+    top: max(8px, env(safe-area-inset-top));
+    width: calc(29.5% - max(8px, env(safe-area-inset-left)) - 4px);
+    height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    padding: 8px 10px;
+    box-sizing: border-box;
+    border: 1px solid rgba(163, 124, 60, .68);
+    border-radius: var(--wb-radius);
+    background: rgba(20, 14, 10, .82);
+    overflow: hidden;
+}
+body.wb-mode #creation-class-title {
+    margin: 0 0 4px;
+    font-size: 17px;
+    line-height: 1.15;
+    letter-spacing: .08em;
+    text-align: left;
+}
+body.wb-mode #class-desc {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: .02em;
+    overscroll-behavior: contain;
+}
+body.wb-mode #creation-avatar-stage {
+    left: 29.5%;
+    top: max(6px, env(safe-area-inset-top));
+    width: 25%;
+    height: calc(100dvh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+body.wb-mode #creation-class-list {
+    left: 29.5%;
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 25%;
+    height: 90px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 40px);
+    gap: 5px;
+    align-content: center;
+    justify-items: center;
+    align-items: center;
+    pointer-events: auto;
+}
+body.wb-mode #creation-panel .creation-class-btn {
+    position: relative;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    margin: 0;
+}
+body.wb-mode #creation-gender-panel {
+    left: 55.5%;
+    top: max(8px, env(safe-area-inset-top));
+    width: 43.5%;
+    height: 44px;
+    padding: 0;
+    transform: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    pointer-events: none;
+}
+body.wb-mode #creation-panel .creation-gender-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 28px;
+}
+body.wb-mode #stat-allocation {
+    position: absolute;
+    inset: auto;
+    left: 55.5%;
+    top: calc(52px + max(8px, env(safe-area-inset-top)));
+    width: calc(44.5% - max(8px, env(safe-area-inset-right)));
+    right: auto;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 48px + 56px + 6px);
+    height: auto;
+    padding: 6px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 40px);
+    grid-auto-flow: row;
+    align-content: center;
+    gap: 4px 6px;
+    background: rgba(28, 16, 12, .92);
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    pointer-events: auto;
+}
+body.wb-mode #stat-allocation #creation-pts {
+    top: -34px;
+    left: auto;
+    right: 0;
+    width: 126px;
+    height: 28px;
+    transform: none;
+    font-size: 12px !important;
+}
+body.wb-mode #stat-allocation #creation-pts::before { font-size: 12px; margin-right: 4px; }
+body.wb-mode #stat-allocation .creation-stat-control {
+    position: static;
+    transform: none;
+    width: auto;
+    height: 40px;
+    display: grid;
+    grid-template-columns: 26px 17px 40px 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+body.wb-mode #stat-allocation .creation-stat-control::before {
+    position: static;
+    transform: none;
+    width: auto;
+    font-size: 12px;
+    letter-spacing: .02em;
+    text-align: left;
+}
+body.wb-mode #stat-allocation .creation-stat-value { font-size: 12px !important; min-width: 0; }
+body.wb-mode #stat-allocation .creation-stat-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 16px !important;
+}
+body.wb-mode #creation-panel #wb-name-row {
+    left: 55.5%;
+    top: auto;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 48px);
+    width: calc(44.5% - max(8px, env(safe-area-inset-right)));
+    height: 58px;
+    padding: 2px 8px 16px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+body.wb-mode #creation-panel #wb-name-row label {
+    flex: 0 0 auto;
+    font-size: 12px;
+    white-space: nowrap;
+}
+body.wb-mode #creation-panel #wb-name-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    padding: 0 8px;
+    font-size: 14px;
+}
+body.wb-mode #wb-rule,
+body.wb-mode #wb-name-msg {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 1px;
+    font-size: 10.5px;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+}
+body.wb-mode #wb-name-msg {
+    bottom: calc(100% + 2px);
+    left: auto;
+    right: 0;
+    max-width: 100%;
+    padding: 3px 8px;
+    background: rgba(32, 10, 8, .96);
+    border: 1px solid rgba(151, 61, 52, .8);
+    border-radius: var(--wb-radius);
+    line-height: 1.35;
+    white-space: normal;
+    z-index: 40;
+}
+body.wb-mode #wb-name-row.is-invalid small { visibility: hidden; }
+body.wb-mode #creation-panel #btn-start.creation-start-button {
+    left: 55.5%;
+    top: auto;
+    right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 20.5%;
+    height: 40px;
+    min-height: 40px;
+    font-size: 13px;
+    letter-spacing: .1em;
+}
+body.wb-mode #creation-panel #creation-back-button {
+    left: 78%;
+    top: auto;
+    right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: calc(22% - max(8px, env(safe-area-inset-right)));
+    height: 40px;
+    min-height: 40px;
+    font-size: 13px;
+    letter-spacing: .08em;
+}
+
+/* ── 6.4 遊戲內 HUD ─────────────────────────────────────────────────────── */
+body.wb-mode #game-screen:not(.hidden) {
+    --hud-gap: 6px;
+    --hud-left: clamp(148px, 20.5vw, 176px);
+    --hud-right: 196px;
+    --hud-log: 104px;
+    --hud-clear: 118px;
+    --hud-bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 0;
+}
+/* 地圖標題列：壓成細的一行，避開瀏海／圓角 */
+body.wb-mode #game-screen #map-view-panel > .panel-header {
+    top: max(4px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 2px 8px;
+    min-height: 0;
+}
+body.wb-mode #game-screen #map-view-panel > .panel-header > span {
+    font-size: 12px !important;
+    line-height: 1.25;
+    gap: 4px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+body.wb-mode #game-screen #map-view-panel > .panel-header > span :is(button, select) { display: none !important; }
+
+/* 行動列（攻擊／存檔／登出）：留在標題列下方中央，按鈕 40px 高 */
+body.wb-mode #wb-actionbar {
+    max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    padding: 2px 6px;
+    gap: 3px;
+}
+body.wb-mode #wb-actionbar > span { font-size: 11px; }
+body.wb-mode #wb-actionbar button {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+body.wb-mode #wb-hint { display: none; }
+
+/* NPC 對話框：維持居中，縮小高度讓地圖仍可見 */
+body.wb-mode #wb-dialog { width: min(400px, 80vw); max-height: calc(100dvh - 24px); padding: 10px 12px; }
+body.wb-mode #wb-dialog .wb-dlg-close { min-height: 40px; padding: 0 14px; font-size: 13px; }
+body.wb-mode #wb-dialog details.wb-details > summary { min-height: 40px; display: flex; align-items: center; }
+
+/* 左側角色狀態框：壓成緊湊一欄，避開安全區 */
+body.wb-mode #game-screen #col-left {
+    left: max(6px, env(safe-area-inset-left));
+    bottom: var(--hud-bottom);
+    width: var(--hud-left) !important;
+    gap: 4px !important;
+}
+body.wb-mode #game-screen #status-panel .panel-header { padding: 2px 6px; font-size: 11.5px; line-height: 1.2; }
+body.wb-mode #game-screen #status-panel #st-classname { font-size: 11.5px; }
+body.wb-mode #game-screen #status-panel #st-class { font-size: 14px; padding: 0 2px; min-width: 0; }
+body.wb-mode #game-screen #status-panel .status-compact-body {
+    padding: 3px 6px 5px;
+    gap: 2px;
+    font-size: 11px;
+    line-height: 1.15;
+}
+body.wb-mode #game-screen #status-panel .status-level-row { line-height: 1.1; }
+body.wb-mode #game-screen #status-panel .status-level-row .text-xl { font-size: 12.5px; }
+body.wb-mode #game-screen #status-panel #st-lv,
+body.wb-mode #game-screen #status-panel #st-ac,
+body.wb-mode #game-screen #status-panel #st-mr,
+body.wb-mode #game-screen #status-panel #st-gold {
+    font-size: 12px !important;
+    line-height: 16px;
+}
+body.wb-mode #game-screen #status-panel .status-defense-row {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 5px;
+    line-height: 1.15;
+}
+body.wb-mode #game-screen #status-panel .status-gold-row { line-height: 1.15; }
+body.wb-mode #game-screen #status-panel .status-vitals-row { margin-top: 0; }
+body.wb-mode #game-screen #status-panel .status-exp-bar { height: 7px; }
+body.wb-mode #game-screen #status-panel .status-exp-bar .bar-text { font-size: 6.5px; line-height: 7px; }
+
+/* 右側 12 格快捷欄：4 欄 × 3 列，每格 ≥40px，仍保留原版 icon + 繁中標籤 */
+body.wb-mode #game-screen #col-right {
+    right: max(6px, env(safe-area-inset-right));
+    bottom: var(--hud-bottom);
+    width: var(--hud-right) !important;
+    min-height: 0 !important;
+    gap: 4px !important;
+}
+body.wb-mode #game-screen #col-right > .tab-bar {
+    position: static !important;
+    top: auto !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    padding: 4px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 1px 1px !important;
+    gap: 0 !important;
+    line-height: 1.05;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+    width: 16px;
+    height: 16px;
+    margin-bottom: 1px;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
+    font-size: 9.5px;
+    line-height: 1.05;
+    letter-spacing: 0;
+}
+
+/* 底部日誌列（戰鬥日誌＋世界頻道）：左右讓開狀態框與快捷欄，中央留給地圖 */
+body.wb-mode #game-screen #log-row {
+    left: calc(max(6px, env(safe-area-inset-left)) + var(--hud-left) + 8px);
+    right: calc(max(6px, env(safe-area-inset-right)) + var(--hud-right) + 8px);
+    bottom: var(--hud-bottom);
+    height: var(--hud-log);
+    gap: 4px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.wb-mode #game-screen #log-row > .panel { height: 100% !important; min-height: 0; }
+body.wb-mode #game-screen #log-row .panel-header {
+    padding: 2px 5px;
+    font-size: 11px !important;
+    line-height: 1.15;
+}
+body.wb-mode #game-screen #log-row :is(#combat-log, #sys-log, #world-log) {
+    min-height: 0;
+    padding: 2px 5px !important;
+    font-size: 11px !important;
+    line-height: 1.4;
+}
+/* 戰鬥日誌：分頁與篩選藥丸同一條可橫向滑動的列，按鈕高度 40px，不佔用訊息空間 */
+body.wb-mode #game-screen #combat-log-panel > .panel-header {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 3px !important;
+    padding: 1px 3px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+body.wb-mode #game-screen #combat-log-panel > .panel-header::-webkit-scrollbar { display: none; }
+body.wb-mode #game-screen #combat-log-panel > .panel-header > div {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 auto;
+}
+body.wb-mode #game-screen #combat-log-panel .logtab-btn {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    flex: 0 0 auto;
+}
+body.wb-mode #game-screen #combat-log-panel .cf-pill {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 6px;
+    font-size: 10.5px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+body.wb-mode #game-screen #syslog-panel #sys-log-pins { display: none !important; }
+/* 世界頻道：標題列細、輸入列 40px 高 */
+body.wb-mode #game-screen #log-row .wander-broadcast-name { min-height: 40px; min-width: 40px; }
+body.wb-mode #game-screen #syslog-panel > .panel-header { padding: 2px 6px; font-size: 11px !important; }
+body.wb-mode #game-screen #world-input-row { padding: 2px 3px; gap: 3px; }
+body.wb-mode #game-screen #world-input {
+    height: 40px;
+    padding: 0 8px !important;
+    font-size: 13px !important;
+}
+body.wb-mode #game-screen #world-send {
+    height: 40px;
+    min-height: 40px;
+    min-width: 44px;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+}
+
+/* 背包／技能／其他分頁面板：右上至右下之間，不遮角色與怪物，可關閉 */
+body.wb-mode #game-screen #tab-content-panel:not(.hidden) {
+    position: fixed;
+    width: min(280px, 36vw) !important;
+    height: clamp(96px, calc(100dvh - 100px - var(--hud-bottom) - 140px), 240px) !important;
+    min-height: 0 !important;
+    left: auto !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    top: 100px;
+    bottom: auto !important;
+    margin: 0 !important;
+    padding-top: 28px;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+body.wb-mode.wbp-on #game-screen #tab-content-panel.wbp-active {
+    width: min(280px, 36vw) !important;
+    height: clamp(96px, calc(100dvh - 100px - var(--hud-bottom) - 140px), 240px) !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-top: 0;
+    overflow: hidden;
+}
+body.wb-mode #game-screen #hud-drawer-close {
+    min-width: 40px;
+    min-height: 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+    top: 1px;
+    right: 1px;
+}
+body.wb-mode #wb-panel .wbp-head { min-height: 44px; padding: 4px 46px 4px 8px; }
+body.wb-mode #game-screen #tab-content-panel.wbp-active > #wb-panel { overflow-y: auto; display: block; }
+body.wb-mode #wb-panel .wbp-head { position: sticky; top: 0; z-index: 2; }
+body.wb-mode #wb-panel .wbp-content { overflow: visible; }
+body.wb-mode #wb-panel .wbp-gold { white-space: nowrap; }
+body.wb-mode #wb-panel .wbp-sum-note { white-space: normal; }
+body.wb-mode #wb-panel .wbp-btn { min-height: 40px; padding: 0 10px; }
+body.wb-mode #wb-panel .wbp-row,
+body.wb-mode #wb-panel .wbp-srow { min-height: 48px; }
+body.wb-mode #wb-panel .wbp-ic { width: 32px; height: 32px; }
+body.wb-mode #wb-panel details.wb-details > summary { min-height: 40px; display: flex; align-items: center; }
+
 }

@@ -235,12 +235,12 @@
   }
 
   // Bridge-only entry in the existing lobby.
-  // 登入卡片顯示期間隱藏宿主頁的技術徽標（#bridgeBar）；登入成功進選角後恢復。
-  function wbBridgeBar(show) {
+  // 玩家頁全程隱藏技術徽標，保留宿主更新的文字供測試讀取。
+  function hideBridgeBar() {
     try {
       var d = window.parent && window.parent !== window ? window.parent.document : null;
       var bar = d && d.getElementById('bridgeBar');
-      if (bar) bar.style.display = show ? '' : 'none';
+      if (bar && window.parent.location.pathname === '/play/') bar.style.display = 'none';
     } catch (e) {}
   }
   function wbEyeSvg(slashed) {
@@ -254,7 +254,7 @@
     var el = document.createElement('div');
     var menu = $('main-menu');
     $('login-art-stage').classList.add('wb-lobby');
-    wbBridgeBar(false);
+    hideBridgeBar();
     menu.classList.add('wb-entry');
     el.innerHTML = '<div id="wb-login-card" role="region" aria-label="放置天堂 冒險者登入">'
       + '<h2>放置天堂</h2>'
@@ -365,7 +365,6 @@
 
   function showLoginCard() {
     mountLoginCard();
-    wbBridgeBar(false);
     $('main-menu').classList.remove('hidden');
     $('wb-effects').open = false;
     setText('wb-login-err', '');
@@ -504,7 +503,6 @@
     if (create) create.classList.add('hidden');
     if (load) load.classList.remove('hidden');
     localizeLoadInfoLabels();
-    wbBridgeBar(true);
     _loadLastClickSlot = 0; _loadLastClickAt = 0;
     _loadPage = 0;
     _loadSelectedSlot = 1;
@@ -846,6 +844,8 @@
     var wr = world.getBoundingClientRect();
     var W = wr.width, H = wr.height;
     var mobile = window.innerWidth <= 768;
+    // 手機橫屏與直向手機共用小尺寸比例與左右讓位；桌機（≥1001px 或高視口）不受影響。
+    var landscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520 && window.innerWidth <= 1000;
     var header = document.querySelector('#map-view-panel > .panel-header');
     var hb = header ? header.getBoundingClientRect().bottom : 60;
     var logRow = $('log-row');
@@ -853,7 +853,7 @@
     var bar = $('wb-actionbar');
     var barH = bar ? bar.getBoundingClientRect().height : 28;
     var xMin = 0, xMax = W;
-    if (!mobile) {
+    if (!mobile || landscape) {
       var cl = $('col-left'), cr = $('col-right');
       if (cl) xMin = Math.max(xMin, cl.getBoundingClientRect().right);
       if (cr) xMax = Math.min(xMax, cr.getBoundingClientRect().left);
@@ -861,11 +861,13 @@
     }
     var top = hb + barH + 10;
     var bottom = lt - 8;
-    if (bottom - top < 160) { bottom = H - 120; }
-    var tag = $('wb-title-tag'); if (tag) tag.style.display = mobile ? 'none' : '';
+    if (bottom - top < (landscape ? 120 : 160)) { bottom = H - 120; }
+    var tag = $('wb-title-tag'); if (tag) tag.style.display = (mobile && !landscape) ? 'none' : '';
     var cx = Math.round((xMin + xMax) / 2);
+    // 橫屏以腳底為錨，讓頭頂名牌避開行動列。
     var cy = Math.round((top + bottom) / 2);
-    var ts = mobile ? 34 : 44;
+    if (landscape) cy = Math.max(cy, top + 90);
+    var ts = (mobile || landscape) ? 34 : 44;
     WB.metrics = { cx: cx, cy: cy, ts: ts, w: W, h: H, xMin: xMin, xMax: xMax, top: top, bottom: bottom };
     world.style.setProperty('--wb-ts', ts + 'px');
     if (bar) { bar.style.top = (hb + 6) + 'px'; }

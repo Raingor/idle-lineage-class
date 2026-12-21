@@ -86,8 +86,25 @@
     st.id = 'wb-mode-style';
     st.textContent = [
       // ── 登入卡片（依設計參考圖：深綠黑底 + 金色細雙框）──
-      // 位置／尺寸由 _layoutEntry() 依視口即時計算（桌面並排、手機堆疊），這裡只留靜態樣式。
-      '#main-menu.wb-entry{max-height:100%;}',
+      // 310.png combines the hall and frame. Mirror the unframed wall over the baked-in panel.
+      '#login-art-stage.wb-lobby{display:flex;align-items:flex-start;justify-content:center;gap:clamp(20px,5vw,80px);box-sizing:border-box;padding:0 4%;align-content:center;flex-wrap:wrap;}',
+      '#login-art-stage.wb-lobby:before{content:"";position:absolute;inset:0 58% 36.25% 0;background:url(public/assets/login/310.png) right top/300% 156.863%;transform:scaleX(-1);mask-image:linear-gradient(to right,transparent,#000 14%);z-index:1;pointer-events:none;}',
+      '#login-art-stage.wb-lobby #login-anim-image{z-index:2;}',
+      '#login-art-stage.wb-lobby #login-title-layer,#main-menu.wb-entry{position:relative;left:auto;top:auto;transform:none;width:min(440px,45%);box-sizing:border-box;}',
+      '#login-art-stage.wb-lobby #login-title-layer{padding:44px 32px;background:url(public/assets/login/310.png) 3.3% 17.6%/299% 178% no-repeat;}',
+      '#login-art-stage.wb-lobby h1{font-size:clamp(16px,6.4cqw,24px);}',
+      '#login-art-stage.wb-lobby #login-update-notes{width:100%;font-size:clamp(12px,4cqw,15px);line-height:1.6;}',
+      '#login-art-stage.wb-lobby #login-meta-layer{position:fixed;top:auto!important;bottom:8px!important;left:0;width:100%;height:auto!important;transform:none;pointer-events:none;}',
+      '#login-art-stage.wb-lobby #login-version{margin:0!important;}',
+      '#main-menu.wb-entry{max-height:calc(100dvh - 86px);}',
+      '@media(max-width:600px) and (orientation:portrait){',
+      '#login-art-stage.wb-lobby{gap:14px;overflow:auto;padding:40px 5%;align-content:safe center;}',
+      '#login-art-stage.wb-lobby:before{display:none;}',
+      '#login-art-stage.wb-lobby #login-bg-image{inset:0;width:100%;height:100%;object-fit:cover;object-position:right;}',
+      '#login-art-stage.wb-lobby #login-title-layer,#main-menu.wb-entry{width:100%;}',
+      '#login-art-stage.wb-lobby #login-title-layer{padding:33px 26px;}',
+      '#login-art-stage.wb-lobby #login-update-notes{font-size:13px;line-height:1.4;}',
+      '}',
       '#main-menu.wb-entry > button,#main-menu.wb-entry > p{display:none!important;}',
       '#wb-login-card{position:relative;box-sizing:border-box;width:100%;max-height:100%;overflow:auto;padding:30px 34px 22px;color:#e8e0c8;background:radial-gradient(120% 80% at 50% 0%,rgba(46,84,58,.45),transparent 62%),linear-gradient(180deg,#12211a 0%,#0b1611 55%,#08110c 100%);border:1px solid #c9a961;border-radius:3px;box-shadow:0 0 0 1px rgba(201,169,97,.28),inset 0 0 0 1px rgba(0,0,0,.6),0 24px 80px rgba(0,0,0,.9);}',
       '#wb-login-card::before{content:"";position:absolute;inset:5px;border:1px solid rgba(201,169,97,.42);border-radius:2px;pointer-events:none;}',
@@ -217,6 +234,7 @@
     if ($('wb-login-card')) return;
     var el = document.createElement('div');
     var menu = $('main-menu');
+    $('login-art-stage').classList.add('wb-lobby');
     menu.classList.add('wb-entry');
     el.innerHTML = '<div id="wb-login-card" role="region" aria-label="放置天堂 冒險者登入">'
       + '<h2>放置天堂</h2>'
@@ -312,7 +330,6 @@
   // 切換 登入／註冊 分頁（不重設已輸入內容，方便改打另一個）
   function setAuthTab(tab) {
     var isReg = tab === 'register';
-    if (window.__wbLayoutEntry) setTimeout(window.__wbLayoutEntry, 0);
     var pl = $('wb-pane-login'), pr = $('wb-pane-register');
     if (pl) pl.style.display = isReg ? 'none' : 'block';
     if (pr) pr.style.display = isReg ? 'block' : 'none';
@@ -2022,41 +2039,6 @@
     window.loadBackToMenu = leaveToLogin;
     mountLoginCard();
     setAuthTab('login');
-    // 說明面板與登入卡：桌面左右並排（頂端對齊、整組垂直居中、左右間距均衡），
-    // 手機直向上下堆疊（先說明後登入卡、整組垂直居中）。v4.0 貼頁面底部居中，不進任何面板。
-    var _layoutEntry = function () {
-      var stage = $('login-art-stage'), menu = $('main-menu'), notes = $('login-title-layer'), ver = $('login-version');
-      if (!stage || !menu || !notes || !menu.classList.contains('wb-entry')) return;
-      var sw = stage.clientWidth, sh = stage.clientHeight;
-      var portrait = window.matchMedia('(max-width:600px) and (orientation:portrait)').matches;
-      notes.style.left = ''; notes.style.width = ''; notes.style.top = '';
-      menu.style.left = ''; menu.style.top = ''; menu.style.width = ''; menu.style.transform = 'none';
-      var nh = notes.offsetHeight, ch = menu.offsetHeight;
-      if (portrait) {
-        menu.style.width = '90%'; menu.style.left = '5%';
-        var total = nh + ch + 12, top = Math.max(4, (sh - total) / 2);
-        notes.style.top = Math.round(top) + 'px';
-        menu.style.top = Math.round(top + nh + 12) + 'px';
-      } else {
-        var cardW = Math.min(440, sw * 0.54);
-        menu.style.width = cardW + 'px';
-        var nl = notes.offsetLeft, nw = notes.offsetWidth;
-        var gap = Math.max(16, (sw - nl - nw - cardW) / 2);
-        menu.style.left = Math.round(nl + nw + gap) + 'px';
-        var top2 = Math.max(4, (sh - ch) / 2);
-        notes.style.top = Math.round(top2) + 'px';
-        menu.style.top = Math.round(top2) + 'px';
-      }
-      if (ver) {
-        ver.style.position = 'fixed'; ver.style.left = '50%'; ver.style.bottom = '8px';
-        ver.style.transform = 'translateX(-50%)'; ver.style.margin = '0'; ver.style.zIndex = '60';
-      }
-    };
-    window.__wbLayoutEntry = _layoutEntry;
-    _layoutEntry();
-    if (window.ResizeObserver && $('wb-login-card')) new ResizeObserver(_layoutEntry).observe($('wb-login-card'));
-    window.addEventListener('resize', _layoutEntry);
-    window.addEventListener('orientationchange', _layoutEntry);
     if (window.ClassicWhaleBridge && typeof window.ClassicWhaleBridge.on === 'function') {
       window.ClassicWhaleBridge.on('*', function (msg) {
         if (msg && msg.event) onEvent(msg.event, msg.data || {});

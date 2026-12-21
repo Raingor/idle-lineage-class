@@ -157,9 +157,9 @@
       '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
       '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
-      '.wb-tok.wb-self .wb-spr img.wb-body,.wb-tok.wb-self .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 4.5);}',
+      '.wb-tok.wb-class-sized .wb-spr :is(img.wb-body,img.wb-shadow){height:calc(var(--wb-ts,44px) * var(--wb-class-size));}',
+      '.wb-tok.wb-class-sized .wb-spr{margin-bottom:calc(-1 * var(--wb-ts,44px) * var(--wb-class-foot));}',
       '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 1.5);}',
-      '.wb-tok.wb-player .wb-spr img.wb-body,.wb-tok.wb-player .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 2.6);}',
       '.wb-tok.wb-item .wb-spr img.wb-body{height:calc(var(--wb-ts,44px) * 0.8);filter:drop-shadow(0 1px 2px rgba(0,0,0,.75));}',
       '.wb-tok.wb-self{color:#fff;font-weight:700;z-index:4000;pointer-events:none;}',
       '.wb-tok.wb-npc{color:#fde68a;}',
@@ -181,8 +181,8 @@
       // --wb-name-pull is measured per monster sprite (see ensureMobNamePull) so the name sits just
       // above the opaque head instead of at the top of the canvas. Never onto the body.
       '.wb-tok.wb-mob .wb-name{margin-bottom:calc(-1 * var(--wb-name-pull,0px));}',
-      // The Classic player frames have transparent headroom; move only the local name into that gap.
-      '.wb-tok.wb-self .wb-name{color:#fff;font-size:12px;font-weight:700;margin-bottom:calc(var(--wb-ts,44px) * -0.95);text-shadow:0 1px 2px #000,0 0 4px #000;}',
+      '.wb-tok.wb-class-sized .wb-name{margin-bottom:calc(4px - var(--wb-ts,44px) * var(--wb-class-head));}',
+      '.wb-tok.wb-self .wb-name{color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 2px #000,0 0 4px #000;}',
       '.wb-tok .wb-sub{font-size:9px;color:#cbd5e1;font-weight:400;text-shadow:0 1px 2px #000;}',
       '.wb-tok .wb-hp{width:38px;height:4px;background:#450a0a;border:1px solid rgba(0,0,0,.55);border-radius:2px;overflow:hidden;}',
       '.wb-tok .wb-hp>i{display:block;height:100%;background:#ef4444;}',
@@ -298,7 +298,7 @@
     ['wb-eye-login', 'wb-eye-reg', 'wb-eye-reg2'].forEach(function (id) { var b = $(id); if (b) b.innerHTML = wbEyeSvg(false); });
     // 記住帳號：只存帳號，不存密碼
     try { var _ra = localStorage.getItem('wb_remember_account'); if (_ra) { $('wb-login-account').value = _ra; $('wb-remember-account').checked = true; } } catch (e) {}
-    // 密碼顯示／隱藏
+    // 密碼顯示／隱藏：金色線性眼形（睜眼＝目前隱藏，斜線眼＝目前顯示）
     [['wb-eye-login', 'wb-login-password'], ['wb-eye-reg', 'wb-reg-password'], ['wb-eye-reg2', 'wb-reg-password2']].forEach(function (p) {
       var btn = $(p[0]), inp = $(p[1]);
       if (!btn || !inp) return;
@@ -746,6 +746,22 @@
   };
   // Classic's own CLASS_ANIM_SETS fallback weapon per class (js/09).
   var CLASS_WPN = { 0: 'sword1', 1: 'sword1', 2: 'sword1', 3: 'wand', 4: 'dagger', 5: 'sword1', 6: 'wand', 7: 'sword2' };
+  // Classic class sheets carry a lot of transparent padding, so a fixed tile multiplier made
+  // the local player and remote players render at the wrong height relative to NPCs and mobs.
+  // For each avatar the idle frames were sampled in all eight directions (alpha > 8) and the
+  // median opaque height normalised to 1.5 tiles — the same visible height NPCs occupy.
+  // [canvas height, head padding, foot padding], in tiles after scaling.
+  // One scale per avatar, so the body does not resize between frames or actions.
+  var CLASS_BODY_METRICS = {
+    '王子': [4.2895, 1.8421, 0.9605], '公主': [4.1727, 1.6773, 0.9818],
+    '男騎士': [3.6000, 1.1500, 0.9250], '女騎士': [3.5841, 1.1150, 0.9425],
+    '男妖精': [3.3000, 0.7000, 1.0875], '女妖精': [4.0833, 1.5833, 1.0278],
+    '男法師': [4.0082, 1.3770, 1.1434], '女法師': [4.3707, 1.5517, 1.3190],
+    '男黑暗妖精': [3.1525, 0.8390, 0.8008], '女黑暗妖精': [3.2586, 0.9569, 0.8017],
+    '男龍騎士': [4.2750, 1.9125, 0.8750], '女龍騎士': [4.2115, 1.5288, 1.1827],
+    '男幻術士': [3.0952, 0.6548, 0.9643], '女幻術士': [2.7652, 0.6000, 0.6783],
+    '男戰士': [3.3265, 1.0408, 0.7857], '女戰士': [4.1579, 1.3947, 1.2105]
+  };
   var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
@@ -984,6 +1000,14 @@
     var shadow = el.querySelector('img.wb-shadow');
     var rt = { key: key, el: el, body: body, shadow: shadow, desc: desc, action: null, frames: null, sframes: null, idx: -1, fps: 7, loop: false, started: 0, running: false, holdLast: false, fading: false, walkUntil: 0 };
     WB_RT[key] = rt;
+    var size = desc.type === 'class' && CLASS_BODY_METRICS[desc.avatar];
+    if (size) {
+      el.style.setProperty('--wb-class-size', size[0]);
+      el.style.setProperty('--wb-class-head', size[1]);
+      el.style.setProperty('--wb-class-foot', size[2]);
+    }
+    // Remote tokens have their classes rebuilt on world updates below.
+    el.classList.toggle('wb-class-sized', !!size);
     if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
     if (desc.type === 'item') {
       if (body) {
@@ -1315,6 +1339,7 @@
       var kind = e.kind || 'npc';
       var cls = 'wb-tok wb-' + (kind === 'npc' ? (e.isMonster ? 'mob' : 'npc') : kind);
       if (desc.type === 'missing') cls += ' wb-missing';
+      if (desc.type === 'class' && CLASS_BODY_METRICS[desc.avatar]) cls += ' wb-class-sized';
       var rtNow = WB_RT[k];
       if (e.status === 8 || e.dead) {
         if (rtNow && rtNow.action === 'death' && (rtNow.running || rtNow.fading)) cls += ' wb-dying';

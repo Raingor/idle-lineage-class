@@ -1,0 +1,735 @@
+/* =============================================================================
+   wb-ui-unify.css — /play/（whale-bridge 模式）介面統一
+   -----------------------------------------------------------------------------
+   目的：把 whale-bridge 模式裡「還在用原生控件／深藍灰底／英文技術字樣」的地方，
+   統一成登入卡（a67e88d7f / 7418483f5）那套「深棕半透明底 + 細古金邊 + 暖象牙字
+   + 聚焦琥珀金」的語彙，並且只靠既有素材與 CSS，不新增圖片。
+
+   隔離：全部規則都掛在 body.wb-mode 之下（js/38 在 bridge 模式啟用時加上的 class）。
+   因此 /classic/ 單機玩法、單機的創角與存檔畫面完全不受影響，也不需要改 style.css。
+
+   分層：
+     1. 設計變數（金／棕／象牙／琥珀／酒紅）＋ 字階
+     2. 共用元件 class：.wb-field / .wb-btn-primary / .wb-btn-secondary /
+        .wb-btn-danger / .wb-details / .wb-chip
+     3. 建角畫面（名稱欄、主／次按鈕、屬性列繁中標籤、剩餘點數）
+     4. 選角畫面（資訊列繁中、空角色卡、動作按鈕）
+     5. 進遊戲後（狀態列、行動列、NPC 對話、聊天輸入、面板、日誌）
+   ========================================================================== */
+
+/* ── 1. 設計變數 ─────────────────────────────────────────────────────────── */
+body.wb-mode {
+    --wb-gold: rgba(198, 156, 74, .80);
+    --wb-gold-soft: rgba(198, 156, 74, .34);
+    --wb-gold-bright: #e0b970;
+    --wb-gold-line: rgba(160, 122, 66, .55);
+    --wb-ink: #f2e6cd;
+    --wb-ink-strong: #f3dfae;
+    --wb-ink-dim: #c9ab7c;
+    --wb-ink-faint: #a3907a;
+    --wb-amber: #f6dfb0;
+    --wb-wine-a: #7c3b2a;
+    --wb-wine-b: #5e2a1f;
+    --wb-wine-c: #3d1a13;
+    --wb-field-bg: rgba(16, 9, 7, .62);
+    --wb-field-bg-focus: rgba(26, 14, 10, .78);
+    --wb-panel-bg: linear-gradient(180deg, rgba(56, 30, 20, .93) 0%, rgba(34, 19, 14, .95) 46%, rgba(19, 11, 9, .96) 100%);
+    --wb-serif: Georgia, "Times New Roman", "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", serif;
+    /* 字階：只保留三階，避免同一畫面出現 9/10/11/12/13/15 混排 */
+    --wb-fs-s: 11px;
+    --wb-fs-m: 13px;
+    --wb-fs-l: 15px;
+    --wb-control-h: 34px;
+    --wb-radius: 2px;
+}
+
+/* ── 2. 共用元件 ─────────────────────────────────────────────────────────── */
+
+/* 欄位：輸入框 / 下拉 / 數字 */
+body.wb-mode .wb-field,
+body.wb-mode #wb-name-row input,
+body.wb-mode #game-screen #world-input,
+body.wb-mode #wb-dialog input,
+body.wb-mode #wb-panel input,
+body.wb-mode #wb-panel select,
+body.wb-mode #wb-panel textarea {
+    box-sizing: border-box;
+    background: var(--wb-field-bg);
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    color: var(--wb-ink);
+    font-family: inherit;
+    font-size: var(--wb-fs-m);
+    outline: none;
+    transition: border-color .12s, box-shadow .12s, background .12s;
+}
+body.wb-mode .wb-field::placeholder,
+body.wb-mode #wb-name-row input::placeholder,
+body.wb-mode #game-screen #world-input::placeholder {
+    color: #8f7c66;
+}
+body.wb-mode .wb-field:focus,
+body.wb-mode #wb-name-row input:focus,
+body.wb-mode #game-screen #world-input:focus,
+body.wb-mode #wb-panel input:focus,
+body.wb-mode #wb-panel select:focus,
+body.wb-mode #wb-panel textarea:focus {
+    border-color: var(--wb-gold-bright);
+    background: var(--wb-field-bg-focus);
+    box-shadow: 0 0 0 1px rgba(224, 185, 112, .32);
+}
+
+/* 主按鈕：暗酒紅漸層 + 金邊（登入卡 .wb-primary 同一套） */
+body.wb-mode .wb-btn-primary,
+body.wb-mode #btn-start.creation-start-button,
+body.wb-mode #load-btn-create,
+body.wb-mode #load-btn-enter {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--wb-control-h);
+    padding: 0 14px;
+    border: 1px solid #c9a05a;
+    border-radius: var(--wb-radius);
+    color: #f8e9c4;
+    font-family: var(--wb-serif);
+    font-size: var(--wb-fs-m);
+    font-weight: 700;
+    letter-spacing: .12em;
+    cursor: pointer;
+    background: linear-gradient(180deg, var(--wb-wine-a) 0%, var(--wb-wine-b) 52%, var(--wb-wine-c) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 222, 168, .24), inset 0 -8px 16px rgba(0, 0, 0, .30), 0 6px 18px rgba(0, 0, 0, .48);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .85);
+    transition: filter .15s, border-color .15s;
+}
+body.wb-mode .wb-btn-primary:hover:not(:disabled),
+body.wb-mode #btn-start.creation-start-button:hover:not(:disabled),
+body.wb-mode #load-btn-create:hover,
+body.wb-mode #load-btn-enter:hover {
+    filter: brightness(1.14);
+    border-color: #e3b870;
+}
+body.wb-mode .wb-btn-primary:focus-visible,
+body.wb-mode #btn-start.creation-start-button:focus-visible,
+body.wb-mode #load-btn-create:focus-visible,
+body.wb-mode #load-btn-enter:focus-visible {
+    outline: 2px solid rgba(232, 196, 124, .75);
+    outline-offset: 2px;
+}
+body.wb-mode #btn-start.creation-start-button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    filter: grayscale(.55);
+}
+
+/* 次按鈕：透黑底 + 暖字（登入卡 .wb-secondary 同一套） */
+body.wb-mode .wb-btn-secondary,
+body.wb-mode #creation-back-button,
+body.wb-mode #load-btn-back,
+body.wb-mode #load-btn-import,
+body.wb-mode #load-btn-export,
+body.wb-mode #wb-actionbar button,
+body.wb-mode #wb-dialog .wb-dlg-close {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--wb-control-h);
+    padding: 0 14px;
+    border: 1px solid rgba(176, 136, 74, .45);
+    border-radius: var(--wb-radius);
+    color: #dcc7a0;
+    font-family: inherit;
+    font-size: var(--wb-fs-m);
+    font-weight: 700;
+    letter-spacing: .06em;
+    cursor: pointer;
+    background: linear-gradient(180deg, rgba(44, 24, 17, .72), rgba(22, 12, 9, .80));
+    transition: border-color .15s, color .15s;
+}
+body.wb-mode .wb-btn-secondary:hover,
+body.wb-mode #creation-back-button:hover,
+body.wb-mode #load-btn-back:hover,
+body.wb-mode #load-btn-import:hover,
+body.wb-mode #load-btn-export:hover,
+body.wb-mode #wb-actionbar button:hover:not(:disabled),
+body.wb-mode #wb-dialog .wb-dlg-close:hover {
+    border-color: #d3ac68;
+    color: #f7e6bd;
+}
+body.wb-mode .wb-btn-secondary:focus-visible,
+body.wb-mode #creation-back-button:focus-visible,
+body.wb-mode #load-btn-back:focus-visible,
+body.wb-mode #wb-actionbar button:focus-visible {
+    outline: 1px solid rgba(224, 185, 112, .6);
+    outline-offset: 2px;
+}
+body.wb-mode #wb-actionbar button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* 危險按鈕（登出 / 刪除） */
+body.wb-mode .wb-btn-danger,
+body.wb-mode #wb-actionbar button.wb-red,
+body.wb-mode #load-btn-delete {
+    border-color: rgba(151, 61, 52, .82);
+    color: #e7a09a;
+    background: linear-gradient(180deg, rgba(58, 20, 18, .82), rgba(26, 10, 9, .86));
+}
+body.wb-mode .wb-btn-danger:hover,
+body.wb-mode #wb-actionbar button.wb-red:hover,
+body.wb-mode #load-btn-delete:hover {
+    border-color: #c2655a;
+    color: #ffd7d2;
+}
+
+/* 折疊區（技術細節 / 除錯） */
+body.wb-mode .wb-details {
+    margin-top: 6px;
+    font-size: var(--wb-fs-s);
+    color: var(--wb-ink-faint);
+}
+body.wb-mode .wb-details > summary {
+    cursor: pointer;
+    list-style: none;
+    color: var(--wb-ink-dim);
+    padding: 3px 0;
+    transition: color .15s;
+}
+body.wb-mode .wb-details > summary::-webkit-details-marker { display: none; }
+body.wb-mode .wb-details > summary::before {
+    content: "▸";
+    display: inline-block;
+    margin-right: 5px;
+    color: #c9a05a;
+    transition: transform .15s, color .15s;
+}
+body.wb-mode .wb-details[open] > summary { color: var(--wb-ink-strong); }
+body.wb-mode .wb-details[open] > summary::before { transform: rotate(90deg); color: var(--wb-ink-strong); }
+body.wb-mode .wb-details > summary:hover { color: var(--wb-ink-strong); }
+body.wb-mode .wb-details pre,
+body.wb-mode .wb-details .wb-tech {
+    margin: 4px 0 0;
+    padding: 6px 8px;
+    border: 1px solid rgba(120, 92, 52, .45);
+    border-radius: var(--wb-radius);
+    background: rgba(10, 7, 5, .62);
+    color: #bfae90;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* 日誌訊息色（取代原本的 Tailwind 冷色 text-emerald-300 / text-amber-300 / text-red-300 / text-cyan-300） */
+body.wb-mode .wb-log-ok { color: #a8d5a2; }
+body.wb-mode .wb-log-warn { color: #e8c884; }
+body.wb-mode .wb-log-err { color: #f0a898; }
+body.wb-mode .wb-log-sys { color: #c9b48e; }
+body.wb-mode .wb-log-em { color: #f3dfae; font-weight: 700; }
+
+/* 小徽章（剩餘點數、狀態） */
+body.wb-mode .wb-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid var(--wb-gold-line);
+    border-radius: 999px;
+    background: rgba(24, 13, 10, .82);
+    color: var(--wb-ink-strong);
+    font-size: var(--wb-fs-s);
+    font-weight: 700;
+    letter-spacing: .06em;
+    white-space: nowrap;
+}
+
+/* ── 3. 建角畫面 ─────────────────────────────────────────────────────────── */
+
+/* 名稱欄：與主／次按鈕同一欄，單行「標籤 + 輸入」，錯誤訊息浮層顯示（不佔位、不推版） */
+body.wb-mode #wb-name-row {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    height: 34px;
+    white-space: nowrap;
+    background: linear-gradient(180deg, rgba(46, 26, 18, .88), rgba(22, 12, 9, .92));
+    border: 1px solid var(--wb-gold);
+    border-radius: var(--wb-radius);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(240, 206, 132, .12);
+}
+body.wb-mode #wb-name-row > label {
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--wb-ink-strong);
+    font-family: var(--wb-serif);
+    font-size: var(--wb-fs-m);
+    font-weight: 700;
+    letter-spacing: .1em;
+    cursor: pointer;
+}
+body.wb-mode #wb-name-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 24px;
+    padding: 0 6px;
+    font-size: var(--wb-fs-m);
+    letter-spacing: .04em;
+}
+body.wb-mode #wb-name-row.is-invalid {
+    border-color: rgba(190, 92, 78, .9);
+}
+body.wb-mode #wb-name-row.is-invalid input {
+    border-color: rgba(190, 92, 78, .9);
+}
+/* 錯誤／提示：浮在欄位下方，不改變版面高度 */
+body.wb-mode #wb-name-msg {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 3px);
+    z-index: 40;
+    display: none;
+    max-width: 240px;
+    padding: 3px 8px;
+    border: 1px solid rgba(190, 92, 78, .8);
+    border-radius: var(--wb-radius);
+    background: rgba(32, 10, 8, .96);
+    color: #f0b0a4;
+    font-size: var(--wb-fs-s);
+    line-height: 1.35;
+    white-space: normal;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .6);
+}
+body.wb-mode #wb-name-msg.is-shown { display: block; }
+
+/* 屬性列標籤：英文 Strength/Dexterity/… → 繁中（style.css 的 ::before 內容在此覆寫） */
+body.wb-mode .creation-stat-control.stat-str::before { content: "力量"; }
+body.wb-mode .creation-stat-control.stat-dex::before { content: "敏捷"; }
+body.wb-mode .creation-stat-control.stat-con::before { content: "體質"; }
+body.wb-mode .creation-stat-control.stat-wis::before { content: "精神"; }
+body.wb-mode .creation-stat-control.stat-cha::before { content: "魅力"; }
+body.wb-mode .creation-stat-control.stat-int::before { content: "智力"; }
+body.wb-mode .creation-stat-control::before {
+    font-family: "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", sans-serif;
+    letter-spacing: .08em;
+}
+
+/* 屬性 +/- 按鈕：金框小方塊，取代原本的灰底方塊 */
+body.wb-mode .creation-stat-btn {
+    border: 1px solid rgba(160, 122, 66, .62) !important;
+    border-radius: var(--wb-radius) !important;
+    background: linear-gradient(180deg, rgba(46, 26, 18, .9), rgba(20, 11, 8, .92)) !important;
+    color: #f0dfb8 !important;
+    font-size: var(--wb-fs-s) !important;
+    transition: border-color .12s, color .12s, filter .12s;
+}
+body.wb-mode .creation-stat-btn:hover {
+    border-color: var(--wb-gold-bright) !important;
+    color: #fff3c7 !important;
+    filter: brightness(1.15);
+}
+body.wb-mode .creation-stat-value {
+    color: var(--wb-ink) !important;
+    font-family: var(--wb-serif);
+}
+
+/* 剩餘點數：加「剩餘點數」標籤與金框，不再是一個浮在圖上的數字 */
+body.wb-mode #creation-pts {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 6px;
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    background: rgba(18, 10, 8, .82);
+    color: var(--wb-ink-strong) !important;
+    font-family: var(--wb-serif);
+    font-weight: 700;
+    font-size: var(--wb-fs-m) !important;
+    text-shadow: 0 1px 2px #000;
+}
+body.wb-mode #creation-pts::before {
+    content: "剩餘點數";
+    margin-right: 5px;
+    color: var(--wb-ink-faint);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: .04em;
+}
+
+/* 性別按鈕：只加 hover/focus 金環，不動既有 ♂♀ 圖示 */
+body.wb-mode .creation-gender-btn {
+    border-radius: 50%;
+    transition: box-shadow .15s, filter .15s;
+}
+body.wb-mode .creation-gender-btn:hover,
+body.wb-mode .creation-gender-btn:focus-visible {
+    box-shadow: 0 0 0 1px rgba(224, 185, 112, .55), 0 0 12px rgba(224, 185, 112, .30);
+    filter: brightness(1.15);
+    outline: none;
+}
+
+/* 主／次按鈕：沿用原本的百分比定位（不動參考圖對齊），只換外觀 */
+body.wb-mode #btn-start.creation-start-button {
+    font-size: var(--wb-fs-m);
+    letter-spacing: .14em;
+}
+body.wb-mode #creation-back-button {
+    font-size: var(--wb-fs-m);
+    letter-spacing: .1em;
+}
+
+/* ── 4. 選角畫面 ─────────────────────────────────────────────────────────── */
+
+/* 空角色卡：原本是完全無底無框的裸 button，滑過看不出可點 */
+body.wb-mode .load-slot-card {
+    border-radius: var(--wb-radius);
+    transition: box-shadow .15s, filter .15s;
+}
+/* 空卡圖上的「New Character」是素材（assets/start/none/*.png）內焼死的英文，
+   不動素材、只在本模式用一層柔和底 + 繁中標籤蓋掉。 */
+body.wb-mode .load-slot-card.empty::after {
+    content: '新角色';
+    position: absolute;
+    left: 21%;
+    right: 21%;
+    top: 47.4%;
+    height: 7%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    pointer-events: none;
+    font-family: var(--wb-serif);
+    font-size: 14px;
+    line-height: 1;
+    letter-spacing: .14em;
+    text-indent: .14em;
+    font-style: italic;
+    font-weight: 600;
+    color: #f0dfae;
+    text-shadow: 0 0 10px rgba(232, 196, 124, .45), 0 1px 2px #000;
+    background: radial-gradient(ellipse at center, rgba(28, 28, 28, .99) 0%, rgba(28, 28, 28, .99) 68%, rgba(28, 28, 28, 0) 100%);
+}
+@media (max-width: 600px) {
+    body.wb-mode .load-slot-card.empty::after {
+        font-size: 11px;
+        letter-spacing: .1em;
+        text-indent: .1em;
+        left: 19%;
+        right: 19%;
+    }
+}
+body.wb-mode .load-slot-card:hover,
+body.wb-mode .load-slot-card:focus-visible {
+    box-shadow: 0 0 0 1px rgba(224, 185, 112, .55), inset 0 0 24px rgba(224, 185, 112, .12);
+    filter: brightness(1.08);
+    outline: none;
+}
+body.wb-mode .load-slot-card.selected {
+    box-shadow: 0 0 0 1px rgba(232, 196, 124, .8), inset 0 0 30px rgba(232, 196, 124, .18);
+}
+
+/* 選角動作列：主／次層級 + 統一高度（原本是細邊小按鈕） */
+body.wb-mode #load-action-panel {
+    gap: 6px;
+}
+body.wb-mode #load-action-panel button {
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: var(--wb-radius);
+    font-size: 12px;
+    letter-spacing: .06em;
+}
+
+/* 存檔頁切換鈕 */
+body.wb-mode #load-page-tabs button {
+    border-radius: 50%;
+    transition: box-shadow .15s, filter .15s;
+}
+body.wb-mode #load-page-tabs button:hover,
+body.wb-mode #load-page-tabs button:focus-visible {
+    box-shadow: 0 0 0 1px rgba(224, 185, 112, .6);
+    filter: brightness(1.12);
+    outline: none;
+}
+
+/* ── 5. 進遊戲後 ─────────────────────────────────────────────────────────── */
+
+/* 頂部狀態列：座標收進 details，主列只留場景與等級 */
+body.wb-mode #status-alerts {
+    color: var(--wb-ink-dim);
+    font-size: var(--wb-fs-m);
+    letter-spacing: .04em;
+}
+body.wb-mode #status-alerts .wb-status-detail {
+    margin-left: 8px;
+    color: var(--wb-ink-faint);
+    font-size: var(--wb-fs-s);
+}
+
+/* 行動列（攻擊／存檔／登出） */
+body.wb-mode #wb-actionbar {
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    background: linear-gradient(180deg, rgba(46, 26, 18, .90), rgba(20, 11, 8, .92));
+    box-shadow: inset 0 1px 0 rgba(240, 206, 132, .12), 0 4px 14px rgba(0, 0, 0, .55);
+    color: var(--wb-ink);
+    font-size: var(--wb-fs-s);
+}
+body.wb-mode #wb-actionbar > span {
+    color: var(--wb-ink-strong);
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+body.wb-mode #wb-target-label {
+    color: var(--wb-ink) !important;
+    font-weight: 400 !important;
+}
+body.wb-mode #wb-actionbar button {
+    min-height: 24px;
+    padding: 0 10px;
+    font-size: var(--wb-fs-s);
+    letter-spacing: .06em;
+}
+body.wb-mode #wb-actionbar button.wb-gold {
+    border-color: #c9a05a;
+    color: #f8e9c4;
+    background: linear-gradient(180deg, rgba(110, 55, 38, .95), rgba(58, 25, 19, .95));
+}
+
+/* 提示條 */
+body.wb-mode #wb-hint {
+    color: var(--wb-ink-faint);
+    background: rgba(20, 12, 9, .72);
+    border: 1px solid rgba(120, 92, 52, .35);
+    border-radius: 999px;
+    font-size: var(--wb-fs-s);
+}
+
+/* NPC 對話框：深藍底 + 10px 圓角 → 暖棕金框，與面板同一套 */
+body.wb-mode #wb-dialog {
+    border: 1px solid var(--wb-gold);
+    border-radius: var(--wb-radius);
+    background: var(--wb-panel-bg);
+    color: var(--wb-ink);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(198, 156, 74, .18), 0 18px 46px rgba(0, 0, 0, .7);
+}
+body.wb-mode #wb-dialog h3 {
+    color: var(--wb-ink-strong);
+    font-family: var(--wb-serif);
+    font-size: var(--wb-fs-l);
+    letter-spacing: .08em;
+}
+body.wb-mode #wb-dialog .wb-dlg-body {
+    color: var(--wb-ink);
+    font-size: var(--wb-fs-m);
+}
+body.wb-mode #wb-dialog .wb-dlg-close {
+    min-height: 28px;
+    font-size: 12px;
+}
+
+/* 場景缺圖提示 */
+body.wb-mode #wb-scene-missing {
+    color: #f0b0a4;
+    background: rgba(24, 13, 10, .9);
+    border: 1px solid rgba(151, 61, 52, .8);
+    border-radius: var(--wb-radius);
+    font-size: var(--wb-fs-m);
+}
+
+/* 世界頻道輸入列（單機用藍色，這裡只覆寫 bridge 模式） */
+body.wb-mode #game-screen #world-input-row {
+    border-top: 1px solid rgba(120, 92, 52, .35);
+    background: rgba(20, 12, 9, .72);
+}
+body.wb-mode #game-screen #world-input {
+    border-radius: var(--wb-radius);
+}
+body.wb-mode #game-screen #world-input:focus {
+    box-shadow: 0 0 0 1px rgba(224, 185, 112, .32);
+}
+body.wb-mode #game-screen #world-send {
+    box-sizing: border-box;
+    min-height: 28px;
+    padding: 0 12px;
+    border: 1px solid rgba(176, 136, 74, .55);
+    border-radius: var(--wb-radius);
+    background: linear-gradient(180deg, rgba(70, 38, 26, .92), rgba(30, 16, 12, .94));
+    color: #e8d5ae;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    transition: border-color .15s, color .15s;
+}
+body.wb-mode #game-screen #world-send:hover:not(:disabled) {
+    border-color: var(--wb-gold-bright);
+    color: #fff3c7;
+    background: linear-gradient(180deg, rgba(92, 50, 32, .95), rgba(40, 21, 14, .95));
+}
+body.wb-mode #game-screen #world-send:focus-visible {
+    outline: 1px solid rgba(224, 185, 112, .6);
+    outline-offset: 2px;
+}
+
+/* 日誌分頁鈕（戰鬥日誌／系統日誌）與篩選膠囊：字階統一，維持原色系語意 */
+body.wb-mode #game-screen .logtab-btn {
+    font-size: 12px;
+    letter-spacing: .04em;
+}
+body.wb-mode #game-screen .cf-pill {
+    font-size: 11px;
+    border-radius: var(--wb-radius);
+}
+
+/* 角色狀態卡（左）：字階由 10/11 提到 11/12，數值用襯線體 */
+body.wb-mode #game-screen #col-left .text-\[11px\],
+body.wb-mode #game-screen #col-left .text-xs {
+    font-size: 11.5px;
+}
+
+/* 右側 12 格快捷欄：與面板同字階 */
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
+    letter-spacing: .04em;
+}
+
+/* 面板內的一般列（js/38 的 .wb-row）與說明：換成暖棕 */
+body.wb-mode .wb-row {
+    border: 1px solid rgba(120, 92, 52, .45);
+    border-radius: var(--wb-radius);
+    background: rgba(24, 14, 10, .62);
+    color: var(--wb-ink);
+    font-size: var(--wb-fs-m);
+}
+body.wb-mode .wb-row .wb-row-name { color: var(--wb-ink-strong); }
+body.wb-mode .wb-row .wb-row-sub { color: var(--wb-ink-faint); font-size: var(--wb-fs-s); }
+body.wb-mode .wb-row button {
+    border: 1px solid rgba(160, 122, 66, .6);
+    border-radius: var(--wb-radius);
+    background: linear-gradient(180deg, rgba(46, 26, 18, .9), rgba(20, 11, 8, .92));
+    color: #e8d5ae;
+    font-size: 12px;
+    font-weight: 700;
+}
+body.wb-mode .wb-row button:hover { border-color: var(--wb-gold-bright); color: #fff3c7; }
+body.wb-mode .wb-row button.wb-gold {
+    border-color: #c9a05a;
+    color: #f8e9c4;
+    background: linear-gradient(180deg, rgba(110, 55, 38, .95), rgba(58, 25, 19, .95));
+}
+body.wb-mode .wb-section-title {
+    color: var(--wb-ink-strong);
+    font-family: var(--wb-serif);
+    font-size: 12.5px;
+    letter-spacing: .08em;
+}
+body.wb-mode .wb-tab-note {
+    color: var(--wb-ink-dim);
+    font-size: var(--wb-fs-m);
+    line-height: 1.65;
+}
+
+/* 登入卡裡的「特效設定」折疊：內部兩個設定鈕原本是 slate 藍灰 btn */
+body.wb-mode #wb-effects button {
+    width: 100%;
+    margin: 4px 0;
+    padding: 7px 6px;
+    border: 1px solid rgba(176, 136, 74, .42);
+    border-radius: var(--wb-radius);
+    background: rgba(30, 17, 12, .72);
+    color: #e4d0aa;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+}
+body.wb-mode #wb-effects button:hover {
+    border-color: #d3ac68;
+    color: #f7e6bd;
+}
+body.wb-mode #wb-effects button:focus-visible {
+    outline: 1px solid rgba(224, 185, 112, .6);
+    outline-offset: 1px;
+}
+
+/* 面板內的原生 checkbox（背包丟棄確認等）統一琥珀色 */
+body.wb-mode input[type=checkbox] {
+    accent-color: #8c5a24;
+}
+
+/* 手機：名稱欄改為整行、放在性別列與屬性列之間（避開原本會被算到視口外的情況） */
+@media (max-width: 600px) and (orientation: portrait) {
+    body.wb-mode #wb-name-row {
+        left: 16px;
+        right: 16px;
+        top: 800px;
+        width: auto;
+        height: 42px;
+    }
+    body.wb-mode #wb-name-row input { height: 30px; }
+}
+body.wb-mode #load-action-panel button.hidden { display:none !important; }
+body.wb-mode #load-info-panel {
+    display:grid; grid-template:repeat(7,1fr) / repeat(2,minmax(0,1fr));
+    grid-auto-flow:column; gap:2px 5%; background:var(--wb-panel-bg); color:var(--wb-ink);
+    border:1px solid var(--wb-gold-line); padding:8px; box-sizing:border-box;
+}
+@media (min-width:601px), (orientation:landscape) {
+    body.wb-mode #load-info-panel { left:6%; top:64%; width:74%; height:32%; background:#21140e; }
+}
+body.wb-mode #load-info-panel .load-info-row { position:static; width:100% !important; height:auto; display:grid; grid-template-columns:40% 60%; font:13px var(--wb-serif); }
+body.wb-mode #load-info-panel .load-info-row span { display:block; color:var(--wb-gold-bright); }
+body.wb-mode #load-info-panel strong { background:#140b08; height:90%; font-size:13px; overflow:auto; }
+body.wb-mode #stat-allocation { inset:60% auto auto 56%; width:40%; height:13%; display:grid; grid-template:repeat(3,1fr) / repeat(2,1fr); grid-auto-flow:column; background:#1c100cec; border:1px solid var(--wb-gold-line); }
+body.wb-mode #stat-allocation .creation-stat-control { position:static; transform:none; width:auto; height:auto; grid-template-columns:36px 28px 26px 26px; justify-content:center; gap:3px; }
+body.wb-mode #stat-allocation .creation-stat-control::before { position:static; transform:none; width:auto; font-size:13px; }
+body.wb-mode #stat-allocation .creation-stat-btn { width:26px; height:26px; font-size:15px; }
+body.wb-mode #stat-allocation #creation-pts { top:-29px; left:auto; right:0; width:100px; height:28px; transform:none; white-space:nowrap; }
+body.wb-mode #creation-panel #wb-name-row { top:74%; left:56%; width:40%; height:58px; padding:5px 10px 24px; }
+body.wb-mode #wb-rule, body.wb-mode #wb-name-msg { position:absolute; inset:auto 3px 2px; font:11px/18px var(--wb-serif); color:var(--wb-ink); max-width:none; text-align:center; padding:0; }
+body.wb-mode #wb-name-msg { color:#ffb4a2; }
+body.wb-mode #wb-name-row.is-invalid small { visibility:hidden; }
+body.wb-mode #creation-panel :is(#btn-start,#creation-back-button) { top:83%; left:56%; width:19%; height:40px; transform:none; }
+body.wb-mode #creation-panel #creation-back-button { left:77%; }
+body.wb-mode :is(#game-screen,#creation-panel,#wb-effects) * { scrollbar-color:#957344 #20120b; scrollbar-width:thin; }
+body.wb-mode #game-screen :is(.tab-bar,.panel,#wb-panel,.wbp-row,.wbp-srow,.wbp-head,.wbp-gold) { background:var(--wb-panel-bg); border-color:var(--wb-gold-line); border-radius:2px; color:var(--wb-ink); font-family:var(--wb-serif); }
+body.wb-mode #game-screen :is(.wbp-hint,.wbp-sum-note,.wbp-meta,.wbp-empty,.wbp-empty b,.wbp-nm) { color:var(--wb-ink); font-size:12px; }
+body.wb-mode #game-screen :is(.tab-bar > .btn,.wbp-btn,#wb-actionbar button,.wb-dlg-close,.cf-pill:not(.active)) { background:linear-gradient(#493021,#21130d) !important; color:var(--wb-ink) !important; border:1px solid var(--wb-gold-line) !important; border-radius:2px; font-family:var(--wb-serif); }
+body.wb-mode #game-screen :is(.tab-bar > .btn.active,.wbp-btn-gold,#wb-btn-attack,#wb-btn-logout) { background:linear-gradient(var(--wb-wine-a),var(--wb-wine-c)) !important; border-color:var(--wb-gold-bright) !important; }
+body.wb-mode input[type=range] { accent-color:var(--wb-amber); }
+body.wb-mode #game-screen #log-row .log-bg { background:rgba(22,12,8,.88); font:12px/1.45 var(--wb-serif); color:var(--wb-ink); }
+body.wb-mode #game-screen #status-panel .bar-bg { border:1px solid var(--wb-gold-line); border-radius:2px; background-color:#140c08; font:11px var(--wb-serif); }
+body.wb-mode #game-screen #status-panel .bar-fill { border-radius:1px; }
+body.wb-mode #game-screen #hud-drawer-close { background:#321e12; color:var(--wb-ink); border:1px solid var(--wb-gold-line); }
+body.wb-mode #wb-remember-account { appearance:none; width:15px; height:15px; background:#180e09; border:1px solid var(--wb-gold); border-radius:2px; }
+body.wb-mode #wb-remember-account:checked { background:var(--wb-amber); box-shadow:inset 0 0 0 3px #180e09; }
+@media (min-width:601px) and (min-height:650px) {
+    body.wb-mode #creation-panel #creation-gender-panel { top:52%; }
+    body.wb-mode #creation-panel #creation-avatar-stage { top:10%; height:40%; }
+}
+@media (max-width:600px) and (orientation:portrait) {
+    body.wb-mode #creation-panel:not(.hidden) { height:840px; min-height:840px; }
+    body.wb-mode #creation-class-desc-frame { height:154px; overflow:auto; }
+    body.wb-mode #creation-avatar-stage { top:174px; height:185px; }
+    body.wb-mode #creation-class-list { top:365px; }
+    body.wb-mode #creation-gender-panel { top:510px; left:32%; }
+    body.wb-mode #stat-allocation { top:579px; left:3%; width:94%; height:116px; }
+    body.wb-mode #stat-allocation #creation-pts { top:-53px; }
+    body.wb-mode #stat-allocation .creation-stat-control { grid-template-columns:36px 30px 34px 34px; }
+    body.wb-mode #stat-allocation .creation-stat-btn { width:34px; height:34px; }
+    body.wb-mode #creation-panel #wb-name-row { top:703px; left:3%; width:94%; height:64px; }
+    body.wb-mode #creation-panel :is(#btn-start,#creation-back-button) { top:779px; left:3%; width:45%; }
+    body.wb-mode #creation-panel #creation-back-button { left:52%; }
+    body.wb-mode #game-screen #tab-content-panel:not(.hidden) { height: min(200px,24dvh) !important; }
+}

@@ -66,8 +66,22 @@
   }
   function setText(id, v) { var e = $(id); if (e) e.textContent = (v == null ? '' : String(v)); }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
-  function clsLabel(t) { var c = CLASS_BY_TYPE[num(t)]; return c ? c.label : ('Class' + t); }
+  function clsLabel(t) { var c = CLASS_BY_TYPE[num(t)]; return c ? c.label : '未知職業'; }
   function clsKey(t) { var c = CLASS_BY_TYPE[num(t)]; return c ? c.key : 'knight'; }
+  // 場景名稱：玩家只看得到地名，看不到 mapId（mapId 收進 title／技術折疊區）
+  function sceneName(mapId) {
+    var sc = WB_SCENES[num(mapId)];
+    return sc && sc.name ? sc.name : '未命名地區';
+  }
+  // 技術細節折疊區：主介面只放繁中說明，內部號碼／封包名一律收在這裡。
+  // 傳入的是純文字行陣列，內部會 escape。
+  function techDetails(summaryText, lines) {
+    var body = (lines || []).filter(function (l) { return l != null && l !== ''; })
+      .map(function (l) { return esc(String(l)); }).join('\n');
+    if (!body) return '';
+    return '<details class="wb-details"><summary>' + esc(summaryText || '技術細節') + '</summary>'
+      + '<div class="wb-tech">' + body + '</div></details>';
+  }
   function logSysSafe(html) { try { if (typeof logSys === 'function') logSys(html); } catch (e) {} }
   function logCombatSafe(html, type, src) { try { if (typeof logCombat === 'function') logCombat(html, type || 'player', src || null); } catch (e) {} }
   function logWorldSafe(html) { try { if (typeof logWorld === 'function') logWorld(html); } catch (e) {} }
@@ -116,13 +130,13 @@
       '#wb-login-card label.wb-remember{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:13px;color:#dcc9a4;cursor:pointer;}',
       '#wb-login-card label.wb-remember input{appearance:auto;accent-color:#8c5a24;width:18px;height:18px;margin:0;cursor:pointer;flex:none;}',
       '#wb-login-card p.wb-remember-note{color:#a08d74;font-size:11px;line-height:1.45;margin:0 0 4px 24px;}',
-      '#wb-login-card input[type=text],#wb-login-card input[type=password]{width:100%;box-sizing:border-box;height:44px;background:rgba(16,9,7,.62);border:1px solid rgba(160,122,66,.55);border-radius:2px;color:#f6ecd6;padding:0 12px;font-size:15px;outline:none;font-family:inherit;transition:border-color .12s;}',
-      '#wb-login-card input[type=text]:focus,#wb-login-card input[type=password]:focus{border-color:#e0b970;background:rgba(26,14,10,.72);box-shadow:0 0 0 1px rgba(224,185,112,.32);}','#wb-login-card input::placeholder{color:#8f7c66;}','#wb-login-card input:focus-visible{outline:none;}',
+      '#wb-login-card input[type=text],#wb-login-card input[type=password]{width:100%;box-sizing:border-box;height:44px;background:var(--wb-field-bg);border:1px solid var(--wb-gold-line);border-radius:var(--wb-radius);color:#f6ecd6;padding:0 12px;font-size:15px;outline:none;font-family:inherit;transition:border-color .12s;}',
+      '#wb-login-card input[type=text]:focus,#wb-login-card input[type=password]:focus{border-color:var(--wb-gold-bright);background:rgba(26,14,10,.72);box-shadow:0 0 0 1px rgba(224,185,112,.32);}','#wb-login-card input::placeholder{color:#8f7c66;}','#wb-login-card input:focus-visible{outline:none;}',
       '#wb-login-card .wb-pw-wrap{position:relative;}',
       '#wb-login-card .wb-pw-wrap input{padding-right:46px;}',
       '#wb-login-card .wb-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:2px;cursor:pointer;color:#c3a274;padding:0;}',
       '#wb-login-card .wb-eye svg{width:19px;height:19px;display:block;pointer-events:none;}','#wb-login-card .wb-eye:hover,#wb-login-card .wb-eye:focus-visible{color:#f6dfb0;}','#wb-login-card .wb-eye:focus-visible{outline:1px solid rgba(224,185,112,.6);outline-offset:-2px;}',
-      '#wb-login-card .wb-primary{position:relative;display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:13px 16px;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:19px;font-weight:700;letter-spacing:.16em;color:#f8e9c4;cursor:pointer;border:1px solid #c9a05a;border-radius:2px;background:linear-gradient(180deg,#7c3b2a 0%,#5e2a1f 52%,#3d1a13 100%);box-shadow:inset 0 1px 0 rgba(255,222,168,.24),inset 0 -10px 18px rgba(0,0,0,.32),0 8px 22px rgba(0,0,0,.5);text-shadow:0 1px 3px rgba(0,0,0,.85);transition:filter .15s,border-color .15s;}',
+      '#wb-login-card .wb-primary{position:relative;display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:13px 16px;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:19px;font-weight:700;letter-spacing:.16em;color:#f8e9c4;cursor:pointer;border:1px solid #c9a05a;border-radius:var(--wb-radius);background:linear-gradient(180deg,var(--wb-wine-a) 0%,var(--wb-wine-b) 52%,var(--wb-wine-c) 100%);box-shadow:inset 0 1px 0 rgba(255,222,168,.24),inset 0 -10px 18px rgba(0,0,0,.32),0 8px 22px rgba(0,0,0,.5);text-shadow:0 1px 3px rgba(0,0,0,.85);transition:filter .15s,border-color .15s;}',
       '#wb-login-card .wb-primary:hover{filter:brightness(1.12);border-color:#e3b870;}','#wb-login-card .wb-primary:focus-visible{outline:2px solid rgba(232,196,124,.75);outline-offset:2px;}',
       '#wb-login-card .wb-primary:disabled{opacity:.55;cursor:default;}',
       '#wb-login-card .wb-secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;margin-top:10px;padding:11px 14px;font-family:inherit;font-size:14px;letter-spacing:.04em;color:#dcc7a0;cursor:pointer;border:1px solid rgba(176,136,74,.45);border-radius:2px;background:linear-gradient(180deg,rgba(44,24,17,.72),rgba(22,12,9,.80));}',
@@ -143,10 +157,9 @@
       '#wb-login-card #wb-login-err,#wb-login-card #wb-reg-err{margin-top:4px;min-height:0;}',
       '}',
       '#wb-login-err,#wb-reg-err{min-height:18px;color:#f0a898;font-size:12.5px;line-height:1.45;margin-top:10px;}',
-      '#wb-name-row{position:absolute;z-index:30;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,.9);border:1px solid #b89243;border-radius:8px;padding:4px 8px;white-space:nowrap;}',
-      '#wb-name-row span{color:#fde68a;font-weight:700;font-size:13px;}',
-      '#wb-name-row input{width:110px;background:#0f172a;border:1px solid #475569;border-radius:5px;color:#f8fafc;padding:4px 6px;font-size:14px;outline:none;}',
-      '#wb-name-row input:focus{border-color:#d4a017;}',
+      // #wb-name-row / #wb-world / #wb-actionbar / #wb-dialog 的外觀已移到 css/wb-ui-unify.css
+      // （body.wb-mode 限定），此處只留版面與 z-index，避免兩份硬編碼色值各自漂移。
+      '#wb-name-row{position:absolute;z-index:30;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
       '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;}',
       '#wb-scene-img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
@@ -201,17 +214,14 @@
       '@keyframes wbRing{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}',
       '.wb-skillfx{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:none;}',
       '.wb-skillfx img{display:block;height:calc(var(--wb-ts,44px) * 1.9);width:auto;mix-blend-mode:screen;filter:drop-shadow(0 0 4px rgba(96,165,250,.45));}',
-      '#wb-actionbar{position:absolute;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;justify-content:center;max-width:calc(100vw - 12px);padding:3px 6px;border-radius:8px;background:rgba(15,23,42,.86);border:1px solid #334155;font-size:11px;color:#e2e8f0;}',
-      '#wb-actionbar>span{white-space:nowrap;flex:0 0 auto;color:#7dd3fc;font-weight:700;}#wb-map-label{margin-right:2px;}#wb-target-label{color:#e2e8f0!important;font-weight:400!important;}'+
-      '#wb-actionbar button{flex:0 0 auto;padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}',
-      '#wb-actionbar button:disabled{opacity:.4;cursor:not-allowed;}',
-      '#wb-actionbar button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
-      '#wb-actionbar button.wb-red{border-color:#7f1d1d;background:#3b1212;color:#fecaca;}',
-      '#wb-hint{position:absolute;left:50%;transform:translateX(-50%);z-index:5;font-size:11px;color:#94a3b8;background:rgba(15,23,42,.72);padding:2px 8px;border-radius:10px;pointer-events:none;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis;}',
-      '#wb-dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(430px,88vw);max-height:62vh;overflow:auto;background:rgba(15,23,42,.97);border:2px solid #b89243;border-radius:10px;padding:12px;color:#f1f5f9;box-shadow:0 10px 40px #000;}',
-      '#wb-dialog h3{color:#fde68a;font-weight:700;font-size:15px;margin:0 0 6px;}',
-      '#wb-dialog .wb-dlg-body{font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}',
-      '#wb-dialog .wb-dlg-close{margin-top:10px;padding:4px 12px;border-radius:5px;border:1px solid #6e5824;background:#4a3c1a;color:#fff3c7;font-weight:700;cursor:pointer;}',
+      '#wb-actionbar{position:absolute;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;justify-content:center;max-width:calc(100vw - 12px);padding:3px 6px;}',
+      '#wb-actionbar>span{white-space:nowrap;flex:0 0 auto;}#wb-map-label{margin-right:2px;}',
+      '#wb-actionbar button{flex:0 0 auto;white-space:nowrap;}',
+      '#wb-hint{position:absolute;left:50%;transform:translateX(-50%);z-index:5;padding:2px 8px;pointer-events:none;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis;}',
+      '#wb-dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(430px,88vw);max-height:62vh;overflow:auto;padding:12px;}',
+      '#wb-dialog h3{margin:0 0 6px;}',
+      '#wb-dialog .wb-dlg-body{line-height:1.5;white-space:pre-wrap;word-break:break-word;}',
+      '#wb-dialog .wb-dlg-close{margin-top:10px;padding:0 12px;}',
       '.wb-tab-note{padding:8px;font-size:13px;color:#cbd5e1;line-height:1.5;}',
       '.wb-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid #334155;border-radius:6px;background:rgba(30,41,59,.6);font-size:13px;color:#e2e8f0;}',
       '.wb-row .wb-row-main{display:flex;flex-direction:column;gap:1px;min-width:0;}',
@@ -329,13 +339,13 @@
       if (String(reason) === '8') return '帳號或密碼不正確';
       if (String(reason) === '7') return '此帳號已在線上，請先登出再試';
       if (String(reason) === '0x16') return '此帳號已在線上，請先登出再試';
-      return '登入遭伺服器拒絕' + (reason != null ? '（代碼 ' + reason + '）' : '');
+      return '登入遭伺服器拒絕';
     }
     if (e === 'whale_unreachable') return '無法連線到伺服器，請稍後再試';
     if (e === 'no_login_response') return '伺服器沒有回應，請稍後再試';
     if (e === 'account_required') return '請輸入帳號';
     if (e === 'version_send_failed' || e === 'login_send_failed') return '與伺服器連線失敗，請稍後再試';
-    return '登入失敗' + (e ? '（' + e + (reason != null ? ' / ' + reason : '') + '）' : '');
+    return '登入失敗，請稍後再試。';
   }
 
   // 切換 登入／註冊 分頁（不重設已輸入內容，方便改打另一個）
@@ -404,7 +414,7 @@
         else localStorage.removeItem('wb_remember_account');
       } catch (e) {}
       showWhaleLoadSelect();
-      logSysSafe('<span class="text-emerald-300">已透過 whale-bridge 登入 Whale：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
+      logSysSafe('<span class="wb-log-ok">登入成功：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });
   }
 
@@ -439,8 +449,8 @@
         else if (res.error === 'account_already_online') msg = '此帳號正在線上，請先登出再試。';
         else if (res.error === 'account_required') msg = '請輸入帳號';
         else if (res.error === 'password_required') msg = '請輸入密碼';
-        else if (res.error === 'whale_unreachable') msg = '無法連線到 Whale 伺服器，請稍後再試。';
-        else msg = '註冊失敗：' + (res.error || 'unknown') + (res.reason != null ? '（原因 ' + res.reason + '）' : '');
+        else if (res.error === 'whale_unreachable') msg = '無法連線到 伺服器，請稍後再試。';
+        else msg = '註冊失敗，請稍後再試。';
         setText('wb-reg-err', msg);
         return;
       }
@@ -454,7 +464,7 @@
       $('wb-reg-password').value = '';
       $('wb-reg-password2').value = '';
       showWhaleLoadSelect();
-      logSysSafe('<span class="text-emerald-300">已建立 Whale 帳號：' + esc(account) + '（Whale 已接受憑証，角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
+      logSysSafe('<span class="wb-log-ok">帳號已建立：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });
   }
 
@@ -493,12 +503,31 @@
     if (main) main.classList.add('hidden');
     if (create) create.classList.add('hidden');
     if (load) load.classList.remove('hidden');
+    localizeLoadInfoLabels();
     wbBridgeBar(true);
     _loadLastClickSlot = 0; _loadLastClickAt = 0;
     _loadPage = 0;
     _loadSelectedSlot = 1;
     for (var i = 0; i < 4; i++) { if (charForDisplaySlot(i + 1)) { _loadSelectedSlot = i + 1; break; } }
     renderLoadSelect();
+  }
+  // 選角畫面的資訊列標籤原本是英文（Character Name / Blood Pledge / …），
+  // bridge 模式一律改繁中；單機模式不動（只在 showWhaleLoadSelect 裡呼叫）。
+  var LOAD_INFO_LABELS = {
+    name: '角色名稱', pledge: '血盟', class: '職業', alignment: '陣營',
+    hp: '體力', mp: '魔力', ac: '防禦', lv: '等級',
+    str: '力量', dex: '敏捷', con: '體質', wis: '精神', cha: '魅力', int: '智力'
+  };
+  function localizeLoadInfoLabels() {
+    var panel = $('load-info-panel');
+    if (!panel) return;
+    Array.prototype.forEach.call(panel.querySelectorAll('.load-info-row'), function (row) {
+      var span = row.querySelector('span');
+      if (!span) return;
+      for (var k in LOAD_INFO_LABELS) {
+        if (row.classList.contains(k)) { span.textContent = LOAD_INFO_LABELS[k]; return; }
+      }
+    });
   }
   function bridgeLoadEnterSelected() {
     var c = charForDisplaySlot(_loadSelectedSlot);
@@ -509,8 +538,8 @@
   }
   function bridgeLoadCreateSelected() {
     var c = charForDisplaySlot(_loadSelectedSlot);
-    if (c) { alert('此 Whale 角色欄位已有角色（' + c.name + '）。'); return; }
-    if (WB.characters.length >= WB.maxSlots) { alert('Whale 角色欄位已滿（' + WB.maxSlots + '）。'); return; }
+    if (c) { alert('這個角色欄位已經有角色了（' + c.name + '）。'); return; }
+    if (WB.characters.length >= WB.maxSlots) { alert('角色欄位已經滿了（上限 ' + WB.maxSlots + ' 個）。'); return; }
     currentSlot = _loadSelectedSlot;
     var load = $('load-select-panel');
     if (load) load.classList.add('hidden');
@@ -518,10 +547,10 @@
     prepareCreationForWhale();
   }
   function bridgeLoadDeleteSelected() {
-    alert('Whale 橋接模式不支援在此刪除角色（L1JGO-Whale 無對應封包）。');
+    alert('這個模式不支援在選角畫面刪除角色。');
   }
-  function bridgeLoadImportSelected() { alert('Whale 橋接模式不使用本機存檔匯入；角色存檔在 Whale 伺服器。'); }
-  function bridgeLoadExportSelected() { alert('Whale 橋接模式不使用本機存檔匯出；角色存檔在 Whale 伺服器。'); }
+  function bridgeLoadImportSelected() { alert('這個模式不使用本機存檔匯入，角色存在伺服器上。'); }
+  function bridgeLoadExportSelected() { alert('這個模式不使用本機存檔匯出，角色存在伺服器上。'); }
 
   // ── Character creation (existing #creation-panel visuals) ───────────────
   function prepareCreationForWhale() {
@@ -538,32 +567,58 @@
       warrior: { str: 16, dex: 13, con: 16, int: 10, wis: 7, cha: 8, pts: 5 }
     };
     var warriorBtn = $('btn-class-base-warrior');
-    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = 'Whale 伺服器不支援建立戰士（classType 0-6）'; }
+    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '伺服器目前不支援建立戰士角色'; }
     var classicCtl = $('classic-mode-control');
     if (classicCtl) classicCtl.style.display = 'none';
     ensureNameInput();
     updateCreateUI();
   }
+  // ── 角色名稱欄（建角）───────────────────────────────────────────────────
+  // 外觀在 css/wb-ui-unify.css（body.wb-mode 限定）；這裡只負責結構、定位與驗證。
+  // 定位沿用原本的「貼在 開始遊戲 按鈕上方」，但不再另外畫一套底色，與主／次按鈕同一欄寬。
+  var WB_NAME_RULE = { max: 12 };
   function ensureNameInput() {
-    if ($('wb-name-row')) return;
+    if ($('wb-name-row')) { clearNameMsg(); return; }
     var panel = $('creation-panel');
     if (!panel) return;
     var row = document.createElement('div');
     row.id = 'wb-name-row';
-    row.innerHTML = '<span>角色名稱</span><input id="wb-char-name" type="text" maxlength="12" autocomplete="off" placeholder="Whale 角色名">';
+    row.innerHTML = '<label for="wb-char-name">角色名稱</label>'
+      + '<input id="wb-char-name" type="text" maxlength="' + WB_NAME_RULE.max + '" autocomplete="off" spellcheck="false" placeholder="例：亞瑟" aria-describedby="wb-rule wb-name-msg">'
+      + '<small id="wb-rule">最多 12 字，請勿重名或使用空格、符號</small>'
+      + '<div id="wb-name-msg" role="alert"></div>';
     panel.appendChild(row);
-    positionNameRow();
-    window.addEventListener('resize', positionNameRow);
+
+    var inp = $('wb-char-name');
+    if (inp) {
+      inp.addEventListener('input', function () { clearNameMsg(); });
+      inp.addEventListener('keydown', function (e) { if (!e.isComposing && e.key === 'Enter') { e.preventDefault(); var b = $('btn-start'); if (b && !b.disabled) bridgeStartGame(); } });
+    }
   }
-  function positionNameRow() {
-    var row = $('wb-name-row'), panel = $('creation-panel'), btn = $('btn-start');
-    if (!row || !panel || !btn) return;
-    var pr = panel.getBoundingClientRect();
-    var br = btn.getBoundingClientRect();
-    if (!pr.width || !br.width) return;
-    // Place directly above the existing 開始遊戲 button, inside the panel.
-    row.style.left = Math.max(8, br.left - pr.left) + 'px';
-    row.style.top = Math.max(4, br.top - pr.top - 40) + 'px';
+  function clearNameMsg() {
+    var m = $('wb-name-msg'), row = $('wb-name-row');
+    if (m) { m.textContent = ''; m.classList.remove('is-shown'); }
+    if (row) row.classList.remove('is-invalid');
+  }
+  function showNameMsg(text) {
+    var m = $('wb-name-msg'), row = $('wb-name-row');
+    if (m) { m.textContent = text; m.classList.add('is-shown'); }
+    if (row) row.classList.add('is-invalid');
+  }
+  // 輸入欄限制 12 字，伺服器另行判定名稱與重名。
+  // 回傳 null = 合格，否則回傳繁中錯誤字串。
+  function validateCharName(raw) {
+    var name = String(raw == null ? '' : raw).trim();
+    if (!name) return '請輸入角色名稱';
+
+    if (name.length > WB_NAME_RULE.max) return '角色名稱最多 ' + WB_NAME_RULE.max + ' 個字';
+    if (/\s/.test(name)) return '角色名稱不可包含空白';
+    if (/[<>"'`\\\/|\\?*:;,]/.test(name)) return '角色名稱不可包含特殊符號（< > " \' / \\ | ? * : ; ,）';
+    if (!/^[\u4e00-\u9fffA-Za-z0-9\u3040-\u30ff\uac00-\ud7af]+$/.test(name)) return '請使用漢字、英文字母、數字、假名或韓文';
+    // 名稱重複：與 Whale 已回傳的角色清單比對（伺服器仍是權威，這步只提早給提示）
+    var list = WB.characters || [];
+    for (var i = 0; i < list.length; i++) { if (list[i] && String(list[i].name) === name) return '這個角色名稱已經有人使用'; }
+    return null;
   }
   function bridgeAdjStat(s, v) {
     if (!curCreate.cls || !createBase[curCreate.cls]) return;
@@ -576,7 +631,7 @@
     updateCreateUI();
   }
   function bridgeSelectClassBase(base) {
-    if (base === 'warrior') { alert('Whale 伺服器不支援建立戰士角色（classType 上限 6）。'); return; }
+    if (base === 'warrior') { alert('伺服器目前不支援建立戰士角色。'); return; }
     if (typeof window.__wbOrigSelectClassBase === 'function') window.__wbOrigSelectClassBase(base);
   }
   var creating = false;
@@ -584,11 +639,15 @@
     if (creating) return;
     if (!curCreate.cls || !curCreate.rawCls) return;
     var c = charForDisplaySlot(currentSlot);
-    if (c) { alert('此 Whale 角色欄位已有角色。'); return; }
-    var name = ($('wb-char-name') && $('wb-char-name').value || '').trim();
-    if (!name) { alert('請輸入角色名稱（Whale 建立角色必填）。'); var ni = $('wb-char-name'); if (ni) ni.focus(); return; }
+    if (c) { alert('這個角色欄位已經有角色了。'); return; }
+    var nameInput = $('wb-char-name');
+    var name = (nameInput && nameInput.value || '').trim();
+    // 前端先給繁中提示（空值／長度／空白／特殊符號／重複）；Whale 的 status 仍是權威。
+    var nameErr = validateCharName(name);
+    if (nameErr) { showNameMsg(nameErr); if (nameInput) nameInput.focus(); return; }
+    clearNameMsg();
     var type = TYPE_BY_KEY[curCreate.cls];
-    if (type == null) { alert('此職業不支援 Whale 建立角色。'); return; }
+    if (type == null) { alert('這個職業目前不支援建立角色。'); return; }
     var b = createBase[curCreate.cls];
     var stats = {
       str: b.str + curCreate.str, dex: b.dex + curCreate.dex, con: b.con + curCreate.con,
@@ -604,12 +663,14 @@
         creating = false; if (btn) btn.disabled = false;
         var code = res.status;
         var msg = res.error === 'create_rejected'
-          ? ({ 6: '角色名稱已存在', 9: '角色名稱無效', 21: '配點或職業不符合 Whale 規則' }[code] || ('Whale 拒絕建立角色（status ' + code + '）'))
-          : ('建立角色失敗：' + (res.error || 'unknown'));
-        alert(msg);
+          ? ({ 6: '這個角色名稱已經有人使用', 9: '角色名稱不符合規則，請換一個', 21: '能力配點或職業不符合伺服器規則' }[code] || '伺服器拒絕建立角色')
+          : '建立角色失敗，請稍後再試';
+        showNameMsg(msg);
+        if (res.error === 'create_rejected' && code === 6 && nameInput) nameInput.focus();
         return null;
       }
-      logSysSafe('<span class="text-emerald-300">Whale 已建立角色 ' + esc(name) + '（status=' + res.status + '）</span>');
+      clearNameMsg();
+      logSysSafe('<span class="wb-log-em">角色已建立：' + esc(name) + '</span>');
       return rpc('listCharacters', {}).then(function (lres) {
         WB.characters = (lres.ok && lres.characters) ? lres.characters : WB.characters;
         WB.maxSlots = lres.maxSlots || WB.maxSlots;
@@ -617,7 +678,7 @@
         for (var i = 0; i < WB.characters.length; i++) { if (WB.characters[i].name === name) { idx = i; break; } }
         if (idx < 0) {
           creating = false; if (btn) btn.disabled = false;
-          alert('角色已建立但角色列表找不到 ' + name);
+          showNameMsg('角色已建立，但角色列表沒出現，請重新載入再試');
           return null;
         }
         var slot = WB.characters[idx].slot != null ? WB.characters[idx].slot : idx;
@@ -634,7 +695,7 @@
     if (slot != null) payload.slot = slot;
     return rpc('selectCharacter', payload).then(function (res) {
       if (!res.ok) {
-        alert('進入 Whale 世界失敗：' + (res.error || 'unknown'));
+        alert('進入世界失敗，請稍後再試');
         return;
       }
       WB.self = res.character || {};
@@ -650,7 +711,7 @@
       WB.inWorld = true;
       showBridgeGameScreen();
       renderAll();
-      logSysSafe('<span class="text-emerald-300">已進入 Whale 世界：' + esc(WB.self.name || '') + ' @ map ' + WB.mapId + ' (' + WB.self.x + ',' + WB.self.y + ')</span>');
+      logSysSafe('<span class="wb-log-ok">進入世界：' + esc(WB.self.name || '') + ' · ' + esc(sceneName(WB.mapId)) + '</span>');
     });
   }
 
@@ -680,10 +741,10 @@
         var tag = document.createElement('span');
         tag.id = 'wb-title-tag';
         tag.className = 'text-sm font-normal';
-        tag.style.color = '#7dd3fc';
+        tag.style.color = 'var(--wb-gold)';
         tag.style.fontSize = '12px';
         tag.style.whiteSpace = 'nowrap';
-        tag.textContent = 'Whale 橋接';
+        tag.textContent = '連線模式';
         title.appendChild(tag);
       }
       // Hide the now-empty control cluster so the header stays compact on 390px.
@@ -703,7 +764,7 @@
     world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div></div>'
       + '<div id="wb-tokens"></div>'
       + '<div id="wb-actionbar">'
-      +   '<span id="wb-map-label">M' + WB.mapId + '</span>'
+      +   '<span id="wb-map-label">' + esc(sceneName(WB.mapId)) + '</span>'
       +   '<span id="wb-pos-label" style="display:none"></span>'
       +   '<span id="wb-target-label">目標：未選擇</span>'
       +   '<button type="button" id="wb-btn-attack" disabled>攻擊</button>'
@@ -820,10 +881,10 @@
     return { x: sx, y: sy };
   }
   function entityLabel(e) {
-    if (e.kind === 'npc') return e.displayName || e.name || ('NPC#' + e.id);
-    if (e.kind === 'item') return e.name || ('item#' + e.id);
-    if (e.kind === 'player') return e.name || ('player#' + e.id);
-    return e.name || (e.kind + '#' + e.id);
+    if (e.kind === 'npc') return e.displayName || e.name || '未知人物';
+    if (e.kind === 'item') return e.name || '未知物品';
+    if (e.kind === 'player') return e.name || '冒險者';
+    return e.name || '未知目標';
   }
 
   // ── Classic art asset resolution (existing assets only, no generated art) ─
@@ -874,7 +935,7 @@
       var key = alias || String(gfx);
       var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
       if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
-      return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: 'gfx ' + gfx + ' 缺 NPC 素材' };
+      return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: '素材未提供' };
     }
     if (e.kind === 'player') {
       // [lineC] remote player (non-self): Whale only sends gfx (=ClassID) +
@@ -885,7 +946,7 @@
         var rpDesc = window.WBRemotePlayers.resolve(e);
         if (rpDesc) return rpDesc;
       }
-      return { type: 'missing', name: entityLabel(e), gfx: num(e.gfx), reason: 'player_gfx_not_mapped', path: 'assets/classanim/', short: '玩家 gfx ' + num(e.gfx) + ' 未對應' };
+      return { type: 'missing', name: entityLabel(e), gfx: num(e.gfx), reason: 'player_gfx_not_mapped', path: 'assets/classanim/', short: '素材未提供' };
     }
     return { type: 'missing', name: entityLabel(e), reason: 'unknown_kind_' + (e.kind || ''), short: '未支援實體' };
   }
@@ -1212,7 +1273,7 @@
     if (!sc) {
       img.style.display = 'none';
       img.removeAttribute('src');
-      if (miss) { miss.style.display = 'block'; miss.textContent = 'Whale 地圖 ' + mapId + ' 尚無對應的 Classic 場景素材（未以替代品假裝）'; }
+      if (miss) { miss.style.display = 'block'; miss.textContent = '此區域尚未提供地圖。'; }
       return;
     }
     if (miss) miss.style.display = 'none';
@@ -1313,7 +1374,9 @@
     var sname = selfEl.querySelector('.wb-name');
     if (sname) sname.textContent = WB.self.name || '你';
     var ssub = selfEl.querySelector('.wb-sub');
-    if (ssub) { ssub.textContent = 'Lv.' + (WB.self.level || 1) + ' (' + WB.self.x + ',' + WB.self.y + ')'; }
+    // 副標只留等級；座標屬技術資訊，放在 token 的 title 與「統計/存檔」的技術折疊區
+    if (ssub) ssub.textContent = 'Lv.' + (WB.self.level || 1);
+    selfEl.title = '座標 (' + WB.self.x + ',' + WB.self.y + ') · mapId ' + WB.mapId;
     // Entity tokens
     Object.keys(WB.entities).forEach(function (k) {
       var e = WB.entities[k];
@@ -1357,7 +1420,7 @@
       var nameEl = el.querySelector('.wb-name');
       if (nameEl) nameEl.textContent = entityLabel(e);
       var sub = '';
-      if (desc.type === 'missing') sub = desc.short || '缺素材';
+      if (desc.type === 'missing') sub = desc.short || '素材未提供';
       else if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
       else if (e.kind === 'item') sub = '×' + num(e.count);
       else if (e.kind === 'player') sub = '玩家';
@@ -1424,7 +1487,7 @@
   function nameOf(id) {
     if (String(id) === String(WB.self.id)) return WB.self.name || '你';
     var e = WB.entities[String(id)];
-    return e ? entityLabel(e) : ('#' + id);
+    return e ? entityLabel(e) : '未知目標';
   }
   function isMonsterId(id) {
     if (String(id) === String(WB.self.id)) return false;
@@ -1461,10 +1524,20 @@
     setText('txt-exp', 'EXP ' + num(s.exp));
     setBar('mv-hp-fill', 'mv-hp-txt', num(s.hp), num(s.maxHp));
     setBar('mv-mp-fill', 'mv-mp-txt', num(s.mp), num(s.maxMp));
-    var _mob = window.innerWidth <= 768;
+
     var _pos = '(' + (s.x != null ? s.x : '?') + ',' + (s.y != null ? s.y : '?') + ')';
-    setText('status-alerts', _mob ? '' : ('Map ' + WB.mapId + ' ' + _pos));
-    setText('wb-map-label', 'M' + WB.mapId + (_mob ? ' ' + _pos : ''));
+    // 主介面只給地名；座標與 mapId 收進 title（hover 才看得到），不占版面
+    var _place = sceneName(WB.mapId);
+    var sa = $('status-alerts');
+    if (sa) {
+      sa.textContent = _place;
+      sa.title = '場景：' + _place + '（mapId ' + WB.mapId + '）· 座標 ' + _pos;
+    }
+    var ml = $('wb-map-label');
+    if (ml) {
+      ml.textContent = _place;
+      ml.title = 'mapId ' + WB.mapId + ' · 座標 ' + _pos;
+    }
     var _pl = $('wb-pos-label'); if (_pl) _pl.style.display = 'none';
     var cb = $('classic-badge'); if (cb) cb.classList.add('hidden');
     var vb = $('victory-badge'); if (vb) vb.classList.add('hidden');
@@ -1509,8 +1582,8 @@
     if (t === 'skill') renderSkillTab();
     if (t === 'items') renderItemsTab();
     if (t === 'audit') renderAuditTab();
-    if (t === 'equip' || t === 'weapons' || t === 'armors') renderUnsupportedTab('tab-' + t, '裝備穿脫／裝備簿尚未接入 Whale（Whale 邊界：未驗裝備穿脫）。');
-    if (t === 'pvp' || t === 'clan' || t === 'automation') renderUnsupportedTab('tab-' + t, '此單機功能未接入 Whale 橋接模式。');
+    if (t === 'equip' || t === 'weapons' || t === 'armors') renderUnsupportedTab('tab-' + t, '裝備穿脫在這個模式尚未開放。');
+    if (t === 'pvp' || t === 'clan' || t === 'automation') renderUnsupportedTab('tab-' + t, '這個功能在目前模式尚未開放。');
   }
   function renderUnsupportedTab(id, msg) {
     var el = $(id);
@@ -1531,14 +1604,14 @@
   function renderSkillTab() {
     var el = $('tab-skill');
     if (!el) return;
-    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入 Whale 世界。</div>'; return; }
+    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入世界。</div>'; return; }
     var list = WB.skills || [];
-    var html = '<div class="wb-section-title">Whale 技能（S_AddSkill 解碼，共 ' + list.length + ' 個）</div>';
-    if (!list.length) html += '<div class="wb-tab-note">此角色在 Whale 沒有已學技能。</div>';
+    var html = '<div class="wb-section-title">技能（共 ' + list.length + ' 個）</div>';
+    if (!list.length) html += '<div class="wb-tab-note">尚未學會技能。</div>';
     list.forEach(function (sk) {
       html += '<div class="wb-row" data-skill-id="' + sk.id + '">'
-        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(sk.name || ('Skill #' + sk.id)) + '</span>'
-        + '<span class="wb-row-sub">id ' + sk.id + ' · MP ' + (sk.mpConsume != null ? sk.mpConsume : '?') + ' · ' + esc(sk.target || '') + '</span></div>'
+        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(sk.name || '未知技能') + '</span>'
+        + '<span class="wb-row-sub">MP ' + (sk.mpConsume != null ? sk.mpConsume : '?') + '</span></div>'
         + '<button type="button" class="wb-gold wb-cast-btn" data-skill-id="' + sk.id + '">施放</button></div>';
     });
     el.innerHTML = html;
@@ -1549,17 +1622,21 @@
   function renderItemsTab() {
     var el = $('tab-items');
     if (!el) return;
-    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入 Whale 世界。</div>'; return; }
+    if (!WB.inWorld) { el.innerHTML = '<div class="wb-tab-note">尚未進入世界。</div>'; return; }
     var items = Object.keys(WB.inventory).map(function (k) { return WB.inventory[k]; }).filter(Boolean);
     items.sort(function (a, b) { return num(a.objectId) - num(b.objectId); });
-    var html = '<div class="wb-section-title">Whale 背包（S_InvList / S_AddItem，共 ' + items.length + ' 項）</div>';
+    var html = '<div class="wb-section-title">背包（共 ' + items.length + ' 項）</div>';
     if (!items.length) html += '<div class="wb-tab-note">背包是空的。</div>';
     items.forEach(function (it) {
       html += '<div class="wb-row" data-object-id="' + it.objectId + '">'
-        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(it.name || ('Item #' + it.objectId)) + '</span>'
-        + '<span class="wb-row-sub">objectId ' + it.objectId + ' · count ' + num(it.count) + ' · descId ' + num(it.descId) + '</span></div>'
-        + '<button type="button" class="wb-drop-btn" data-object-id="' + it.objectId + '">丟棄1</button></div>';
+        + '<div class="wb-row-main"><span class="wb-row-name">' + esc(it.name || '未知物品') + '</span>'
+        + '<span class="wb-row-sub">數量 ' + num(it.count) + '</span></div>'
+        + '<button type="button" class="wb-drop-btn" data-object-id="' + it.objectId + '">丟棄 1</button></div>';
     });
+    // 內部號碼一律收進技術折疊區（objectId / descId 不對玩家顯示）
+    html += techDetails('技術細節（物品內部編號）', items.map(function (it) {
+      return (it.name || '?') + ' — objectId ' + it.objectId + ' · descId ' + num(it.descId);
+    }));
     el.innerHTML = html;
     Array.prototype.slice.call(el.querySelectorAll('.wb-drop-btn')).forEach(function (b) {
       b.addEventListener('click', function () { doDropItem(num(b.getAttribute('data-object-id')), 1); });
@@ -1569,12 +1646,19 @@
     var el = $('tab-audit');
     if (!el) return;
     var s = WB.self || {};
-    el.innerHTML = '<div class="wb-section-title">Whale 橋接狀態</div>'
+    el.innerHTML = '<div class="wb-section-title">角色存檔</div>'
       + '<div class="wb-tab-note">帳號：' + esc(WB.account) + '<br>角色：' + esc(s.name || '') + '（' + esc(clsLabel(s.classType)) + '）'
-      + '<br>位置：map ' + WB.mapId + ' (' + s.x + ',' + s.y + ')<br>HP ' + s.hp + '/' + s.maxHp + ' · MP ' + s.mp + '/' + s.maxMp + ' · EXP ' + num(s.exp)
+      + '<br>所在：' + esc(sceneName(WB.mapId)) + '<br>體力 ' + s.hp + '/' + s.maxHp + ' · 魔力 ' + s.mp + '/' + s.maxMp + ' · 經驗 ' + num(s.exp)
       + '<br>金幣 ' + adena() + ' · 背包 ' + Object.keys(WB.inventory).length + ' 項</div>'
-      + '<div class="wb-row"><span class="wb-row-main"><span class="wb-row-name">Whale 存檔（斷線存檔→重連讀回）</span><span class="wb-row-sub">saveGame RPC</span></span>'
-      + '<button type="button" class="wb-gold" id="wb-tab-save">存檔</button></div>';
+      + '<div class="wb-row"><span class="wb-row-main"><span class="wb-row-name">立即存檔</span><span class="wb-row-sub">存到伺服器，重新登入可讀回</span></span>'
+      + '<button type="button" class="wb-gold" id="wb-tab-save">存檔</button></div>'
+      + techDetails('技術細節（連線與座標）', [
+        '帳號：' + (WB.account || ''),
+        '角色：' + (s.name || '') + ' · classType ' + s.classType,
+        'mapId ' + WB.mapId + ' · 座標 (' + s.x + ',' + s.y + ')',
+        '存檔通道：saveGame RPC（斷線存檔 → 重連讀回）',
+        '背包來源封包：S_InvList / S_AddItem'
+      ]);
     var b = $('wb-tab-save'); if (b) b.addEventListener('click', function () { bridgeSaveGame(); });
   }
 
@@ -1616,7 +1700,7 @@
     WB.moving = true;
     rpc('moveTo', { x: tx, y: ty, map: WB.mapId }).then(function (res) {
       WB.moving = false;
-      if (!res.ok) { logSysSafe('<span class="text-red-300">移動失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
+      if (!res.ok) { logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試' + '</span>'); return; }
       if (res.character) {
         WB.self.x = res.character.x; WB.self.y = res.character.y;
         WB.self.heading = res.character.heading;
@@ -1625,28 +1709,28 @@
       trimSelfWalk(125);
       updateScenePan();
       renderHud(); renderWorld();
-      logSysSafe('移動至 (' + WB.self.x + ',' + WB.self.y + ') · 步數 ' + res.steps + (res.reached ? ' · 已到達' : '') + (res.rejected ? ' · Whale 拒絕並校正位置' : ''));
+      logSysSafe('移動完成 · 步數 ' + res.steps + (res.reached ? ' · 已到達' : '') + (res.rejected ? ' · 伺服器校正了位置' : ''));
     });
   }
   function doInteractNpc(npcId) {
     rpc('interactNpc', { npcId: npcId }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="text-amber-300">NPC 無回應：' + esc(res.error || 'unknown') + '</span>'); return; }
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">這個 NPC 目前沒有回應' + '</span>'); return; }
       var name = (res.npc && (res.npc.displayName || res.npc.name)) || nameOf(npcId);
       var dialog = res.dialog;
       var body = '';
       if (dialog) {
-        body = 'htmlId: ' + (dialog.htmlId || '') + '\n' + (dialog.data && dialog.data.length ? dialog.data.join('\n') : '(data 為空)');
+        body = dialog;
         showDialog(name, body);
-        logSysSafe('<span class="text-emerald-300">NPC 對話：' + esc(name) + ' → S_HYPERTEXT htmlId=' + esc(dialog.htmlId) + '</span>');
+        logSysSafe('<span class="wb-log-ok">NPC 對話：' + esc(name) + '</span>');
       } else {
-        logSysSafe('<span class="text-emerald-300">NPC 互動：' + esc(name) + '（Whale 已回應）</span>');
+        logSysSafe('<span class="wb-log-ok">NPC 互動：' + esc(name) + '</span>');
       }
     });
   }
   function showDialog(title, body) {
     var d = $('wb-dialog');
     if (!d) return;
-    d.innerHTML = '<h3>' + esc(title) + '</h3><div class="wb-dlg-body">' + esc(body) + '</div><button type="button" class="wb-dlg-close">關閉</button>';
+    d.innerHTML = '<h3>' + esc(title) + '</h3><div class="wb-dlg-body">' + esc((body.data || []).join('\n') || '目前沒有對話內容。') + techDetails('對話詳情', ['htmlId ' + (body.htmlId || '—')]) + '</div><button type="button" class="wb-dlg-close">關閉</button>';
     d.style.display = 'block';
     d.querySelector('.wb-dlg-close').addEventListener('click', function () { d.style.display = 'none'; });
   }
@@ -1656,7 +1740,7 @@
     var e = WB.entities[String(id)];
     if (!e) return;
     rpc('attackMob', { mobUid: num(id) }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="text-amber-300">攻擊未成立：' + esc(res.error || 'unknown') + '</span>'); return; }
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立，請稍後再試' + '</span>'); return; }
       var ce = res.combatEvent || {};
       if (res.character) { WB.self = Object.assign(WB.self, res.character); renderHud(); }
       if (ce.targetDead) {
@@ -1674,13 +1758,13 @@
     var payload = { skillId: num(skillId) };
     if (WB.targetUid != null) payload.targetUid = num(WB.targetUid);
     if (sk && sk.target === 'attack' && WB.targetUid == null) {
-      logSysSafe('<span class="text-amber-300">請先點選一隻怪物作為目標，再施放 ' + esc(sk.name) + '。</span>');
+      logSysSafe('<span class="wb-log-warn">請先點選一隻怪物作為目標，再施放 ' + esc(sk.name) + '。</span>');
       return;
     }
     WB._castingSkill = { name: sk ? sk.name : '', id: num(skillId), at: Date.now() };
     rpc('castSkill', payload).then(function (res) {
       if (!res.ok) {
-        logSysSafe('<span class="text-amber-300">技能未成立：' + esc(res.error || 'unknown') + '（MP ' + num(WB.self.mp) + '/' + num(WB.self.maxMp) + '）</span>');
+        logSysSafe('<span class="wb-log-warn">技能沒有成立（魔力 ' + num(WB.self.mp) + '/' + num(WB.self.maxMp) + '）</span>');
         return;
       }
       if (res.character) WB.self = Object.assign(WB.self, res.character);
@@ -1690,29 +1774,29 @@
         spawnSkillFx(WB._castingSkill.name, WB.self.id, WB.targetUid != null ? WB.targetUid : WB.self.id);
       }
       renderHud();
-      logCombatSafe('施放 <b>' + esc(sk ? sk.name : ('Skill#' + skillId)) + '</b>：Whale 回報 MP ' + res.mpBefore + '→' + res.mp + '（消耗 ' + res.mpConsumed + '），傷害 ' + res.damage + '，效果 ' + (res.effects ? res.effects.length : 0) + ' 筆', 'skill', 'player');
-      logSysSafe('技能回饋：MP ' + res.mpBefore + '→' + res.mp + '（-' + res.mpConsumed + '）· 傷害 ' + res.damage);
+      logCombatSafe('施放 <b>' + esc(sk ? sk.name : '未知技能') + '</b>：魔力 ' + res.mpBefore + '→' + res.mp + '（消耗 ' + res.mpConsumed + '），傷害 ' + res.damage + '，效果 ' + (res.effects ? res.effects.length : 0) + ' 筆', 'skill', 'player');
+      logSysSafe('魔力 ' + res.mpBefore + '→' + res.mp + '（-' + res.mpConsumed + '）· 傷害 ' + res.damage);
       if (res.messages && res.messages.length) {
-        res.messages.forEach(function (m) { logSysSafe('Whale 系統訊息：#' + m.msgId + ' ' + esc((m.args || []).join(' '))); });
+        res.messages.forEach(function (m) { logSysSafe('系統訊息：' + esc((m.args || []).join(' '))); });
       }
     });
   }
   function doDropItem(objectId, count) {
     rpc('dropItem', { itemId: num(objectId), count: count || 1 }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="text-amber-300">丟棄失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
-      logSysSafe('已向 Whale 送出丟棄（objectId ' + objectId + ' ×' + (count || 1) + '）；等待 Whale 地面物品封包。');
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">丟棄失敗，請稍後再試' + '</span>'); return; }
+      logSysSafe('已送出丟棄（' + (count || 1) + ' 個），等待伺服器回應。');
     });
   }
   function doPickUpDrop(dropUid) {
     rpc('pickUpDrop', { dropUid: num(dropUid) }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="text-amber-300">拾取失敗：' + esc(res.error || 'unknown') + '</span>'); return; }
-      logSysSafe('<span class="text-emerald-300">已拾取 Whale 地面物品：' + esc((res.item && res.item.name) || ('#' + dropUid)) + '（' + esc(res.item && res.item.objectId) + '）</span>');
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">拾取失敗，請稍後再試' + '</span>'); return; }
+      logSysSafe('<span class="wb-log-ok">已拾取：' + esc((res.item && res.item.name) || '地面物品') + '</span>');
     });
   }
   function bridgeSaveGame() {
-    logSysSafe('Whale 存檔中（斷線存檔→重連讀回）…');
+    logSysSafe('存檔中…');
     return rpc('saveGame', {}).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="text-red-300">Whale 存檔失敗：' + esc(res.error || 'unknown') + '</span>'); return res; }
+      if (!res.ok) { logSysSafe('<span class="wb-log-err">存檔失敗，請稍後再試' + '</span>'); return res; }
       if (res.character) WB.self = res.character;
       if (res.inventory) {
         WB.inventory = {};
@@ -1725,7 +1809,7 @@
       if (res.skills) WB.skills = res.skills;
       WB.mapId = WB.self.mapId || WB.mapId;
       renderAll();
-      logSysSafe('<span class="text-emerald-300">Whale 存檔完成（' + esc(res.savedAt) + '）：位置 (' + WB.self.x + ',' + WB.self.y + ') · EXP ' + num(WB.self.exp) + ' · MP ' + WB.self.mp + '/' + WB.self.maxMp + ' · 金幣 ' + adena() + '</span>');
+      logSysSafe('<span class="wb-log-ok">Whale 存檔完成 · 經驗 ' + num(WB.self.exp) + ' · 魔力 ' + WB.self.mp + '/' + WB.self.maxMp + ' · 金幣 ' + adena() + '</span>');
       return res;
     });
   }
@@ -1739,7 +1823,7 @@
       var load = $('load-select-panel'); if (load) load.classList.add('hidden');
       document.body.classList.remove('game-bg-dim');
       if ($('wb-dialog')) $('wb-dialog').style.display = 'none';
-      logSysSafe('已登出 Whale（' + esc(res && res.loggedOut ? 'C_Quit + 斷線存檔' : 'done') + '），請重新登入。');
+      logSysSafe('已登出，請重新登入。');
       showLoginCard();
     });
   }
@@ -1851,7 +1935,7 @@
         }
         updateScenePan();
         renderHud(); renderWorld();
-        if (d.rejected) logSysSafe('<span class="text-amber-300">Whale 拒絕該步移動，已採用 Whale 校正座標 (' + d.x + ',' + d.y + ')。</span>');
+        if (d.rejected) logSysSafe('<span class="wb-log-warn">伺服器校正了這一步的位置。</span>');
         break;
       }
       case 'hpMeter': {
@@ -1883,7 +1967,7 @@
         floatText(tp.x, tp.y - 12, '-' + num(d.damage), 'wb-dmg');
         var selfAtk = atk === String(WB.self.id);
         var tname = nameOf(d.targetId);
-        logCombatSafe((selfAtk ? '<b>你</b>' : '<b>' + esc(nameOf(d.attackerId)) + '</b>') + (d.actionId === 18 ? ' 以技能' : ' 攻擊') + ' <b>' + esc(tname) + '</b>，造成 <b>' + num(d.damage) + '</b> 點傷害 <span style="opacity:.6">(Whale S_Attack action=' + d.actionId + ' seq=' + (d.seq != null ? d.seq : '') + ')</span>', selfAtk ? (d.actionId === 18 ? 'skill' : 'player') : 'enemy', selfAtk ? 'player' : 'enemy');
+        logCombatSafe((selfAtk ? '<b>你</b>' : '<b>' + esc(nameOf(d.attackerId)) + '</b>') + (d.actionId === 18 ? ' 以技能' : ' 攻擊') + ' <b>' + esc(tname) + '</b>，造成 <b>' + num(d.damage) + '</b> 點傷害', selfAtk ? (d.actionId === 18 ? 'skill' : 'player') : 'enemy', selfAtk ? 'player' : 'enemy');
         break;
       }
       case 'rangeSkill': {
@@ -1907,7 +1991,7 @@
           var p = tokenPos(t.id);
           ring(p.x, p.y);
           if (t.hit || num(t.damage) > 0) floatText(p.x, p.y - 12, '-' + num(t.damage), 'wb-dmg');
-          logCombatSafe((casterIsSelf ? '<b>你</b>' : '<b>' + esc(nameOf(d.casterId)) + '</b>') + ' 的技能命中 <b>' + esc(nameOf(t.id)) + '</b>：<b>' + num(t.damage) + '</b> 點傷害 <span style="opacity:.6">(Whale S_RangeSkill gfx=' + (d.gfx != null ? d.gfx : '') + ')</span>', casterIsSelf ? 'skill' : 'enemy', casterIsSelf ? 'player' : 'enemy');
+          logCombatSafe((casterIsSelf ? '<b>你</b>' : '<b>' + esc(nameOf(d.casterId)) + '</b>') + ' 的技能命中 <b>' + esc(nameOf(t.id)) + '</b>：<b>' + num(t.damage) + '</b> 點傷害', casterIsSelf ? 'skill' : 'enemy', casterIsSelf ? 'player' : 'enemy');
         });
         break;
       }
@@ -1923,7 +2007,7 @@
           playAction(d.id, 'death', { force: true });
           pulse(d.id, 'wb-hit', 500);
           if (WB.inWorld) { renderWorld(); renderTargetBar(); }
-          logSysSafe('Whale S_DoActionGFX：' + esc(nameOf(d.id)) + ' 死亡（action=8）');
+          logSysSafe(esc(nameOf(d.id)) + ' 死亡');
         }
         break;
       }
@@ -1969,16 +2053,16 @@
       }
       case 'hypertext': {
         var hn = nameOf(d.npcId);
-        var body = 'htmlId: ' + (d.htmlId || '') + '\n' + ((d.data && d.data.length) ? d.data.join('\n') : '(data 為空)');
+        var body = d;
         if (WB.inWorld) showDialog(hn, body);
         break;
       }
       case 'serverMessage': {
-        if (WB.inWorld) logSysSafe('Whale 系統訊息：#' + d.msgId + (d.args && d.args.length ? ' [' + esc(d.args.join(' ')) + ']' : ''));
+        if (WB.inWorld) logSysSafe('系統訊息：' + (d.args && d.args.length ? esc(d.args.join(' ')) : ''));
         break;
       }
       case 'redMessage': {
-        if (WB.inWorld) logSysSafe('<span class="text-red-300">Whale 訊息：#' + d.msgId + (d.args && d.args.length ? ' [' + esc(d.args.join(' ')) + ']' : '') + '</span>');
+        if (WB.inWorld) logSysSafe('<span class="wb-log-err">訊息：' + (d.args && d.args.length ? esc(d.args.join(' ')) : '') + '</span>');
         break;
       }
       case 'chat': {
@@ -2009,7 +2093,7 @@
       }
       case 'kicked': {
         WB.inWorld = false;
-        logSysSafe('<span class="text-red-300">Whale 已中斷連線（kicked）。</span>');
+        logSysSafe('<span class="wb-log-err">連線已中斷，請重新登入。</span>');
         break;
       }
     }
@@ -2031,7 +2115,7 @@
         orig();
         ['load-btn-import', 'load-btn-export', 'load-btn-delete'].forEach(function (id) { var e = $(id); if (e) e.classList.add('hidden'); });
         var info = $('load-info-pledge');
-        if (info && WB.characters.length) info.innerText = 'Whale 伺服器角色';
+        if (info && WB.characters.length) info.innerText = '—';
       };
     })(window.updateLoadInfo);
     window.loadEnterSelected = bridgeLoadEnterSelected;
@@ -2050,18 +2134,18 @@
       if (!text) return;
       if (inp) inp.value = '';
       rpc('chat', { text: text, chatType: 0 }).then(function (res) {
-        if (!res.ok) logWorldSafe('<span class="wc-sys">送出失敗：' + esc(res.error || 'unknown') + '</span>');
+        if (!res.ok) logWorldSafe('<span class="wc-sys">送出失敗，請稍後再試' + '</span>');
       });
     };
     window.saveGame = function () { return bridgeSaveGame(); };
-    window.openCollectionPanel = function () { logSysSafe('收藏功能未接入 Whale 橋接模式。'); };
-    window.openAutoSellRules = function () { logSysSafe('自動販賣未接入 Whale 橋接模式。'); };
-    window.openPandoraShortcut = function () { logSysSafe('黑市（單機）未接入 Whale 橋接模式。'); };
-    window.returnToTown = function () { logSysSafe('回村（單機）未接入 Whale 橋接模式；請用 Whale 傳送 NPC。'); };
-    window.playerTeleport = function () { logSysSafe('瞬移（單機）未接入 Whale 橋接模式。'); };
-    window.revive = function () { logSysSafe('復活（單機）未接入 Whale 橋接模式。'); };
-    window.reviveInPlace = function () { logSysSafe('原地復活（單機）未接入 Whale 橋接模式。'); };
-    window.changeMap = function () { logSysSafe('地圖切換（單機）未接入 Whale 橋接模式（Whale 跨圖需傳送）。'); };
+    window.openCollectionPanel = function () { logSysSafe('收藏功能在這個模式尚未開放。'); };
+    window.openAutoSellRules = function () { logSysSafe('自動販賣在這個模式尚未開放。'); };
+    window.openPandoraShortcut = function () { logSysSafe('黑市在這個模式尚未開放。'); };
+    window.returnToTown = function () { logSysSafe('回村在這個模式尚未開放，請找傳送 NPC。'); };
+    window.playerTeleport = function () { logSysSafe('瞬移在這個模式尚未開放。'); };
+    window.revive = function () { logSysSafe('復活在這個模式尚未開放。'); };
+    window.reviveInPlace = function () { logSysSafe('原地復活在這個模式尚未開放。'); };
+    window.changeMap = function () { logSysSafe('地圖切換在這個模式尚未開放，跨區請用傳送。'); };
     // Stop local world-channel idle chatter (single-player simulation).
     try { if (typeof _wcIdleTimer !== 'undefined' && _wcIdleTimer) { clearInterval(_wcIdleTimer); _wcIdleTimer = null; } } catch (e) {}
     // Creation UI: name input & Whale class stat tables when panel opens.
@@ -2072,6 +2156,8 @@
     if (WB.active) return;
     WB.active = true;
     WB.account = '';
+    // 介面統一樣式（css/wb-ui-unify.css）全部掛在 body.wb-mode 下，單機模式不受影響。
+    document.body.classList.add('wb-mode');
     installStyles();
     installHooks();
     window.loadBackToMenu = leaveToLogin;
@@ -2082,7 +2168,7 @@
         if (msg && msg.event) onEvent(msg.event, msg.data || {});
       });
     }
-    logSysSafe('<span class="text-cyan-300">Whale 橋接模式已啟用（window.ClassicWhaleBridge attached）：登入／選角／戰鬥／技能／掉落／存檔由 L1JGO-Whale 權威處理。</span>');
+    logSysSafe('<span class="wb-log-sys">已連上遊戲伺服器：登入、選角、戰鬥、技能、掉落與存檔都由伺服器處理。</span>');
   }
 
   function tryInit() {

@@ -52,7 +52,7 @@
   // 其他值一律顯示為未對應，不臆猜。
   var TARGET_LABEL = {
     attack: { obj: '敵方目標', use: '攻擊', needTarget: true },
-    buff: { obj: '友方／自身（Whale 判定）', use: '增益／輔助', needTarget: false },
+    buff: { obj: '友方／自身', use: '增益／輔助', needTarget: false },
     none: { obj: '自身', use: '自身效果', needTarget: false }
   };
 
@@ -316,11 +316,11 @@
     html += '<div class="wbp-scroll">';
     if (!rows.length) {
       html += '<div class="wbp-empty"><b>背包是空的</b>'
-        + '打怪掉落的物品會直接進 Whale 背包，地面掉落要點擊後拾取。</div>';
+        + '打怪掉落的物品會直接進背包，地面掉落要點擊後拾取。</div>';
     }
     rows.forEach(function (it) {
       var oid = String(it.objectId);
-      var nm = String(it.name || ('物品 #' + oid));
+      var nm = String(it.name || '未知物品');
       var cnt = num(it.count);
       var open = !!P.openDetail[oid];
       html += '<div class="wbp-row' + (P.pendingDrop[oid] ? ' wbp-pending' : '') + '" data-wbp-row="' + esc(oid) + '">'
@@ -341,8 +341,7 @@
       }
       html += '</div>';
       html += '<div class="wbp-detail' + (open ? ' wbp-open' : '') + '" data-wbp-detailbox="' + esc(oid) + '">'
-        + '<span class="wbp-risk">風險區 · Whale 原始封包欄位（玩家版不顯示，展開才看）</span>'
-        + '來源封包：S_InvList / S_AddItem<br>'
+        + '<span class="wbp-risk">技術細節 · 物品原始欄位（S_InvList / S_AddItem）</span>'
         + '<b>objectId</b> ' + esc(oid) + ' · <b>descId</b> ' + num(it.descId)
         + ' · <b>useType</b> ' + esc(it.useType != null ? it.useType : '—')
         + '<br><b>invGfx</b> ' + esc(it.invGfx != null ? it.invGfx : '—')
@@ -354,7 +353,7 @@
       if (P.dropFb[oid]) html += '<div class="wbp-fb ' + esc(P.dropFb[oid].cls) + '" style="grid-area:detail">' + esc(P.dropFb[oid].text) + '</div>';
       html += '</div>';
     });
-    html += '<div class="wbp-hint">裝備／使用按鈕尚未有 Whale 權威實作，這裡只提供 Whale 支援的丟棄（需二次確認）。</div>';
+    html += '<div class="wbp-hint">裝備與使用在這個模式尚未開放；目前只提供丟棄（需二次確認）。</div>';
     html += '</div>';
     host.innerHTML = html;
     bindItems(host);
@@ -412,11 +411,11 @@
     rpc('dropItem', { itemId: num(oid), count: 1 }).then(function (res) {
       delete P.dropping[oid];
       if (!res.ok) {
-        P.dropFb[oid] = { text: 'Whale 拒絕丟棄：' + (res.error || 'unknown'), cls: 'wbp-fb-bad' };
+        P.dropFb[oid] = { text: '丟棄沒有成功，請稍後再試。', cls: 'wbp-fb-bad' };
         render(true);
         return;
       }
-      P.dropFb[oid] = { text: '已送出丟棄（objectId ' + oid + ' ×1），等待 Whale 的 S_RemoveInventoryItem／地面物品封包。', cls: 'wbp-fb-good' };
+      P.dropFb[oid] = { text: '已送出丟棄，等待伺服器回應。', cls: 'wbp-fb-good' };
       render(true);
     });
   }
@@ -432,8 +431,8 @@
     rpc('dropItem', { itemId: num(goldObj.objectId), count: 1 }).then(function (res) {
       P.droppingGold = false;
       P.goldFb = res.ok
-        ? { text: '已送出丟棄 1 金幣，等待 Whale 回報。', cls: 'wbp-fb-good' }
-        : { text: 'Whale 拒絕丟棄：' + (res.error || 'unknown'), cls: 'wbp-fb-bad' };
+        ? { text: '已送出丟棄 1 金幣，等待伺服器回應。', cls: 'wbp-fb-good' }
+        : { text: '丟棄沒有成功，請稍後再試。', cls: 'wbp-fb-bad' };
       render(true);
     });
   }
@@ -460,8 +459,8 @@
     var mp = num(W.self && W.self.mp);
     var need = mpNeed(sk);
     var id = num(sk.id);
-    if (P.skillLock[id]) return { ok: false, why: '送出中…等待 Whale 回應' };
-    if (!tgt) return { ok: false, why: 'Whale target=「' + String(sk.target || '') + '」未對應，不臆測施放規則' };
+    if (P.skillLock[id]) return { ok: false, why: '正在施放，請稍候' };
+    if (!tgt) return { ok: false, why: '這個技能的施放對象無法判定，先不開放施放' };
     if (tgt.needTarget && !validTarget()) return { ok: false, why: '需先點選一隻存活的怪物作為目標' };
     if (!MP_CLIENT_UNKNOWABLE[id] && need > 0 && mp < need) {
       return { ok: false, why: 'MP 不足（需要 ' + need + '，目前 ' + mp + '）' };
@@ -474,12 +473,12 @@
     updateHeading('技能', list.length + ' 個');
     var html = '<div class="wbp-scroll">';
     if (!list.length) {
-      html += '<div class="wbp-empty"><b>此角色在 Whale 沒有已學技能</b>'
-        + '技能清單來自 Whale 的 S_AddSkill 解碼；沒有資料時不顯示任何推測技能。</div>';
+      html += '<div class="wbp-empty"><b>這個角色還沒有學到技能</b>'
+        + '技能清單由伺服器提供；沒有資料時不顯示任何推測技能。</div>';
     }
     list.forEach(function (sk) {
       var id = num(sk.id);
-      var nm = String(sk.name || ('技能 #' + id));
+      var nm = String(sk.name || '未知技能');
       var tgt = TARGET_LABEL[sk.target] || null;
       var gate = skillGate(sk);
       var need = mpNeed(sk);
@@ -497,10 +496,10 @@
         +     (gate.ok ? '' : ' disabled') + '>' + (P.skillLock[id] ? '施放中…' : '施放') + '</button>'
         + '</div>'
         + (gate.ok ? '' : '<div class="wbp-why">' + esc(gate.why) + '</div>')
-        + (fb ? '<div class="wbp-fb ' + esc(fb.cls) + '">' + esc(fb.text) + '</div>' : '')
+        + (fb ? '<div class="wbp-fb ' + esc(fb.cls) + '">' + esc(fb.text) + (fb.detail ? '<details class="wb-details"><summary>施放詳情</summary>' + esc(fb.detail) + '</details>' : '') + '</div>' : '')
         + '</div>';
     });
-    html += '<div class="wbp-hint">MP 消耗與對象來自 Whale skill_list.yaml；施放結果以 Whale 的 S_MpUpdate／S_Attack／S_RangeSkill／S_ServerMessage 為準，送出後按鈕鎖定直到回應。</div>';
+    html += '<div class="wbp-hint">魔力消耗與施放對象由伺服器判定；送出後按鈕會鎖定，直到伺服器回應為止。</div>';
     html += '</div>';
     host.innerHTML = html;
     bindSkills(host);
@@ -555,7 +554,7 @@
         cap.forEach(function (e) { if (e.event === 'serverMessage' || e.event === 'redMessage') extra.push(msgText(e.data)); });
         var uniq = extra.filter(function (v, i) { return extra.indexOf(v) === i; });
         P.castFb[id] = {
-          text: 'Whale 未成立：' + (res.error || 'unknown') + (uniq.length ? '（伺服器訊息 ' + uniq.join(' / ') + '）' : ''),
+          text: '技能沒有成立，請稍後再試。', detail: uniq.join(' / '),
           cls: 'wbp-fb-bad'
         };
         render(true);
@@ -568,13 +567,13 @@
       (res.effects || []).forEach(function (e) { var k = e && e.event ? e.event : 'effect'; evs[k] = (evs[k] || 0) + 1; });
       cap.forEach(function (e) { evs[e.event] = (evs[e.event] || 0) + 1; });
       var evKeys = Object.keys(evs);
-      if (evKeys.length) parts.push('封包 ' + evKeys.map(function (k) { return k + '×' + evs[k]; }).join(' '));
+
       var msgs = [];
       (res.messages || []).forEach(function (m) { msgs.push(msgText(m)); });
       cap.forEach(function (e) { if (e.event === 'serverMessage' || e.event === 'redMessage') msgs.push(msgText(e.data)); });
       var uniq2 = msgs.filter(function (v, i) { return msgs.indexOf(v) === i; });
-      if (uniq2.length) parts.push('伺服器訊息 ' + uniq2.join(' / '));
-      P.castFb[id] = { text: 'Whale 回報：' + parts.join(' · '), cls: 'wbp-fb-good' };
+
+      P.castFb[id] = { text: parts.join(' · '), detail: 'Whale 回報：' + evKeys.join('、') + ' ' + uniq2.join(' / '), cls: 'wbp-fb-good' };
       render(true);
     });
   }

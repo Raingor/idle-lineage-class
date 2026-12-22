@@ -1507,3 +1507,65 @@ body.wb-mode #wb-panel .wbp-ic { width: 32px; height: 32px; }
 body.wb-mode #wb-panel details.wb-details > summary { min-height: 40px; display: flex; align-items: center; }
 
 }
+
+/* 聯機底欄。血條佔日誌第一列，沿用原雙槽框與填充定位。 */
+body.wb-mode #game-screen:has(#wb-world) {
+    --hud-log: 184px;
+    --hud-right: min(296px, 27vw);
+    --slot: 65px;
+    --strip: 34px;
+    --vitals: 44px;
+}
+body.wb-mode #game-screen #log-row { grid-template-rows: var(--vitals) minmax(0,1fr); }
+body.wb-mode #game-screen #syslog-panel #sys-log-pins { max-height: 14%; overflow-y:auto; }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > :is(#btn-audit,#btn-collection,#btn-autosell) { display:none; }
+body.wb-mode #game-screen #log-row .status-vitals-row {
+    grid-column: 1/-1; height: 100%; aspect-ratio: auto;
+    background-color: rgba(20,12,9,.76); border-block: 1px solid var(--wb-gold-line);
+}
+body.wb-mode #log-row .compact-vital-bar { height: 43%; min-height: 12px; background: #170e0b; }
+body.wb-mode #log-row .compact-vital-bar .bar-text { font: bold clamp(10px,1vw,14px)/1 Georgia,serif; color: white; }
+body.wb-mode #txt-hp::before { content: 'HP: '; }
+body.wb-mode #txt-mp::before { content: 'MP: '; }
+body.wb-mode #log-row #bar-hp { background: linear-gradient(#f45b45,#9c100b 55%,#610607); }
+body.wb-mode #log-row #bar-mp { background: linear-gradient(#619bff,#234caa 55%,#11265e); }
+body.wb-mode #game-screen #log-row > .panel { background: rgba(24,16,14,.78); }
+body.wb-mode #game-screen #log-row .log-bg { background: transparent; overflow-y:auto; scrollbar-color:#aa8958 #211710; scrollbar-width:thin; }
+body.wb-mode #game-screen #col-left { gap: 3px !important; }
+body.wb-mode #game-screen #status-panel .status-defense-row { flex-direction:row; justify-content:space-between; }
+body.wb-mode #game-screen #status-panel :is(.status-stat,.status-level-row,.status-gold-row) { height:18px; line-height:18px; }
+body.wb-mode #game-screen #status-panel :is(#st-lv,#st-gold,#st-ac,#st-mr) { font-size:13px !important; line-height:16px !important; }
+body.wb-mode #game-screen #status-panel .panel-header { padding:3px 7px; line-height:18px; }
+body.wb-mode #game-screen #status-panel #st-class { font-size:14px; }
+body.wb-mode #col-left #wb-map-label { order:1; margin:0; padding:2px 8px; background:#15100cdb; border:1px solid var(--wb-gold-line); color:#eed29c; font: bold 12px/16px var(--wb-serif); }
+body.wb-mode #status-panel #st-class { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+body.wb-mode #game-screen #status-panel .status-compact-body { padding:5px 8px; gap:3px; font: 12px/17px var(--wb-serif); font-variant-numeric:tabular-nums; }
+body.wb-mode #game-screen #status-panel .status-exp-bar { order:-1; width:100%; height:17px; background:#100d0b; }
+body.wb-mode #game-screen #status-panel .status-exp-bar .bar-text { font: bold 11px/16px Georgia,serif; color:#ffdf98; }
+body.wb-mode #wb-condition { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--wb-gold-line); color:#e2cead; }
+body.wb-mode #wb-condition span:nth-child(even) { text-align:right; }
+body.wb-mode #game-screen #col-right > .tab-bar {
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+    grid-template-rows:var(--slot) var(--slot) var(--strip);
+    gap:3px !important; padding:4px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn { min-height:0; min-width:0; height:100%; gap:1px; padding:0 !important; }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon { width:calc(var(--slot) * .53); height:calc(var(--slot) * .53); }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label { font-size:12px; line-height:14px; }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation { grid-column:1/-1; flex-direction:row; gap:6px !important; }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon { width:19px; height:19px; }
+@media(max-width:768px) {
+    body.wb-mode #game-screen:has(#wb-world) { --hud-log:146px; --hud-left:39vw; --hud-right:55vw; --hud-dock:158px; --slot:52px; --strip:36px; --vitals:30px; }
+    body.wb-mode #game-screen #status-panel .status-compact-body { gap:1px; padding:2px 5px; font:11px/14px var(--wb-serif); }
+    body.wb-mode #game-screen #status-panel .panel-header { padding:2px 5px; }
+    body.wb-mode #game-screen #status-panel :is(.status-stat,.status-level-row,.status-gold-row) { height:16px; }
+    body.wb-mode #game-screen #status-panel #st-classname { font-size:11px; }
+}
+@media(max-height:520px) and (orientation:landscape) and (max-width:1000px) {
+    body.wb-mode #game-screen:has(#wb-world) { --hud-left:clamp(148px,20.5vw,176px); --hud-right:196px; --hud-log:124px; --slot:40px; --strip:30px; --vitals:24px; }
+    body.wb-mode #game-screen #status-panel .status-compact-body { display:grid; grid-template-columns:1fr 1fr; gap:1px 6px; padding:2px 5px; font:11px/14px var(--wb-serif); }
+    body.wb-mode #status-panel :is(.status-defense-row,#wb-condition) { grid-column:1/-1; }
+    body.wb-mode #game-screen #status-panel .status-gold-row { grid-column:1/-1; }
+    body.wb-mode #game-screen #col-left #wb-map-label { padding-block:0; }
+    body.wb-mode #game-screen #status-panel .panel-header { padding:1px 5px; }
+}

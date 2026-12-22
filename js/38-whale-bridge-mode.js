@@ -1556,16 +1556,29 @@
   }
   function renderHud() {
     var s = WB.self;
+    // 保留原節點和事件，僅在聯機世界重新排列 HUD。
+    if ($('wb-world') && !$('wb-condition')) {
+      $('col-left').prepend($('wb-map-label'));
+      $('log-row').prepend(document.querySelector('#status-panel .status-vitals-row'));
+      var condition = document.createElement('div');
+      condition.id = 'wb-condition';
+      condition.innerHTML = '<span id="wb-health"></span><span id="wb-food"></span><span id="wb-law"></span><span id="wb-weight"></span>';
+      $('status-panel').querySelector('.status-compact-body').appendChild(condition);
+    }
+    setText('wb-health', '體力 ' + (s.maxHp > 0 && s.hp != null ? Math.round(s.hp * 100 / s.maxHp) + '%' : '—'));
+    setText('wb-food', '飽食 ' + (s.food != null ? s.food : '—'));
+    setText('wb-law', '善惡 ' + (s.lawful != null ? s.lawful : '—'));
+    setText('wb-weight', '負重 ' + (s.weightPct != null ? s.weightPct + '%' : '—'));
     setText('st-class', s.name || '');
     setText('st-classname', clsLabel(s.classType));
     setText('st-lv', s.level != null ? s.level : '');
     setText('st-gold', adena());
     setText('st-ac', s.ac != null ? s.ac : '');
-    setText('st-mr', s.mr != null ? s.mr : '');
+    setText('st-mr', s.mr != null ? s.mr : '—');
     setBar('bar-hp', 'txt-hp', num(s.hp), num(s.maxHp));
     setBar('bar-mp', 'txt-mp', num(s.mp), num(s.maxMp));
     var expBar = $('bar-exp'); if (expBar) expBar.style.width = '0%';
-    setText('txt-exp', 'EXP ' + num(s.exp));
+    setText('txt-exp', 'EXP ' + (s.exp != null ? s.exp : '—'));
     setBar('mv-hp-fill', 'mv-hp-txt', num(s.hp), num(s.maxHp));
     setBar('mv-mp-fill', 'mv-mp-txt', num(s.mp), num(s.maxMp));
 
@@ -1881,7 +1894,7 @@
     switch (name) {
       case 'status': {
         var s = WB.self;
-        ['id', 'level', 'exp', 'str', 'intel', 'wis', 'dex', 'con', 'cha', 'hp', 'maxHp', 'mp', 'maxMp', 'ac', 'lawful', 'fire', 'water', 'wind', 'earth'].forEach(function (k) {
+        ['id', 'level', 'exp', 'str', 'intel', 'wis', 'dex', 'con', 'cha', 'hp', 'maxHp', 'mp', 'maxMp', 'ac', 'food', 'weightPct', 'lawful', 'fire', 'water', 'wind', 'earth'].forEach(function (k) {
           if (d[k] !== undefined) s[k] = d[k];
         });
         if (WB.inWorld) { renderHud(); renderStatsTab(); }

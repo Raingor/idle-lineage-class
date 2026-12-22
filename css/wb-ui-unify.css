@@ -680,6 +680,7 @@ body.wb-mode input[type=checkbox] {
         height: 42px;
     }
     body.wb-mode #wb-name-row input { height: 30px; }
+    body.wb-mode #creation-panel #wb-name-random { height: 30px; }
 }
 body.wb-mode #load-action-panel button.hidden { display:none !important; }
 body.wb-mode #load-info-panel {
@@ -1203,6 +1204,20 @@ body.wb-mode #creation-panel #wb-name-row input {
     padding: 0 8px;
     font-size: 14px;
 }
+body.wb-mode #creation-panel #wb-name-random {
+    flex: 0 0 auto;
+    height: 40px;
+    padding: 0 10px;
+    background: var(--wb-field-bg);
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    color: var(--wb-ink);
+    font-family: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+body.wb-mode #creation-panel #wb-name-random:hover { border-color: var(--wb-gold-bright); }
 body.wb-mode #wb-rule,
 body.wb-mode #wb-name-msg {
     position: absolute;

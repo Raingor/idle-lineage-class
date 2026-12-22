@@ -162,7 +162,7 @@
       '#wb-name-row{position:absolute;z-index:30;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
       '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;}',
-      '#wb-scene-img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
+      '#wb-scene-img{position:absolute;left:-30%;top:-30%;width:160%;height:160%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
@@ -565,7 +565,11 @@
       warrior: { str: 16, dex: 13, con: 16, int: 10, wis: 7, cha: 8, pts: 5 }
     };
     var warriorBtn = $('btn-class-base-warrior');
-    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '伺服器目前不支援建立戰士角色'; }
+    // 戰士（classType 7）暫不開：Whale 3.80C createchar.go 拒絕 >6、creation.lua 無 [7]
+    // （無男女 gfx 與初始 HP/MP）、levelup.lua 無 [7] 成長表、spellshop 無 [7] 技能階層，
+    // 戰士技能 225-230 明確屬後續版本而未套入 3.80C（skill_list.yaml 無此六技）。
+    // 只放開前端會造出無技能表/無成長表的畸形角色，故保留禁用待補齊上游資料。
+    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '3.80C 伺服器尚未支援戰士角色（缺戰士職業資料）'; }
     var classicCtl = $('classic-mode-control');
     if (classicCtl) classicCtl.style.display = 'none';
     ensureNameInput();
@@ -574,7 +578,8 @@
   // ── 角色名稱欄（建角）───────────────────────────────────────────────────
   // 外觀在 css/wb-ui-unify.css（body.wb-mode 限定）；這裡只負責結構、定位與驗證。
   // 定位沿用原本的「貼在 開始遊戲 按鈕上方」，但不再另外畫一套底色，與主／次按鈕同一欄寬。
-  var WB_NAME_RULE = { max: 12 };
+  // Whale 權威：createchar.go 只拒空名，characters.name 為 VARCHAR(32)，無字符黑名單。
+  var WB_NAME_RULE = { max: 32 };
   function ensureNameInput() {
     if ($('wb-name-row')) { clearNameMsg(); return; }
     var panel = $('creation-panel');
@@ -583,7 +588,8 @@
     row.id = 'wb-name-row';
     row.innerHTML = '<label for="wb-char-name">角色名稱</label>'
       + '<input id="wb-char-name" type="text" maxlength="' + WB_NAME_RULE.max + '" autocomplete="off" spellcheck="false" placeholder="例：亞瑟" aria-describedby="wb-rule wb-name-msg">'
-      + '<small id="wb-rule">最多 12 字，請勿重名或使用空格、符號</small>'
+      + '<button id="wb-name-random" type="button" title="隨機生成角色名稱">隨機</button>'
+      + '<small id="wb-rule">最多 32 字，可用符號，請勿重名</small>'
       + '<div id="wb-name-msg" role="alert"></div>';
     panel.appendChild(row);
 
@@ -592,6 +598,11 @@
       inp.addEventListener('input', function () { clearNameMsg(); });
       inp.addEventListener('keydown', function (e) { if (!e.isComposing && e.key === 'Enter') { e.preventDefault(); var b = $('btn-start'); if (b && !b.disabled) bridgeStartGame(); } });
     }
+    var rndBtn = $('wb-name-random');
+    if (rndBtn) rndBtn.addEventListener('click', function () {
+      var n = randomCharName();
+      if (inp) { inp.value = n; clearNameMsg(); inp.focus(); inp.select(); }
+    });
   }
   function clearNameMsg() {
     var m = $('wb-name-msg'), row = $('wb-name-row');
@@ -603,16 +614,36 @@
     if (m) { m.textContent = text; m.classList.add('is-shown'); }
     if (row) row.classList.add('is-invalid');
   }
-  // 輸入欄限制 12 字，伺服器另行判定名稱與重名。
-  // 回傳 null = 合格，否則回傳繁中錯誤字串。
+  // 隨機名稱：2-8 字繁中或英文可讀名，不用外部庫、不與現有角色重名、不生成純數字。
+  var WB_RAND_SURNAMES = '趙錢孫李周吳鄭王馮陳褚衛蔣沈韓楊朱秦尤許何呂施張孔曹嚴華金魏陶姜戚謝鄒喻柏水竇章雲蘇潘葛奚范彭郎魯韋昌馬苗鳳花方俞任袁柳酆鮑史唐費廉岑薛雷賀倪湯滕殷羅畢郝鄔安常樂于時傅皮卞齊';
+  var WB_RAND_GIVEN = '子軒雨澤宇辰欣怡梓涵詩琪夢瑤思遠嘉豪俊傑浩然子墨一諾依婷語嫣若曦清歌星辰月影風行雲深雪落花開葉舞劍心';
+  var WB_RAND_EN_ONSET = ['Ar', 'Bel', 'Cal', 'Dor', 'El', 'Fen', 'Gar', 'Hal', 'Il', 'Jor', 'Kel', 'Lor', 'Mar', 'Nor', 'Or', 'Per', 'Quil', 'Rin', 'Sel', 'Tor', 'Val', 'Wil', 'Zan'];
+  var WB_RAND_EN_BODY = ['a', 'e', 'i', 'o', 'ia', 'io', 'ae', 'ea'];
+  var WB_RAND_EN_END = ['dor', 'las', 'mir', 'neth', 'ric', 'son', 'thas', 'wen', 'ra', 'lo', 'na', 'vik', 'gar', 'moor', 'fell'];
+  function randomCharName() {
+    function pick(s) { return s.charAt(Math.floor(Math.random() * s.length)); }
+    function pickA(a) { return a[Math.floor(Math.random() * a.length)]; }
+    var taken = {};
+    (WB.characters || []).forEach(function (c) { if (c && c.name) taken[String(c.name)] = true; });
+    for (var t = 0; t < 60; t++) {
+      var name;
+      if (Math.random() < 0.6) {
+        name = pick(WB_RAND_SURNAMES) + pick(WB_RAND_GIVEN);
+        if (Math.random() < 0.5) name += pick(WB_RAND_GIVEN);
+      } else {
+        name = pickA(WB_RAND_EN_ONSET) + pickA(WB_RAND_EN_BODY) + pickA(WB_RAND_EN_END);
+      }
+      if (name.length >= 2 && name.length <= 8 && !taken[name] && !/^\d+$/.test(name)) return name;
+    }
+    return '無名冒險者';
+  }
+  // 驗證以 Whale 為權威：空名或超過伺服器欄位上限才擋；符號（Whale 不拒）全部放行。
+  // 控制字元無法以 NUL 結尾封包傳遞，才在此擋下。回傳 null = 合格，否則回傳繁中錯誤字串。
   function validateCharName(raw) {
     var name = String(raw == null ? '' : raw).trim();
     if (!name) return '請輸入角色名稱';
-
-    if (name.length > WB_NAME_RULE.max) return '角色名稱最多 ' + WB_NAME_RULE.max + ' 個字';
-    if (/\s/.test(name)) return '角色名稱不可包含空白';
-    if (/[<>"'`\\\/|\\?*:;,]/.test(name)) return '角色名稱不可包含特殊符號（< > " \' / \\ | ? * : ; ,）';
-    if (!/^[\u4e00-\u9fffA-Za-z0-9\u3040-\u30ff\uac00-\ud7af]+$/.test(name)) return '請使用漢字、英文字母、數字、假名或韓文';
+    if ([...name].length > WB_NAME_RULE.max) return '角色名稱最多 ' + WB_NAME_RULE.max + ' 個字';
+    if (/[\u0000-\u001f\u007f]/.test(name)) return '角色名稱不可包含控制字元，請移除後再試';
     // 名稱重複：與 Whale 已回傳的角色清單比對（伺服器仍是權威，這步只提早給提示）
     var list = WB.characters || [];
     for (var i = 0; i < list.length; i++) { if (list[i] && String(list[i].name) === name) return '這個角色名稱已經有人使用'; }
@@ -629,7 +660,7 @@
     updateCreateUI();
   }
   function bridgeSelectClassBase(base) {
-    if (base === 'warrior') { alert('伺服器目前不支援建立戰士角色。'); return; }
+    if (base === 'warrior') { alert('3.80C 伺服器尚未支援建立戰士角色（缺戰士職業資料，如 gfx、初始 HP/MP、升級成長與戰士技能）。'); return; }
     if (typeof window.__wbOrigSelectClassBase === 'function') window.__wbOrigSelectClassBase(base);
   }
   var creating = false;
@@ -1297,14 +1328,24 @@
   }
   function updateScenePan() {
     var img = $('wb-scene-img');
-    var sc = WB_SCENES[num(WB.mapId)];
-    if (!img || !sc || !sc.bounds) return;
-    var b = sc.bounds;
-    var nx = (num(WB.self.x) - b.x0) / Math.max(1, b.x1 - b.x0);
-    var ny = (num(WB.self.y) - b.y0) / Math.max(1, b.y1 - b.y0);
-    nx = Math.max(0, Math.min(1, nx));
-    ny = Math.max(0, Math.min(1, ny));
-    img.style.transform = 'translate(' + ((0.5 - nx) * 9).toFixed(2) + '%,' + ((0.5 - ny) * 9).toFixed(2) + '%)';
+    if (!img || !img.parentElement) return;
+    if (!WB.self || (!WB.self.x && !WB.self.y)) return;
+    var m = WB.metrics || {};
+    var ts = m.ts || 44;
+    // 鏡頭跟隨：玩家固定在畫面中心（renderWorld 的 self token），地圖必須以同一每格 px
+    // 反向捲動，否則其他人物會在靜止背景上滑動，看起來像人在動、地图不動。
+    // 錨點取進場時玩家座標（每張圖各一）；傳送時在 selfMove 處重置錨點。
+    if (!WB._sceneAnchor || WB._sceneAnchor.mapId !== num(WB.mapId)) {
+      WB._sceneAnchor = { mapId: num(WB.mapId), x: num(WB.self.x), y: num(WB.self.y) };
+    }
+    var a = WB._sceneAnchor;
+    var maxX = Math.max(0, (img.offsetWidth - img.parentElement.clientWidth) / 2 - 2);
+    var maxY = Math.max(0, (img.offsetHeight - img.parentElement.clientHeight) / 2 - 2);
+    var px = -(num(WB.self.x) - a.x) * ts;
+    var py = -(num(WB.self.y) - a.y) * ts;
+    px = Math.max(-maxX, Math.min(maxX, px));
+    py = Math.max(-maxY, Math.min(maxY, py));
+    img.style.transform = 'translate(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px)';
   }
   function spawnSkillFx(skillName, casterId, targetId) {
     var host = $('wb-tokens');
@@ -1935,6 +1976,7 @@
           if (d.heading != null) WB.self.heading = d.heading;
           playAction(WB.self.id, 'walk');
         }
+        if (d.teleported) WB._sceneAnchor = null;
         updateScenePan();
         renderHud(); renderWorld();
         if (d.rejected) logSysSafe('<span class="wb-log-warn">伺服器校正了這一步的位置。</span>');

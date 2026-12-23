@@ -161,9 +161,10 @@
       // （body.wb-mode 限定），此處只留版面與 z-index，避免兩份硬編碼色值各自漂移。
       '#wb-name-row{position:absolute;z-index:30;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
-      '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;background-repeat:repeat;transition:background-position .21s linear;}',
+      '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;background-repeat:no-repeat;}',
       // 場景圖以「世界格」為單位定位（1 格 = 固定 art px），桌機與手機同一比例；由 updateScenePan 設定尺寸與平移。
-      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:fill;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
+      // 只有一張 Classic 原圖：object-fit:contain 保持 16:9 原比例，不重複平鋪。
+      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
@@ -829,12 +830,16 @@
     2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
             bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 } }
   };
-  // 場景圖的「世界格」比例：1 格 = 30 art px（1920x1080 → 64x36 格）。
-  // 角色／人形 NPC 高 1.5 格；桌機與手機只差 --wb-ts（螢幕 px/格），
-  // 地圖與人物比例不再隨視口變形。
-  // 背景以同一張 Classic 原圖重複鋪満 Whale 地圖邊界（不再是 180% overscan 小框），
-  // 鏡頭只在 Whale 地圖邊界夾緊；anchorPx 選在練習場中央空地（出生不踩道具）。
-  var WB_SCENE_ART = { pxPerTile: 30, anchorPx: { x: 500, y: 360 } };
+  // 場景圖的「世界格」比例：1 格 = 24 art px，整張 1920x1080 按 16:9 等比例映射成 80x45 格。
+  // 角色／人形 NPC 高 1.5 格；桌機與手機只差 --wb-ts（螢幕 px/格），背景不獨立拉伸 x/y。
+  // 素材只有一張 1920x1080 Classic 原圖（無分片/圖層/相鄰塊索引；Whale map/*.txt 只是通行位元），
+  // 邊緣像素差約 39/41 vs 圖內相鄰列 18/15，並非可無縫平鋪材質。
+  // 因此不再 repeat 鋪滿 384x384；只顯示這一張圖，anchorPx 對齊出生點/練習場可視範圍：
+  //   x0 = 32689 - 648/24 = 32662, x1 = 32742; y0 = 32842 - 696/24 = 32813, y1 = 32858
+  // （涵蓋出生/SAFE 32703,32818 與訓練場 NPC x32674..32696, y32827..32850；
+  //  舊平鋪接縫 x32672.33 / y32830 都落在這唯一圖面內，不再有第二份重複圖）。
+  // 鏡頭只在這張真實圖面內夾緊，不製造重複地形；圖外缺口如實列為素材限制。
+  var WB_SCENE_ART = { pxPerTile: 24, anchorPx: { x: 648, y: 696 } };
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -1408,45 +1413,35 @@
     var H = m.h || img.parentElement.clientHeight || window.innerHeight;
     var cx = m.cx != null ? m.cx : W / 2;
     var cy = m.cy != null ? m.cy : H / 2;
-    // 鏡頭夾緊邊界對齊 Whale 384×384 地圖 bounds（map_list.yaml 的 start_x/end_x/start_y/end_y），
-    // 不再只夾在單張 scene 圖的 64×36 格或可通行 bbox：合法 tile 上玩家固定在 cx,cy、地圖實際捲動；
-    // 只有整個 384×384 地圖邊界才停住 cam，其餘實體都經同一個 cam 換算，不反向漂移。
-    // 若該地圖沒有 scene bounds，才退回 Whale tile 可通行包圍框／scene rect。
-    var sc = WB_SCENES[num(WB.mapId)];
-    var wm = getWalkMap(WB.mapId);
-    var mb = (sc && sc.bounds) ? sc.bounds
-      : ((wm && wm.bbox) ? { x0: wm.bbox.xMin, x1: wm.bbox.xMax, y0: wm.bbox.yMin, y1: wm.bbox.yMax }
-        : { x0: sr.x0, x1: sr.x0 + sr.w - 1, y0: sr.y0, y1: sr.y0 + sr.h - 1 });
-    var minX = mb.x0 + cx / ts, maxX = (mb.x1 + 1) - (W - cx) / ts;
-    var minY = mb.y0 + cy / ts, maxY = (mb.y1 + 1) - (H - cy) / ts;
+    // 只有一張真實場景圖（16:9），不重複、不平鋪：鏡頭邊界夾在這張圖的世界格範圍內，
+    // 視口永遠落在同一張圖裡；視口比圖大時把整張圖等比例放大到至少覆蓋視口（絕不獨立拉伸 x/y）。
+    // 圖面外沒有可證地形素材，保留為已知缺口；碰撞/伺服器座標仍完全由 Whale 權威決定。
+    var tileW = sr.w * ts, tileH = sr.h * ts;
+    var cover = Math.max(1, W / Math.max(1, tileW), H / Math.max(1, tileH));
+    var drawW = tileW * cover, drawH = tileH * cover;
+    var iw = sr.w * cover, ih = sr.h * cover;
+    var sx0 = sr.x0 - (iw - sr.w) / 2;
+    var sy0 = sr.y0 - (ih - sr.h) / 2;
+    var minX = sx0 + cx / ts, maxX = (sx0 + iw) - (W - cx) / ts;
+    var minY = sy0 + cy / ts, maxY = (sy0 + ih) - (H - cy) / ts;
     var camX, camY;
-    if (minX > maxX) camX = (mb.x0 + mb.x1 + 1) / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
-    if (minY > maxY) camY = (mb.y0 + mb.y1 + 1) / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
+    if (minX > maxX) camX = sx0 + iw / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
+    if (minY > maxY) camY = sy0 + ih / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
     WB.cam = { x: camX, y: camY, ts: ts };
     WB.cameraClamp = { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
-    var tileW = sr.w * ts, tileH = sr.h * ts;
-    var left0 = cx + (sr.x0 - camX) * ts;
-    var top0 = cy + (sr.y0 - camY) * ts;
-    // CSS 背景以同一張圖重複鋪滿（與 #wb-scene-img 同一格點平面）；img 保留為最靠近視口的一塊，
-    // 讓既有驗收（naturalWidth/display/coversWorld）讀到同一個真實檔。
+    WB.sceneImage = { x0: sx0, x1: sx0 + iw, y0: sy0, y1: sy0 + ih, w: iw, h: ih, cssW: drawW, cssH: drawH, cover: cover, copies: 1 };
     var sceneEl = img.parentElement;
     if (sceneEl) {
-      if (sceneEl._wbBg !== (WB.scene && WB.scene.bg)) {
-        sceneEl._wbBg = (WB.scene && WB.scene.bg) || '';
-        sceneEl.style.backgroundImage = WB.scene && WB.scene.bg ? 'url("' + WB.scene.bg + '")' : 'none';
-      }
-      sceneEl.style.backgroundSize = tileW.toFixed(2) + 'px ' + tileH.toFixed(2) + 'px';
-      sceneEl.style.backgroundRepeat = 'repeat';
-      var bgX = left0 - Math.floor(left0 / tileW) * tileW;
-      var bgY = top0 - Math.floor(top0 / tileH) * tileH;
-      sceneEl.style.backgroundPosition = bgX.toFixed(2) + 'px ' + bgY.toFixed(2) + 'px';
+      sceneEl.style.backgroundImage = 'none';
+      sceneEl.style.backgroundRepeat = 'no-repeat';
+      sceneEl.style.backgroundSize = 'auto';
+      sceneEl.style.backgroundPosition = '0 0';
+      if (sceneEl._wbBg) sceneEl._wbBg = '';
     }
-    var kx = Math.floor((cx - left0) / tileW);
-    var ky = Math.floor((cy - top0) / tileH);
-    var imgLeft = left0 + kx * tileW;
-    var imgTop = top0 + ky * tileH;
-    img.style.width = tileW.toFixed(2) + 'px';
-    img.style.height = tileH.toFixed(2) + 'px';
+    var imgLeft = cx + (sx0 - camX) * ts;
+    var imgTop = cy + (sy0 - camY) * ts;
+    img.style.width = drawW.toFixed(2) + 'px';
+    img.style.height = drawH.toFixed(2) + 'px';
     img.style.transform = 'translate(' + imgLeft.toFixed(2) + 'px,' + imgTop.toFixed(2) + 'px)';
   }
 

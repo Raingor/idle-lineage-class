@@ -40,7 +40,9 @@
     goldFb: null,
     casting: null,         // { id, name, at, events[] }（送出後鎖定直到回應）
     castFb: {},            // skillId -> { text, cls }
-    skillLock: {}          // skillId -> true（RPC 進行中）
+    skillLock: {},         // skillId -> true（RPC 進行中）
+    using: {},             // objectId -> true（使用／穿脫 RPC 進行中）
+    itemFb: {}             // objectId -> { text, cls }
   };
   window.__wbPanels = P;
 
@@ -160,6 +162,7 @@
       el.setAttribute('aria-label', '背包與技能');
       // Keep the close button mounted across Whale pushes and action results.
       el.innerHTML = headHtml() + '<div class="wbp-content"></div>';
+      ensureItemInfoStyle();
       // 面板內部的點擊／捲動不得冒泡到世界層（世界層只在 #wb-world 上有 listener，
       // 這裡再擋一次，確保在面板上拖曳捲動永遠不會被解讀成走路）。
       ['click', 'pointerdown', 'touchstart', 'wheel', 'mousedown'].forEach(function (evt) {
@@ -229,20 +232,23 @@
   function signature() {
     var W = wb(); if (!W) return '';
     var items = inventoryList().map(function (it) {
-      return [it.objectId, it.name, num(it.count), num(it.descId)].join(':');
+      return [it.objectId, it.name, it.equipped, num(it.count), num(it.descId)].join(':');
     }).join('|');
     var skills = (W.skills || []).map(function (sk) {
       return [sk.id, sk.name, num(sk.mpConsume), sk.target || ''].join(':');
     }).join('|');
     var t = validTarget();
     var state = [
-      P.tab, P.tab === 'skill' ? num(W.self && W.self.mp) : '', num(W.self && W.self.intel),
+      P.tab, P.tab === 'skill' ? num(W.self && W.self.mp) : '',
+      P.tab === 'items' ? num(W.self && W.self.weightPct) : '', num(W.self && W.self.intel),
       t ? String(W.targetUid) : '-',
       Object.keys(P.openDetail).sort().join(','),
       Object.keys(P.pendingDrop).sort().join(','),
       Object.keys(P.dropping).sort().join(','),
       Object.keys(P.castFb).sort().join(','),
       Object.keys(P.skillLock).sort().join(','),
+      Object.keys(P.using).sort().join(','),
+      Object.keys(P.itemFb).sort().join(','),
       P.pendingGold ? 'pg' : '', P.droppingGold ? 'dg' : '',
       P.casting ? String(P.casting.id) : ''
     ].join('#');
@@ -285,6 +291,166 @@
   }
 
   // ── 背包 ────────────────────────────────────────────────────────────────
+  function ensureItemInfoStyle() {
+    if ($('wb-item-info-style')) return;
+    var st = document.createElement('style');
+    st.id = 'wb-item-info-style';
+    st.textContent = ''
+      + 'body.wb-mode #wb-panel .wbp-row{position:relative;}'
+      + 'body.wb-mode #wb-panel .wbp-main-txt{display:flex;flex-direction:column;min-width:0;gap:1px;flex:1 1 auto;}'
+      + 'body.wb-mode #wb-panel .wbp-tags{font-size:10px;line-height:1.35;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+      + 'body.wb-mode #wb-panel .wbp-eq{font-size:10px;line-height:1.5;padding:0 4px;border:1px solid #b89243;border-radius:3px;color:#fde68a;background:#3f2a0c;white-space:nowrap;flex:0 0 auto;}'
+      + 'body.wb-mode #wb-panel .wbp-bag-stats{padding:2px 8px 3px;border-bottom:1px solid #3b3428;background:rgba(30,41,59,.35);color:#cbd5e1;font-size:11px;line-height:1.45;display:flex;flex-wrap:wrap;gap:4px 10px;flex:0 0 auto;}'
+      + 'body.wb-mode #wb-panel .wbp-bag-stats b{color:#fde68a;font-variant-numeric:tabular-nums;}'
+      + 'body.wb-mode #wb-panel .wbp-tip{display:none;position:absolute;left:5px;right:5px;bottom:calc(100% + 4px);z-index:20;padding:5px 7px;border:1px solid #b89243;border-radius:5px;background:#1a120b;color:#e2e8f0;font-size:10.5px;line-height:1.45;white-space:normal;word-break:break-word;box-shadow:0 4px 14px rgba(0,0,0,.55);pointer-events:none;}'
+      + 'body.wb-mode #wb-panel .wbp-row:hover .wbp-tip,body.wb-mode #wb-panel .wbp-row:focus-within .wbp-tip{display:block;}'
+      + 'body.wb-mode #wb-panel .wbp-info{display:block;line-height:1.5;color:#cbd5e1;font-size:10.5px;}'
+      + 'body.wb-mode #wb-panel .wbp-info-title{font-size:11px;font-weight:700;color:#fde68a;margin-bottom:3px;}'
+      + 'body.wb-mode #wb-panel .wbp-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-bottom:4px;color:#94a3b8;}'
+      + 'body.wb-mode #wb-panel .wbp-info-grid b{color:#f1f5f9;font-weight:700;}'
+      + 'body.wb-mode #wb-panel .wbp-info-sec{margin-top:4px;padding-top:4px;border-top:1px dashed #3f3a30;}'
+      + 'body.wb-mode #wb-panel .wbp-info-sec>b{color:#fde68a;font-size:10.5px;}'
+      + 'body.wb-mode #wb-panel .wbp-src{color:#94a3b8;font-size:9.5px;font-weight:400;}'
+      + 'body.wb-mode #wb-panel .wbp-dash{color:#64748b;}'
+      + 'body.wb-mode #wb-panel .wbp-stats{display:flex;flex-wrap:wrap;gap:2px 6px;margin-top:2px;}'
+      + 'body.wb-mode #wb-panel .wbp-stat{display:inline-flex;gap:3px;padding:0 4px;border:1px solid #3f4b5b;border-radius:3px;background:rgba(30,41,59,.55);font-size:10px;color:#cbd5e1;}'
+      + 'body.wb-mode #wb-panel .wbp-stat i{font-style:normal;color:#94a3b8;}'
+      + 'body.wb-mode #wb-panel .wbp-stat b{color:#fde68a;font-weight:700;}'
+      + 'body.wb-mode #wb-panel .wbp-cmp{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:3px;}'
+      + 'body.wb-mode #wb-panel .wbp-cmp-col{border:1px solid #3f4b5b;border-radius:4px;padding:3px 5px;background:rgba(15,23,42,.45);min-width:0;}'
+      + 'body.wb-mode #wb-panel .wbp-cmp-h{font-size:9.5px;color:#94a3b8;}'
+      + 'body.wb-mode #wb-panel .wbp-cmp-nm{font-size:10.5px;font-weight:700;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+      + 'body.wb-mode #wb-panel .wbp-cmp-note{margin-top:2px;color:#94a3b8;}'
+      + 'body.wb-mode #wb-panel .wbp-diff{margin-top:3px;color:#fde68a;font-size:10px;line-height:1.45;}'
+      + 'body.wb-mode #wb-panel .wbp-use-note{font-size:10px;color:#94a3b8;line-height:1.4;margin-top:2px;}'
+      + '@media (max-width:768px){body.wb-mode #wb-panel .wbp-row:has([data-wbp-use]){grid-template-columns:1fr;grid-template-areas:"main" "act" "detail";}}'
+      + 'body.wb-mode #wb-panel .wbp-detail .wbp-risk{display:block;margin-top:4px;padding-top:4px;border-top:1px dashed #4b3f2a;}';
+    document.head.appendChild(st);
+  }
+
+  function baseItemName(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    var guard = 0;
+    while (guard++ < 8) {
+      var changed = false;
+      if (/\s*\(\$9\)$/.test(s)) { s = s.replace(/\s*\(\$9\)$/, '').trim(); changed = true; }
+      if (/\s*\(\$117\)$/.test(s)) { s = s.replace(/\s*\(\$117\)$/, '').trim(); changed = true; }
+      if (/\s*\(\d+\)$/.test(s)) { s = s.replace(/\s*\(\d+\)$/, '').trim(); changed = true; }
+      if (/^[+-]\d+\s+/.test(s)) { s = s.replace(/^[+-]\d+\s+/, '').trim(); changed = true; }
+      if (!changed) break;
+    }
+    return s;
+  }
+
+  function itemMeta(it) {
+    if (!it) return null;
+    if (it.meta && typeof it.meta === 'object') return it.meta;
+    return null;
+  }
+
+  function metaForName(nm) { return null; }
+
+  function metaIcon(meta, nm) {
+    if (meta && meta.icon) {
+      var parts = String(meta.icon).split('/');
+      return 'assets/icons/' + parts.map(encodeURIComponent).join('/');
+    }
+    return itemIcon(nm);
+  }
+
+  function itemStatsMap(meta) {
+    var out = {};
+    if (meta && Array.isArray(meta.stats)) meta.stats.forEach(function (x) { if (x && x.label) out[x.label] = x; });
+    return out;
+  }
+
+  function statsHtml(meta) {
+    if (!meta || !Array.isArray(meta.stats) || !meta.stats.length) return '<span class="wbp-dash">—</span>';
+    return meta.stats.map(function (x) {
+      return '<span class="wbp-stat"><i>' + esc(x.label) + '</i><b>' + esc(x.v) + '</b></span>';
+    }).join('');
+  }
+
+  function itemTipText(it, meta, nm, cnt) {
+    var lines = [nm];
+    lines.push('類別：' + (meta ? meta.category : '—'));
+    lines.push('重量：' + (meta && meta.weight != null ? meta.weight : '—') + '（Classic 表）');
+    lines.push('使用次數：' + (num(it.chargeCount) > 0 ? num(it.chargeCount) : '—'));
+    if (meta && meta.description) lines.push(meta.description);
+    if (meta && Array.isArray(meta.stats) && meta.stats.length) {
+      lines.push(meta.stats.map(function (x) { return x.label + ' ' + x.v; }).join(' · '));
+    }
+    if (it.equipped) lines.push('狀態：裝備中');
+    lines.push('堆疊 ×' + cnt);
+    return lines.join('\n');
+  }
+
+  function compareHtml(it, meta, nm) {
+    if (!meta || !meta.equip) return '';
+    if (it.equipped) return '<div class="wbp-cmp-note">此物品目前裝備中（已裝備）。</div>';
+    var slot = meta.slot;
+    if (!slot) return '<div class="wbp-cmp-note">沒有可對應的部位（比對基準：—）。</div>';
+    var other = null;
+    inventoryList().forEach(function (x) {
+      if (other || !x.equipped || String(x.objectId) === String(it.objectId)) return;
+      var m = itemMeta(x);
+      if (m && m.slot === slot) other = x;
+    });
+    if (!other) return '<div class="wbp-cmp-note">目前同部位沒有裝備（比對基準：—）。</div>';
+    var om = itemMeta(other);
+    var cur = itemStatsMap(om), nw = itemStatsMap(meta);
+    var labels = [];
+    Object.keys(nw).concat(Object.keys(cur)).forEach(function (l) { if (labels.indexOf(l) < 0) labels.push(l); });
+    var diffs = [];
+    labels.forEach(function (l) {
+      var a = cur[l], b = nw[l];
+      if (!a && !b) return;
+      if ((a && a.n != null) || (b && b.n != null)) {
+        var av = a && a.n != null ? a.n : null, bv = b && b.n != null ? b.n : null;
+        if (av !== bv) {
+          var d = (bv || 0) - (av || 0);
+          diffs.push(esc(l) + ' ' + (av == null ? '—' : av) + ' → ' + (bv == null ? '—' : bv) + '（' + (d > 0 ? '+' : '') + d + '）');
+        }
+      } else {
+        var as = a ? a.v : '—', bs = b ? b.v : '—';
+        if (as !== bs) diffs.push(esc(l) + ' ' + esc(as) + ' → ' + esc(bs));
+      }
+    });
+    var otherName = baseItemName(other.name || '未知物品');
+    return '<div class="wbp-cmp">'
+      + '<div class="wbp-cmp-col"><div class="wbp-cmp-h">目前裝備（Classic 表）</div><div class="wbp-cmp-nm">' + esc(otherName) + '</div><div class="wbp-stats">' + statsHtml(om) + '</div></div>'
+      + '<div class="wbp-cmp-col"><div class="wbp-cmp-h">此物品（Classic 表）</div><div class="wbp-cmp-nm">' + esc(nm) + '</div><div class="wbp-stats">' + statsHtml(meta) + '</div></div>'
+      + '</div><div class="wbp-diff">' + (diffs.length ? diffs.join('；') : '沒有可直接比較的差異（Classic 表）') + '</div>';
+  }
+
+  function itemInfoHtml(it, meta, nm, cnt) {
+    var uses = num(it.chargeCount);
+    var weight = meta && meta.weight != null ? String(meta.weight) : '—';
+    var html = '<div class="wbp-info">'
+      + '<div class="wbp-info-title">物品資訊</div>'
+      + '<div class="wbp-info-grid">'
+      + '<span>類別 <b>' + esc(meta ? meta.category : '—') + '</b></span>'
+      + '<span>部位 <b>' + esc(meta ? meta.slotLabel : '—') + '</b></span>'
+      + '<span>重量 <b>' + esc(weight) + '</b> <span class="wbp-src">Classic 表</span></span>'
+      + '<span>使用次數 <b>' + (uses > 0 ? esc(uses) : '—') + '</b>' + (uses > 0 ? ' <span class="wbp-src">Whale</span>' : '') + '</span>'
+      + '<span>裝備狀態 <b>' + (it.equipped ? '裝備中' : '未裝備') + '</b></span>'
+      + '<span>堆疊數量 <b>×' + esc(cnt) + '</b></span>'
+      + '</div>'
+      + '<div class="wbp-info-sec"><b>說明</b><br>'
+      + (meta && meta.description ? esc(meta.description) : '<span class="wbp-dash">—</span>')
+      + (meta && meta.aliasOf ? ' <span class="wbp-src">（Classic 對照：' + esc(meta.aliasOf) + '）</span>' : '')
+      + '</div>';
+    if (meta && Array.isArray(meta.tags) && meta.tags.length) {
+      html += '<div class="wbp-info-sec"><b>特性</b> ' + esc(meta.tags.join('、')) + '</div>';
+    }
+    html += '<div class="wbp-info-sec"><b>屬性加成</b> <span class="wbp-src">Classic 表，實際效果以 Whale 為準</span><div class="wbp-stats">' + statsHtml(meta) + '</div></div>';
+    if (meta && meta.equip) {
+      html += '<div class="wbp-info-sec"><b>裝備對比</b> <span class="wbp-src">Classic 表，僅供參考</span>' + compareHtml(it, meta, nm) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderItems(host) {
     var all = inventoryList();
     var gold = goldTotal(all);
@@ -292,9 +458,16 @@
     updateHeading('背包', rows.length + ' 項');
     var html = '';
 
-    // 金幣只在總覽出現一次（不在下方清單重複）
     var goldObj = null;
-    all.forEach(function (it) { if (isGold(it)) goldObj = it; });
+    var knownWeight = 0, hasKnownWeight = false;
+    all.forEach(function (it) {
+      if (isGold(it)) { goldObj = it; return; }
+      var m = itemMeta(it);
+      if (m && m.weight != null) {
+        hasKnownWeight = true;
+        knownWeight += num(m.weight) * Math.max(1, num(it.count));
+      }
+    });
     html += '<div class="wbp-sum">'
       + '<span class="wbp-gold">' + (itemIcon('金幣') ? '<img src="' + esc(itemIcon('金幣')) + '" alt="" draggable="false">' : '')
       + '金幣 <b>' + gold + '</b></span>';
@@ -310,6 +483,12 @@
       html += '<button type="button" class="wbp-btn" disabled>丟棄中…</button>';
     }
     html += '<span class="wbp-sum-note">金幣不列入下方清單</span></div>';
+    var weightPct = wb().self && wb().self.weightPct != null ? num(wb().self.weightPct) : null;
+    html += '<div class="wbp-bag-stats">'
+      + '<span>負重 <b>' + (weightPct != null ? weightPct + '%' : '—') + '</b> <span class="wbp-src">Whale</span></span>'
+      + '<span>容量 <b>—</b> <span class="wbp-src">Whale 未提供</span></span>'
+      + '<span>靜態重量合計 <b>' + (hasKnownWeight ? knownWeight : '—') + '</b> <span class="wbp-src">Classic 表</span></span>'
+      + '</div>';
 
     if (P.goldFb) html += '<div class="wbp-fb ' + esc(P.goldFb.cls) + '">' + esc(P.goldFb.text) + '</div>';
 
@@ -320,15 +499,40 @@
     }
     rows.forEach(function (it) {
       var oid = String(it.objectId);
-      var nm = String(it.name || '未知物品');
+      var nm = baseItemName(String(it.name || '未知物品'));
       var cnt = num(it.count);
+      var meta = itemMeta(it);
       var open = !!P.openDetail[oid];
-      html += '<div class="wbp-row' + (P.pendingDrop[oid] ? ' wbp-pending' : '') + '" data-wbp-row="' + esc(oid) + '">'
-        + '<div class="wbp-row-main">' + iconHtml(itemIcon(nm))
-        + '<span class="wbp-nm" title="' + esc(nm) + '">' + esc(nm) + '</span>'
+      var tip = itemTipText(it, meta, nm, cnt);
+      var tags = (meta ? meta.category : '—') + ' · 重量 ' + (meta && meta.weight != null ? meta.weight : '—') + ' · 次數 ' + (num(it.chargeCount) > 0 ? num(it.chargeCount) : '—');
+      html += '<div class="wbp-row' + (P.pendingDrop[oid] ? ' wbp-pending' : '') + '" data-wbp-row="' + esc(oid) + '" title="' + esc(tip) + '">'
+        + '<div class="wbp-row-main">' + iconHtml(metaIcon(meta, nm))
+        + '<div class="wbp-main-txt"><span class="wbp-nm" title="' + esc(tip) + '">' + esc(nm) + '</span>'
+        + '<span class="wbp-tags">' + esc(tags) + '</span></div>'
+        + (it.equipped ? '<span class="wbp-eq">裝備中</span>' : '')
         + '<span class="wbp-ct">×' + cnt + '</span></div>'
+        + '<div class="wbp-tip" role="tooltip">' + esc(tip) + '</div>'
         + '<div class="wbp-row-act">'
         + '<button type="button" class="wbp-btn" data-wbp-detail="' + esc(oid) + '" aria-expanded="' + (open ? 'true' : 'false') + '">詳情</button>';
+      if (!P.pendingDrop[oid] && !P.dropping[oid] && !P.using[oid]) {
+        var gear = meta ? !!meta.equip : [1,2,18,19,20,21,22,24,25,37,40,43,57].includes(it.useType);
+        var usable = meta ? !!meta.usable : false;
+        var tele = usable && meta && meta.kind === 'scroll' && /^(象牙塔瞬間移動卷軸|瞬間移動卷軸|全體傳送術的卷軸|魔法卷軸 \(指定傳送\))/.test(nm);
+        if (tele) {
+          html += '<select aria-label="傳送目的地" class="wbp-btn"><option value="">選擇目的地</option>';
+          (wb().bookmarks || []).forEach(function (m) { html += '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; });
+          html += '<option value="0">隨機傳送</option></select>';
+        }
+        if (gear && wb().equipmentSync) {
+          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="' + (it.equipped ? 'unequip' : 'equip') + '">' + (it.equipped ? '脫下' : '穿戴') + '</button>';
+        } else if (tele) {
+          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="teleport">傳送</button>';
+        } else if (usable) {
+          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="use">使用</button>';
+        }
+      } else if (P.using[oid]) {
+        html += '<button type="button" class="wbp-btn" disabled>處理中…</button>';
+      }
       if (P.dropping[oid]) {
         html += '<button type="button" class="wbp-btn" disabled>丟棄中…</button>';
       } else if (P.pendingDrop[oid]) {
@@ -341,6 +545,7 @@
       }
       html += '</div>';
       html += '<div class="wbp-detail' + (open ? ' wbp-open' : '') + '" data-wbp-detailbox="' + esc(oid) + '">'
+        + itemInfoHtml(it, meta, nm, cnt)
         + '<span class="wbp-risk">技術細節 · 物品原始欄位（S_InvList / S_AddItem）</span>'
         + '<b>objectId</b> ' + esc(oid) + ' · <b>descId</b> ' + num(it.descId)
         + ' · <b>useType</b> ' + esc(it.useType != null ? it.useType : '—')
@@ -350,16 +555,88 @@
         + ' · <b>statusX</b> ' + esc(it.statusX != null ? it.statusX : '—')
         + ' · <b>count</b> ' + cnt
         + '</div>';
+      if (P.itemFb[oid]) html += '<div class="wbp-fb ' + esc(P.itemFb[oid].cls) + '" style="grid-area:detail">' + esc(P.itemFb[oid].text) + '</div>';
       if (P.dropFb[oid]) html += '<div class="wbp-fb ' + esc(P.dropFb[oid].cls) + '" style="grid-area:detail">' + esc(P.dropFb[oid].text) + '</div>';
       html += '</div>';
     });
-    html += '<div class="wbp-hint">裝備與使用在這個模式尚未開放；目前只提供丟棄（需二次確認）。</div>';
+    html += '<div class="wbp-hint">操作結果由 Whale 伺服器確認；Classic 靜態表僅供名稱、圖示、說明與屬性對照。</div>';
     html += '</div>';
     host.innerHTML = html;
     bindItems(host);
   }
 
+  function itemErrorText(res, kind) {
+    if (!res) return '伺服器未確認操作，請核對背包與角色狀態。';
+    switch (res.error) {
+      case 'not_equipped': return '此物品目前未裝備，無法脫下。';
+      case 'already_equipped': return '此物品已經裝備中。';
+      case 'not_equipment': return '此物品不是可穿戴的裝備。';
+      case 'item_not_found': return '背包中已找不到此物品。';
+      case 'invalid_item_or_bookmark': return '目的地或物品無效，請重新選擇。';
+      case 'send_failed': return '連線送出失敗，請稍後再試。';
+      case 'no_confirmation': return '伺服器未確認操作，請核對背包與角色狀態。';
+      case 'equip_rejected': return '伺服器未接受穿戴（可能是職業、等級、變身或裝備狀態限制）。';
+      case 'unequip_rejected': return '伺服器未接受脫下（可能是詛咒或裝備狀態限制）。';
+      default: return '操作沒有成立，請稍後再試。';
+    }
+  }
+
   function bindItems(host) {
+    Array.prototype.slice.call(host.querySelectorAll('[data-wbp-use]')).forEach(function (button) {
+      button.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        var W = wb(), oid = button.getAttribute('data-wbp-use'), it = W && W.inventory && W.inventory[oid];
+        if (!it || P.using[oid] || !inWorld()) return;
+        var kind = button.getAttribute('data-wbp-kind') || 'use';
+        var payload = { itemId: num(oid) };
+        if (kind === 'teleport') {
+          var marks = W.bookmarks || [];
+          var sel = button.parentElement.querySelector('select');
+          var choice = sel ? sel.value : '';
+          var mark = marks.find(function (m) { return String(m.id) === choice; });
+          if (!mark && choice !== '0') { P.itemFb[oid] = { text: '請先選擇目的地。', cls: 'wbp-fb-warn' }; render(true); return; }
+          payload.mapId = mark ? mark.mapId : W.mapId;
+          payload.bookmarkId = mark ? mark.id : 0;
+          if (!window.confirm('確定消耗一張卷軸' + (mark ? '傳送至「' + mark.name + '」' : '隨機傳送') + '？')) return;
+        }
+        var beforeHp = num(W.self && W.self.hp), beforeMp = num(W.self && W.self.mp);
+        P.using[oid] = true;
+        delete P.itemFb[oid];
+        render(true);
+        try {
+          var res;
+          if (kind === 'equip') res = await rpc('equipItem', { itemId: num(oid) });
+          else if (kind === 'unequip') res = await rpc('unequipItem', { itemId: num(oid) });
+          else res = await rpc('useItem', payload);
+          delete P.using[oid];
+          if (res && res.ok) {
+            if (res.item && W.inventory && W.inventory[oid]) {
+              var cur = W.inventory[oid];
+              Object.keys(res.item).forEach(function (k) { if (k !== 'meta') cur[k] = res.item[k]; });
+            }
+            var text;
+            if (kind === 'equip') text = '已穿戴（Whale 確認）';
+            else if (kind === 'unequip') text = '已脫下（Whale 確認）';
+            else {
+              var ch = res.character || {};
+              var parts = ['已使用（Whale 確認）'];
+              if (kind === 'teleport') parts = ['已傳送（Whale 確認）'];
+              else if (ch.hp != null || ch.mp != null) parts.push('HP ' + beforeHp + '→' + num(ch.hp) + ' · MP ' + beforeMp + '→' + num(ch.mp));
+              text = parts.join(' · ');
+            }
+            P.itemFb[oid] = { text: text, cls: 'wbp-fb-good' };
+          } else {
+            P.itemFb[oid] = { text: itemErrorText(res, kind), cls: 'wbp-fb-bad' };
+          }
+        } catch (err) {
+          delete P.using[oid];
+          P.itemFb[oid] = { text: '操作沒有成立，請稍後再試。', cls: 'wbp-fb-bad' };
+        } finally {
+          delete P.using[oid];
+          render(true);
+        }
+      });
+    });
     Array.prototype.slice.call(host.querySelectorAll('[data-wbp-detail]')).forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -579,7 +856,7 @@
   }
 
   // ── 事件／輪詢 ──────────────────────────────────────────────────────────
-  var WATCHED = ['inventory', 'itemAdd', 'itemRemove', 'itemCount', 'skillList', 'mp', 'hp',
+  var WATCHED = ['inventory', 'itemAdd', 'itemRemove', 'itemCount', 'equipment', 'itemName', 'skillList', 'mp', 'hp',
     'status', 'entity', 'removeEntity', 'world', 'attack', 'rangeSkill', 'serverMessage',
     'redMessage', 'action', 'effect'];
 

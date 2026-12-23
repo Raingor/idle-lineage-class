@@ -1408,12 +1408,15 @@
     var H = m.h || img.parentElement.clientHeight || window.innerHeight;
     var cx = m.cx != null ? m.cx : W / 2;
     var cy = m.cy != null ? m.cy : H / 2;
-    // 鏡頭夾緊邊界 = Whale tile 資料的可通行包圍框（玩家真的走得到的邊界）；
-    // 未到邊界時自己固定在 cx,cy；到邊界後 cam 停住，自己與其他實體都用同一個 cam 位移。
+    // 鏡頭夾緊邊界對齊 Whale 384×384 地圖 bounds（map_list.yaml 的 start_x/end_x/start_y/end_y），
+    // 不再只夾在單張 scene 圖的 64×36 格或可通行 bbox：合法 tile 上玩家固定在 cx,cy、地圖實際捲動；
+    // 只有整個 384×384 地圖邊界才停住 cam，其餘實體都經同一個 cam 換算，不反向漂移。
+    // 若該地圖沒有 scene bounds，才退回 Whale tile 可通行包圍框／scene rect。
     var sc = WB_SCENES[num(WB.mapId)];
     var wm = getWalkMap(WB.mapId);
-    var mb = (wm && wm.bbox) ? { x0: wm.bbox.xMin, x1: wm.bbox.xMax, y0: wm.bbox.yMin, y1: wm.bbox.yMax }
-      : (sc && sc.bounds ? sc.bounds : { x0: sr.x0, x1: sr.x0 + sr.w - 1, y0: sr.y0, y1: sr.y0 + sr.h - 1 });
+    var mb = (sc && sc.bounds) ? sc.bounds
+      : ((wm && wm.bbox) ? { x0: wm.bbox.xMin, x1: wm.bbox.xMax, y0: wm.bbox.yMin, y1: wm.bbox.yMax }
+        : { x0: sr.x0, x1: sr.x0 + sr.w - 1, y0: sr.y0, y1: sr.y0 + sr.h - 1 });
     var minX = mb.x0 + cx / ts, maxX = (mb.x1 + 1) - (W - cx) / ts;
     var minY = mb.y0 + cy / ts, maxY = (mb.y1 + 1) - (H - cy) / ts;
     var camX, camY;

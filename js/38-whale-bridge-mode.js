@@ -161,9 +161,9 @@
       // （body.wb-mode 限定），此處只留版面與 z-index，避免兩份硬編碼色值各自漂移。
       '#wb-name-row{position:absolute;z-index:30;}',
       '#wb-world{position:absolute;inset:0;overflow:hidden;background:#0b1118;z-index:1;}',
-      '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;}',
-      '#wb-scene-img{position:absolute;left:-40%;top:-40%;width:180%;height:180%;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
-      '@media (max-width:600px) and (orientation:portrait){#wb-scene-img{left:-80%;width:260%;}}',
+      '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;background-repeat:repeat;transition:background-position .21s linear;}',
+      // 場景圖以「世界格」為單位定位（1 格 = 固定 art px），桌機與手機同一比例；由 updateScenePan 設定尺寸與平移。
+      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:fill;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
@@ -174,6 +174,9 @@
       '.wb-tok.wb-class-sized .wb-spr :is(img.wb-body,img.wb-shadow){height:calc(var(--wb-ts,44px) * var(--wb-class-size));}',
       '.wb-tok.wb-class-sized .wb-spr{margin-bottom:calc(-1 * var(--wb-ts,44px) * var(--wb-class-foot));}',
       '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 1.5);}',
+      // 怪物：同一原生素材像素比例（NPC 59px 原生高 = 1.5 格），並依量到的透明底邊對齊腳底。
+      '.wb-tok.wb-mob .wb-spr img.wb-body,.wb-tok.wb-mob .wb-spr img.wb-shadow{height:var(--wb-mob-h,calc(var(--wb-ts,44px) * 2.0));}',
+      '.wb-tok.wb-mob .wb-spr{margin-bottom:calc(-1 * var(--wb-mob-foot,0px));}',
       '.wb-tok.wb-item .wb-spr img.wb-body{height:calc(var(--wb-ts,44px) * 0.8);filter:drop-shadow(0 1px 2px rgba(0,0,0,.75));}',
       '.wb-tok.wb-self{color:#fff;font-weight:700;z-index:4000;pointer-events:none;}',
       '.wb-tok.wb-npc{color:#fde68a;}',
@@ -230,6 +233,7 @@
       '.wb-row .wb-row-sub{font-size:11px;color:#94a3b8;}',
       '.wb-row button{padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}',
       '.wb-row button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
+      '.wb-row button.wb-red{border-color:#b8452f;background:linear-gradient(180deg,#7a2e20,#3d1710);color:#ffe7dc;min-height:32px;padding:0 12px;}',
       '.wb-section-title{padding:2px 2px 4px;font-size:12px;font-weight:700;color:#fde68a;letter-spacing:.02em;}'
     ].join('\n');
     document.head.appendChild(st);
@@ -737,6 +741,8 @@
       WB.inventory = {};
       (res.inventory || []).forEach(function (it) { if (it && it.objectId != null) WB.inventory[String(it.objectId)] = it; });
       WB.skills = res.skills || [];
+      WB.equipmentSync = res.equipmentSync === true;
+      WB.bookmarks = res.bookmarks || [];
       WB.targetUid = null;
       WB.inWorld = true;
       showBridgeGameScreen();
@@ -793,27 +799,19 @@
     world.id = 'wb-world';
     world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div></div>'
       + '<div id="wb-tokens"></div>'
-      + '<div id="wb-actionbar">'
-      +   '<span id="wb-map-label">' + esc(sceneName(WB.mapId)) + '</span>'
-      +   '<span id="wb-pos-label" style="display:none"></span>'
-      +   '<span id="wb-target-label">目標：未選擇</span>'
-      +   '<button type="button" id="wb-btn-attack" disabled>攻擊</button>'
-      +   '<button type="button" id="wb-btn-save" class="wb-gold">存檔</button>'
-      +   '<button type="button" id="wb-btn-logout" class="wb-red">登出</button>'
-      + '</div>'
-      + '<div id="wb-hint">點擊空地移動 · 點 NPC 對話 · 點怪物選取後按「攻擊」或到「技能」分頁施放 · 點地面物品拾取</div>'
+      + '<span id="wb-map-label" style="display:none">' + esc(sceneName(WB.mapId)) + '</span>'
+      + '<span id="wb-pos-label" style="display:none"></span>'
+      + '<div id="wb-hint">點擊空地移動 · 點 NPC 對話 · 雙擊怪物攻擊或到「技能」分頁施放 · 點地面物品拾取</div>'
       + '<div id="wb-dialog" style="display:none"></div>';
     (battle || $('map-view-panel')).appendChild(world);
     world.addEventListener('click', onWorldClick);
+    world.addEventListener('dblclick', onWorldDblClick);
     if (typeof ResizeObserver !== 'undefined') {
       var ro = new ResizeObserver(function () { if (WB.inWorld) layoutWorld(); });
       var hdr = document.querySelector('#map-view-panel > .panel-header');
       if (hdr) ro.observe(hdr);
       var lr = $('log-row'); if (lr) ro.observe(lr);
     }
-    $('wb-btn-attack').addEventListener('click', function () { doAttack(); });
-    $('wb-btn-save').addEventListener('click', function () { bridgeSaveGame(); });
-    $('wb-btn-logout').addEventListener('click', function () { leaveToLogin(); });
     window.addEventListener('resize', layoutWorld);
   }
 
@@ -831,6 +829,12 @@
     2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
             bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 } }
   };
+  // 場景圖的「世界格」比例：1 格 = 30 art px（1920x1080 → 64x36 格）。
+  // 角色／人形 NPC 高 1.5 格；桌機與手機只差 --wb-ts（螢幕 px/格），
+  // 地圖與人物比例不再隨視口變形。
+  // 背景以同一張 Classic 原圖重複鋪満 Whale 地圖邊界（不再是 180% overscan 小框），
+  // 鏡頭只在 Whale 地圖邊界夾緊；anchorPx 選在練習場中央空地（出生不踩道具）。
+  var WB_SCENE_ART = { pxPerTile: 30, anchorPx: { x: 500, y: 360 } };
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -882,8 +886,7 @@
     var hb = header ? header.getBoundingClientRect().bottom : 60;
     var logRow = $('log-row');
     var lt = logRow ? logRow.getBoundingClientRect().top : H - 140;
-    var bar = $('wb-actionbar');
-    var barH = bar ? bar.getBoundingClientRect().height : 28;
+    var barH = 0; // 頂部目標／攻擊／登出列已移除（登出移到右側「設定」分頁）
     var xMin = 0, xMax = W;
     if (!mobile || landscape) {
       var cl = $('col-left'), cr = $('col-right');
@@ -902,16 +905,23 @@
     var ts = (mobile || landscape) ? 34 : 44;
     WB.metrics = { cx: cx, cy: cy, ts: ts, w: W, h: H, xMin: xMin, xMax: xMax, top: top, bottom: bottom };
     world.style.setProperty('--wb-ts', ts + 'px');
-    if (bar) { bar.style.top = (hb + 6) + 'px'; }
     var hint = $('wb-hint'); if (hint) hint.style.bottom = Math.max(4, H - lt + 4) + 'px';
     updateScenePan();
     renderWorld();
   }
+  // 所有實體（自己、玩家、怪物、NPC、物品）共用同一個 world → screen 函數；
+  // 鏡頭 cam 只在場景圖邊界夾緊，屆時自己與其他實體一起在畫面上位移（不再有背景不動、怪物反向滑動）。
+  function selfOnScreen() {
+    var m = WB.metrics || {};
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
+    return { x: m.cx + (num(WB.self.x) - cam.x) * cam.ts, y: m.cy + (num(WB.self.y) - cam.y) * cam.ts };
+  }
   function posOf(e) {
     var m = WB.metrics;
-    var sx = m.cx + (num(e.x) - num(WB.self.x)) * m.ts;
-    var sy = m.cy + (num(e.y) - num(WB.self.y)) * m.ts;
-    if (e.kind === 'item') { sx += m.ts * 0.7; sy += m.ts * 0.7; }
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
+    var sx = m.cx + (num(e.x) - cam.x) * cam.ts;
+    var sy = m.cy + (num(e.y) - cam.y) * cam.ts;
+    if (e.kind === 'item') { sx += cam.ts * 0.7; sy += cam.ts * 0.7; }
     return { x: sx, y: sy };
   }
   function entityLabel(e) {
@@ -960,7 +970,7 @@
     if (e.kind === 'npc' && e.isMonster) {
       var mname = e.displayName || e.name || '';
       var dirKey = 'assets/anim/' + mname;
-      if (mname && WB_MANIFEST[dirKey]) return { type: 'mob', name: mname, dirKey: dirKey };
+      if (mname && WB_MANIFEST[dirKey]) return { type: 'mob', name: mname, dirKey: dirKey, entityId: e.id, heading: num(e.heading) };
       return { type: 'missing', kind: 'mob', name: mname, reason: 'missing_monster_anim', path: dirKey + '/idle_0.png', short: '缺怪物素材' };
     }
     if (e.kind === 'npc') {
@@ -1018,10 +1028,22 @@
       var ent = WB_MANIFEST[desc.dirKey];
       if (!ent) return null;
       var pref = action + '_';
-      var n = ent[pref] || 0;
+      var sub = '';
+      if (!ent[pref]) {
+        // Directional Classic monster packs (d0..d7 = NW,N,NE,E,SE,S,SW,W, same as class dirs).
+        var mh = desc.heading;
+        if (desc.entityId != null) {
+          var ment = WB.entities[String(desc.entityId)];
+          if (ment && ment.heading != null) mh = ment.heading;
+        }
+        var mdir = ((num(mh) + 1) % 8 + 8) % 8;
+        var trySub = 'd' + mdir + '/';
+        if (ent[trySub + pref]) sub = trySub; else return null;
+      }
+      var n = ent[sub + pref] || 0;
       if (!n) return null;
-      var sn = ent[action + '_s_'] || 0;
-      var base = desc.dirKey + '/';
+      var sn = ent[sub + action + '_s_'] || 0;
+      var base = desc.dirKey + '/' + sub;
       return { body: seqUrls(base + pref, n), shadow: sn ? seqUrls(base + action + '_s_', sn) : null };
     }
     if (desc.type === 'class') {
@@ -1063,10 +1085,19 @@
   function preloadDesc(desc) {
     if (!desc) return;
     if (desc.type === 'mob') {
-      ['idle', 'attack', 'hurt', 'death', 'skill'].forEach(function (a) {
+      ['idle', 'walk', 'attack', 'hurt', 'death', 'skill'].forEach(function (a) {
         var f = framesFor(desc, a);
         if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
       });
+      // 八方向怪：先預載下一方向的 idle，原地轉向時不閃缺圖
+      var ent = WB_MANIFEST[desc.dirKey];
+      if (ent && Object.keys(ent).some(function (k) { return k.indexOf('d0/') === 0; })) {
+        for (var mdir = 0; mdir < 8; mdir++) {
+          var k2 = 'd' + mdir + '/idle_';
+          if (!ent[k2]) continue;
+          seqUrls(desc.dirKey + '/d' + mdir + '/idle_', ent[k2]).forEach(preloadUrl);
+        }
+      }
     } else if (desc.type === 'class') {
       ['idle', 'walk', 'attack', 'hurt', 'skill', 'death'].forEach(function (a) {
         var f = framesFor(desc, a);
@@ -1144,48 +1175,65 @@
   // clears the opaque head by a few px instead of sitting at the top of the 2×tile
   // canvas. Only moves the name; never scales or substitutes a sprite.
   var WB_HEAD_FRAC = {};
-  function alphaTopFraction(img) {
+  var WB_MOB_META = {};
+  function alphaBounds(img) {
     try {
       var c = document.createElement('canvas');
       c.width = img.naturalWidth; c.height = img.naturalHeight;
       var g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0);
       var d = g.getImageData(0, 0, c.width, c.height).data;
-      var top = -1;
-      for (var y = 0; y < c.height && top < 0; y++) {
-        for (var x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] > 8) { top = y; break; } }
+      var top = -1, bot = -1;
+      for (var y = 0; y < c.height; y++) {
+        var hit = false;
+        for (var x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] > 8) { hit = true; break; } }
+        if (hit) { if (top < 0) top = y; bot = y; }
       }
-      return top > 0 ? top / c.height : 0;
-    } catch (err) { return 0; }
+      return {
+        topFrac: top > 0 ? top / c.height : 0,
+        botFrac: bot >= 0 ? (c.height - 1 - bot) / c.height : 0,
+        w: c.width, h: c.height
+      };
+    } catch (err) { return { topFrac: 0, botFrac: 0, w: img.naturalWidth || 1, h: img.naturalHeight || 1 }; }
+  }
+  function applyMobMetrics(rt) {
+    var meta = WB_MOB_META[rt.desc && rt.desc.dirKey];
+    if (!meta || meta.pending) return;
+    var ts = (WB.metrics && WB.metrics.ts) || 44;
+    // 所有怪物用同一原生素材密度：59px 原生高 = 1.5 格（人形 NPC／角色同一基準）。
+    var h = Math.max(1, Math.round(meta.h * (1.5 * ts / 59) * 10) / 10);
+    var foot = Math.round((meta.botFrac * h + 2) * 10) / 10;
+    var pull = Math.max(0, Math.round(meta.topFrac * h) - 4);
+    if (rt._mobH === h && rt._mobPull === pull) return;
+    rt._mobH = h; rt._mobPull = pull;
+    rt.el.style.setProperty('--wb-mob-h', h + 'px');
+    rt.el.style.setProperty('--wb-mob-foot', foot + 'px');
+    rt.el.style.setProperty('--wb-name-pull', pull + 'px');
   }
   function ensureMobNamePull(rt) {
     if (!rt || !rt.el || !rt.body || !rt.desc || rt.desc.type !== 'mob') return;
-    var h = rt.body.clientHeight;
-    if (!h) return;
     var key = rt.desc.dirKey || rt.desc.name || '';
     if (!key) return;
-    var frac = WB_HEAD_FRAC[key];
-    if (frac === undefined) {
+    var meta = WB_MOB_META[key];
+    if (meta === undefined) {
       var f = framesFor(rt.desc, 'idle');
       var url = f && f.body && f.body[0];
-      if (!url) { WB_HEAD_FRAC[key] = 0; frac = 0; }
+      if (!url) { WB_MOB_META[key] = { topFrac: 0, botFrac: 0, w: 0, h: 0 }; meta = WB_MOB_META[key]; }
       else {
-        WB_HEAD_FRAC[key] = 'pending';
+        WB_MOB_META[key] = { pending: true };
         var im = new Image();
         im.onload = function () {
-          WB_HEAD_FRAC[key] = alphaTopFraction(im);
-          Object.keys(WB_RT).forEach(function (k) { ensureMobNamePull(WB_RT[k]); });
+          WB_MOB_META[key] = alphaBounds(im);
+          WB_HEAD_FRAC[key] = WB_MOB_META[key].topFrac;
+          Object.keys(WB_RT).forEach(function (k) { applyMobMetrics(WB_RT[k]); });
         };
-        im.onerror = function () { WB_HEAD_FRAC[key] = 0; };
+        im.onerror = function () { WB_MOB_META[key] = { topFrac: 0, botFrac: 0, w: 0, h: 0 }; };
         im.src = url;
         return;
       }
     }
-    if (frac === 'pending') return;
-    if (rt.namePullFrac === frac && rt.namePullH === h) return;
-    rt.namePullFrac = frac;
-    rt.namePullH = h;
-    rt.el.style.setProperty('--wb-name-pull', Math.max(0, Math.round(frac * h) - 4) + 'px');
+    if (meta && meta.pending) return;
+    applyMobMetrics(rt);
   }
   function startAnim(key, action, opts) {
     opts = opts || {};
@@ -1298,6 +1346,11 @@
     var rt = WB_RT[rk];
     if (rt && rt.desc && rt.desc.type === 'class' && rt.desc.remote && rt.action === 'idle') startAnim(rk, 'idle', { force: true });
   }
+  function refreshMobFacing(id) {
+    var rk = rtKey(id);
+    var rt = WB_RT[rk];
+    if (rt && rt.desc && rt.desc.type === 'mob' && rt.action === 'idle') startAnim(rk, 'idle', { force: true });
+  }
   function applyScene() {
     var img = $('wb-scene-img'), miss = $('wb-scene-missing');
     var mapId = num(WB.mapId);
@@ -1307,6 +1360,7 @@
     if (!sc) {
       img.style.display = 'none';
       img.removeAttribute('src');
+      if (img.parentElement) { img.parentElement.style.backgroundImage = 'none'; img.parentElement._wbBg = ''; }
       if (miss) { miss.style.display = 'block'; miss.textContent = '此區域尚未提供地圖。'; }
       return;
     }
@@ -1317,6 +1371,7 @@
         if (WB.scene && WB.scene.bg === sc.bg) {
           WB.scene.loaded = true;
           WB.scene.natural = { w: img.naturalWidth, h: img.naturalHeight };
+          updateScenePan();
         }
       };
       img.onerror = function () { if (WB.scene) { WB.scene.loaded = false; WB.scene.error = 'scene_bg_load_failed'; } };
@@ -1327,26 +1382,220 @@
     }
     updateScenePan();
   }
+  function sceneRectFor(a) {
+    var art = WB_SCENE_ART;
+    var nat = (WB.scene && WB.scene.natural) || { w: 1920, h: 1080 };
+    return {
+      x0: a.x - art.anchorPx.x / art.pxPerTile,
+      y0: a.y - art.anchorPx.y / art.pxPerTile,
+      w: nat.w / art.pxPerTile,
+      h: nat.h / art.pxPerTile
+    };
+  }
   function updateScenePan() {
     var img = $('wb-scene-img');
     if (!img || !img.parentElement) return;
-    if (!WB.self || (!WB.self.x && !WB.self.y)) return;
+    if (!WB.self || (WB.self.x == null && WB.self.y == null)) return;
     var m = WB.metrics || {};
     var ts = m.ts || 44;
-    // 鏡頭跟隨：玩家固定在畫面中心（renderWorld 的 self token），地圖必須以同一每格 px
-    // 反向捲動，否則其他人物會在靜止背景上滑動，看起來像人在動、地图不動。
-    // 錨點取進場時玩家座標（每張圖各一）；傳送時在 selfMove 處重置錨點。
     if (!WB._sceneAnchor || WB._sceneAnchor.mapId !== num(WB.mapId)) {
       WB._sceneAnchor = { mapId: num(WB.mapId), x: num(WB.self.x), y: num(WB.self.y) };
     }
     var a = WB._sceneAnchor;
-    var maxX = Math.max(0, (img.offsetWidth - img.parentElement.clientWidth) / 2 - 2);
-    var maxY = Math.max(0, (img.offsetHeight - img.parentElement.clientHeight) / 2 - 2);
-    var px = -(num(WB.self.x) - a.x) * ts;
-    var py = -(num(WB.self.y) - a.y) * ts;
-    px = Math.max(-maxX, Math.min(maxX, px));
-    py = Math.max(-maxY, Math.min(maxY, py));
-    img.style.transform = 'translate(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px)';
+    var sr = sceneRectFor(a);
+    WB.sceneRect = sr;
+    var W = m.w || img.parentElement.clientWidth || window.innerWidth;
+    var H = m.h || img.parentElement.clientHeight || window.innerHeight;
+    var cx = m.cx != null ? m.cx : W / 2;
+    var cy = m.cy != null ? m.cy : H / 2;
+    // 鏡頭夾緊邊界 = Whale tile 資料的可通行包圍框（玩家真的走得到的邊界）；
+    // 未到邊界時自己固定在 cx,cy；到邊界後 cam 停住，自己與其他實體都用同一個 cam 位移。
+    var sc = WB_SCENES[num(WB.mapId)];
+    var wm = getWalkMap(WB.mapId);
+    var mb = (wm && wm.bbox) ? { x0: wm.bbox.xMin, x1: wm.bbox.xMax, y0: wm.bbox.yMin, y1: wm.bbox.yMax }
+      : (sc && sc.bounds ? sc.bounds : { x0: sr.x0, x1: sr.x0 + sr.w - 1, y0: sr.y0, y1: sr.y0 + sr.h - 1 });
+    var minX = mb.x0 + cx / ts, maxX = (mb.x1 + 1) - (W - cx) / ts;
+    var minY = mb.y0 + cy / ts, maxY = (mb.y1 + 1) - (H - cy) / ts;
+    var camX, camY;
+    if (minX > maxX) camX = (mb.x0 + mb.x1 + 1) / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
+    if (minY > maxY) camY = (mb.y0 + mb.y1 + 1) / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
+    WB.cam = { x: camX, y: camY, ts: ts };
+    WB.cameraClamp = { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+    var tileW = sr.w * ts, tileH = sr.h * ts;
+    var left0 = cx + (sr.x0 - camX) * ts;
+    var top0 = cy + (sr.y0 - camY) * ts;
+    // CSS 背景以同一張圖重複鋪滿（與 #wb-scene-img 同一格點平面）；img 保留為最靠近視口的一塊，
+    // 讓既有驗收（naturalWidth/display/coversWorld）讀到同一個真實檔。
+    var sceneEl = img.parentElement;
+    if (sceneEl) {
+      if (sceneEl._wbBg !== (WB.scene && WB.scene.bg)) {
+        sceneEl._wbBg = (WB.scene && WB.scene.bg) || '';
+        sceneEl.style.backgroundImage = WB.scene && WB.scene.bg ? 'url("' + WB.scene.bg + '")' : 'none';
+      }
+      sceneEl.style.backgroundSize = tileW.toFixed(2) + 'px ' + tileH.toFixed(2) + 'px';
+      sceneEl.style.backgroundRepeat = 'repeat';
+      var bgX = left0 - Math.floor(left0 / tileW) * tileW;
+      var bgY = top0 - Math.floor(top0 / tileH) * tileH;
+      sceneEl.style.backgroundPosition = bgX.toFixed(2) + 'px ' + bgY.toFixed(2) + 'px';
+    }
+    var kx = Math.floor((cx - left0) / tileW);
+    var ky = Math.floor((cy - top0) / tileH);
+    var imgLeft = left0 + kx * tileW;
+    var imgTop = top0 + ky * tileH;
+    img.style.width = tileW.toFixed(2) + 'px';
+    img.style.height = tileH.toFixed(2) + 'px';
+    img.style.transform = 'translate(' + imgLeft.toFixed(2) + 'px,' + imgTop.toFixed(2) + 'px)';
+  }
+
+  // ── Whale walkability mirror (same data/semantics as L1JGO-Whale) ────────
+  // 客戶端不自行發明碰撞或拒絕合法移動：只用 Whale 自己的 map/2005.txt 通力位元
+  // （由 tools 生成 js/43-wb-map2005.js，sha256 寫在檔頭）做點擊目標/路徑預檢；
+  // 真正每一步仍由 whale-bridge moveTo 送 C_MOVE 並以 Whale S_OwnCharPack 為權威，
+  // 若 Whale 拒絕（例如動態佔位）只採用 Whale 回報的位置。
+  var WB_WALK_DX = [0, 1, 1, 1, 0, -1, -1, -1];
+  var WB_WALK_DY = [-1, -1, 0, 1, 1, 1, 0, -1];
+  var WB_WALK_CACHE = {};
+  function getWalkMap(mapId) {
+    var id = String(num(mapId));
+    if (WB_WALK_CACHE.hasOwnProperty(id)) return WB_WALK_CACHE[id];
+    var def = (window.WB_MAP_TILES && window.WB_MAP_TILES[id]) || null;
+    if (!def || !def.bits) { WB_WALK_CACHE[id] = null; return null; }
+    var bin = atob(def.bits);
+    var tiles = new Uint8Array(bin.length * 4);
+    for (var i = 0; i < bin.length; i++) {
+      var b = bin.charCodeAt(i);
+      tiles[i * 4] = b & 3;
+      tiles[i * 4 + 1] = (b >> 2) & 3;
+      tiles[i * 4 + 2] = (b >> 4) & 3;
+      tiles[i * 4 + 3] = (b >> 6) & 3;
+    }
+    // 可通行位元的實際包圍框（地圖邊界的鏡頭夾緊邊界，遊戲中走得到）。
+    var minX = def.w, maxX = -1, minY = def.h, maxY = -1;
+    for (var lx = 0; lx < def.w; lx++) {
+      for (var ly = 0; ly < def.h; ly++) {
+        if (tiles[lx * def.h + ly]) {
+          if (lx < minX) minX = lx; if (lx > maxX) maxX = lx;
+          if (ly < minY) minY = ly; if (ly > maxY) maxY = ly;
+        }
+      }
+    }
+    var bbox = { xMin: def.bounds.x0 + minX, xMax: def.bounds.x0 + maxX, yMin: def.bounds.y0 + minY, yMax: def.bounds.y0 + maxY };
+    WB_WALK_CACHE[id] = { bounds: def.bounds, bbox: bbox, w: def.w, h: def.h, tiles: tiles, source: def.source, sha256: def.sha256 };
+    return WB_WALK_CACHE[id];
+  }
+  function walkFlags(wm, x, y) {
+    var lx = x - wm.bounds.x0, ly = y - wm.bounds.y0;
+    if (lx < 0 || lx >= wm.w || ly < 0 || ly >= wm.h) return 0;
+    return wm.tiles[lx * wm.h + ly] || 0;
+  }
+  function walkIsPassable(wm, x, y, heading) {
+    if (heading < 0 || heading > 7) return false;
+    var tile1 = walkFlags(wm, x, y);
+    var nx = x + WB_WALK_DX[heading], ny = y + WB_WALK_DY[heading];
+    var tile2 = walkFlags(wm, nx, ny);
+    if ((tile2 & 3) === 0) return false;
+    switch (heading) {
+      case 0: return (tile1 & 2) !== 0;
+      case 1: return ((walkFlags(wm, x, y - 1) & 1) !== 0) || ((walkFlags(wm, x + 1, y) & 2) !== 0);
+      case 2: return (tile1 & 1) !== 0;
+      case 3: return (walkFlags(wm, x, y + 1) & 1) !== 0;
+      case 4: return (tile2 & 2) !== 0;
+      case 5: return ((tile2 & 1) !== 0) || ((tile2 & 2) !== 0);
+      case 6: return (tile2 & 1) !== 0;
+      case 7: return (walkFlags(wm, x - 1, y) & 2) !== 0;
+    }
+    return false;
+  }
+  function walkIsPassablePoint(wm, x, y) {
+    return walkIsPassable(wm, x, y - 1, 4) || walkIsPassable(wm, x + 1, y, 6) ||
+           walkIsPassable(wm, x, y + 1, 0) || walkIsPassable(wm, x - 1, y, 2);
+  }
+  function walkDirBetween(ax, ay, bx, by) {
+    var dx = bx > ax ? 1 : (bx < ax ? -1 : 0);
+    var dy = by > ay ? 1 : (by < ay ? -1 : 0);
+    for (var h = 0; h < 8; h++) { if (WB_WALK_DX[h] === dx && WB_WALK_DY[h] === dy) return h; }
+    return -1;
+  }
+  // A* on Whale's own passability; returns compressed waypoints [{x,y}] or null.
+  function findWalkPath(wm, sx, sy, tx, ty) {
+    if (sx === tx && sy === ty) return [];
+    if (!walkIsPassablePoint(wm, tx, ty)) return null;
+    var W = wm.w, minX = wm.bounds.x0, minY = wm.bounds.y0;
+    function key(x, y) { return (x - minX) * wm.h + (y - minY); }
+    var startK = key(sx, sy), endK = key(tx, ty);
+    if (startK < 0 || endK < 0 || startK >= W * wm.h || endK >= W * wm.h) return null;
+    var gScore = {}, came = {}, closed = {};
+    var heap = [];
+    function hcost(x, y) {
+      var dx = Math.abs(x - tx), dy = Math.abs(y - ty);
+      return 10 * (dx + dy) - 6 * Math.min(dx, dy);
+    }
+    function push(node) {
+      heap.push(node);
+      var i = heap.length - 1;
+      while (i > 0) {
+        var p = (i - 1) >> 1;
+        if (heap[p].f <= heap[i].f) break;
+        var tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp; i = p;
+      }
+    }
+    function pop() {
+      var top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        var i = 0;
+        for (;;) {
+          var l = i * 2 + 1, r = l + 1, m = i;
+          if (l < heap.length && heap[l].f < heap[m].f) m = l;
+          if (r < heap.length && heap[r].f < heap[m].f) m = r;
+          if (m === i) break;
+          var tmp = heap[m]; heap[m] = heap[i]; heap[i] = tmp; i = m;
+        }
+      }
+      return top;
+    }
+    gScore[startK] = 0;
+    push({ x: sx, y: sy, k: startK, f: hcost(sx, sy) });
+    var expanded = 0;
+    while (heap.length && expanded < 12000) {
+      var cur = pop();
+      if (closed[cur.k]) continue;
+      closed[cur.k] = 1;
+      expanded++;
+      if (cur.k === endK) break;
+      for (var h = 0; h < 8; h++) {
+        if (!walkIsPassable(wm, cur.x, cur.y, h)) continue;
+        var nx = cur.x + WB_WALK_DX[h], ny = cur.y + WB_WALK_DY[h];
+        var nk = key(nx, ny);
+        if (closed[nk]) continue;
+        var step = (h === 1 || h === 3 || h === 5 || h === 7) ? 14 : 10;
+        var ng = gScore[cur.k] + step;
+        if (gScore[nk] !== undefined && gScore[nk] <= ng) continue;
+        gScore[nk] = ng;
+        came[nk] = cur.k;
+        push({ x: nx, y: ny, k: nk, f: ng + hcost(nx, ny) });
+      }
+    }
+    if (gScore[endK] === undefined) return null;
+    var tiles = [], k = endK;
+    while (k !== startK) {
+      tiles.push({ x: minX + Math.floor(k / wm.h), y: minY + (k % wm.h) });
+      k = came[k];
+      if (k === undefined) return null;
+    }
+    tiles.reverse();
+    // 壓成直線段（同方向直到轉向）；每段最多 60 步，避免超過 bridge maxSteps。
+    var pts = [{ x: sx, y: sy }].concat(tiles);
+    var way = [], segStart = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var dir = walkDirBetween(pts[segStart].x, pts[segStart].y, pts[i].x, pts[i].y);
+      var nextDir = (i + 1 < pts.length) ? walkDirBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) : -1;
+      var segLen = Math.max(Math.abs(pts[i].x - pts[segStart].x), Math.abs(pts[i].y - pts[segStart].y));
+      if (i === pts.length - 1 || nextDir !== dir || segLen >= 60) {
+        way.push(pts[i]); segStart = i;
+      }
+    }
+    return way;
   }
   function spawnSkillFx(skillName, casterId, targetId) {
     var host = $('wb-tokens');
@@ -1410,15 +1659,16 @@
         initRt('__self__', selfEl, sd, null);
       }
     }
-    selfEl.style.left = m.cx + 'px';
-    selfEl.style.top = m.cy + 'px';
+    var selfPos = posOf(WB.self);
+    selfEl.style.left = selfPos.x + 'px';
+    selfEl.style.top = selfPos.y + 'px';
     selfEl.style.zIndex = '4000';
     selfEl.setAttribute('data-asset', sd.type);
     if (sd.type === 'missing') { selfEl.setAttribute('data-missing', '1'); recordMissing({ kind: 'player', name: WB.self.name }, sd); }
     var sname = selfEl.querySelector('.wb-name');
     if (sname) sname.textContent = WB.self.name || '你';
     var ssub = selfEl.querySelector('.wb-sub');
-    // 副標只留等級；座標屬技術資訊，放在 token 的 title 與「統計/存檔」的技術折疊區
+    // 副標只留等級；座標屬技術資訊，保留在 token 的 title
     if (ssub) ssub.textContent = 'Lv.' + (WB.self.level || 1);
     selfEl.title = '座標 (' + WB.self.x + ',' + WB.self.y + ') · mapId ' + WB.mapId;
     // Entity tokens
@@ -1489,10 +1739,10 @@
     });
   }
   function tokenPos(id) {
-    if (String(id) === String(WB.self.id)) return { x: WB.metrics.cx, y: WB.metrics.cy };
+    if (String(id) === String(WB.self.id)) return posOf(WB.self);
     var e = WB.entities[String(id)];
     if (e) return posOf(e);
-    return { x: WB.metrics.cx, y: WB.metrics.cy };
+    return posOf(WB.self);
   }
   function tokenEl(id) {
     if (String(id) === String(WB.self.id)) return $('wb-tokens') && $('wb-tokens').querySelector('.wb-tok.wb-self');
@@ -1558,7 +1808,8 @@
     var s = WB.self;
     // 保留原節點和事件，僅在聯機世界重新排列 HUD。
     if ($('wb-world') && !$('wb-condition')) {
-      $('col-left').prepend($('wb-map-label'));
+      var wml = $('wb-map-label');
+      if (wml) { wml.style.display = ''; $('col-left').prepend(wml); }
       $('log-row').prepend(document.querySelector('#status-panel .status-vitals-row'));
       var condition = document.createElement('div');
       condition.id = 'wb-condition';
@@ -1609,21 +1860,19 @@
     renderItemsTab();
   }
   function renderTargetBar() {
+    // 頂部行動列已移除；選取狀態只反映在 token 的 wb-target 光暈，不再有全域目標標籤／攻擊按鈕。
     var lbl = $('wb-target-label');
     var btn = $('wb-btn-attack');
+    if (!lbl && !btn) return;
     var e = WB.targetUid != null ? WB.entities[String(WB.targetUid)] : null;
-    if (e) {
-      lbl.textContent = '目標：' + entityLabel(e) + (e.hpRatio != null ? ' (HP ' + e.hpRatio + '%)' : '') + (e.status === 8 ? ' [死亡]' : '');
-      btn.disabled = (e.status === 8);
-    } else {
-      lbl.textContent = '目標：未選擇';
-      btn.disabled = true;
-    }
+    if (lbl) lbl.textContent = e ? ('目標：' + entityLabel(e) + (e.hpRatio != null ? ' (HP ' + e.hpRatio + '%)' : '') + (e.status === 8 ? ' [死亡]' : '')) : '目標：未選擇';
+    if (btn) btn.disabled = !e || e.status === 8;
   }
 
   // ── Tabs (right column) in bridge mode ──────────────────────────────────
-  var BRIDGE_TABS = ['stats', 'equip', 'skill', 'weapons', 'armors', 'items', 'audit', 'pvp', 'clan', 'automation'];
+  var BRIDGE_TABS = ['stats', 'equip', 'skill', 'weapons', 'armors', 'items', 'pvp', 'clan', 'automation'];
   function bridgeSwitchTab(t, btn) {
+    if (BRIDGE_TABS.indexOf(t) < 0) return false;
     var panel = $('tab-content-panel');
     if (panel) panel.classList.remove('hidden');
     if (btn && btn.parentElement) {
@@ -1638,9 +1887,21 @@
     if (t === 'stats') renderStatsTab();
     if (t === 'skill') renderSkillTab();
     if (t === 'items') renderItemsTab();
-    if (t === 'audit') renderAuditTab();
-    if (t === 'equip' || t === 'weapons' || t === 'armors') renderUnsupportedTab('tab-' + t, '裝備穿脫在這個模式尚未開放。');
-    if (t === 'pvp' || t === 'clan' || t === 'automation') renderUnsupportedTab('tab-' + t, '這個功能在目前模式尚未開放。');
+    if (t === 'equip' || t === 'weapons' || t === 'armors') renderUnsupportedTab('tab-' + t, WB.equipmentSync ? '請在「道具」中選擇裝備穿戴或脫下。' : '裝備穿脫在這個模式尚未開放。');
+    if (t === 'pvp' || t === 'clan') renderUnsupportedTab('tab-' + t, '這個功能在目前模式尚未開放。');
+    if (t === 'automation') renderSettingsTab();
+  }
+  function renderSettingsTab() {
+    var el = $('tab-automation');
+    if (!el) return;
+    el.innerHTML = '<div class="wb-section-title">設定</div>'
+      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">登出</span>'
+      + '<span class="wb-row-sub">離開世界回到登入畫面（伺服器會存檔）</span></div>'
+      + '<button type="button" id="wb-btn-logout" class="wb-red">登出</button></div>'
+      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">目前位置</span>'
+      + '<span class="wb-row-sub">' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</span></div></div>';
+    var b = $('wb-btn-logout');
+    if (b) b.addEventListener('click', function () { leaveToLogin(); });
   }
   function renderUnsupportedTab(id, msg) {
     var el = $(id);
@@ -1699,30 +1960,11 @@
       b.addEventListener('click', function () { doDropItem(num(b.getAttribute('data-object-id')), 1); });
     });
   }
-  function renderAuditTab() {
-    var el = $('tab-audit');
-    if (!el) return;
-    var s = WB.self || {};
-    el.innerHTML = '<div class="wb-section-title">角色存檔</div>'
-      + '<div class="wb-tab-note">帳號：' + esc(WB.account) + '<br>角色：' + esc(s.name || '') + '（' + esc(clsLabel(s.classType)) + '）'
-      + '<br>所在：' + esc(sceneName(WB.mapId)) + '<br>體力 ' + s.hp + '/' + s.maxHp + ' · 魔力 ' + s.mp + '/' + s.maxMp + ' · 經驗 ' + num(s.exp)
-      + '<br>金幣 ' + adena() + ' · 背包 ' + Object.keys(WB.inventory).length + ' 項</div>'
-      + '<div class="wb-row"><span class="wb-row-main"><span class="wb-row-name">立即存檔</span><span class="wb-row-sub">存到伺服器，重新登入可讀回</span></span>'
-      + '<button type="button" class="wb-gold" id="wb-tab-save">存檔</button></div>'
-      + techDetails('技術細節（連線與座標）', [
-        '帳號：' + (WB.account || ''),
-        '角色：' + (s.name || '') + ' · classType ' + s.classType,
-        'mapId ' + WB.mapId + ' · 座標 (' + s.x + ',' + s.y + ')',
-        '存檔通道：saveGame RPC（斷線存檔 → 重連讀回）',
-        '背包來源封包：S_InvList / S_AddItem'
-      ]);
-    var b = $('wb-tab-save'); if (b) b.addEventListener('click', function () { bridgeSaveGame(); });
-  }
 
   // ── Actions (forwarded to Whale via bridge) ─────────────────────────────
   function onWorldClick(ev) {
     if (!WB.inWorld) return;
-    if (ev.target.closest && ev.target.closest('#wb-dialog, #wb-actionbar')) return;
+    if (ev.target.closest && ev.target.closest('#wb-dialog')) return;
     var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
     if (tok) {
       if (tok.getAttribute('data-self')) return;
@@ -1739,34 +1981,81 @@
     var world = $('wb-world');
     var rect = world.getBoundingClientRect();
     var m = WB.metrics;
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var dx = ev.clientX - rect.left - m.cx;
     var dy = ev.clientY - rect.top - m.cy;
-    var tx = num(WB.self.x) + Math.round(dx / m.ts);
-    var ty = num(WB.self.y) + Math.round(dy / m.ts);
+    // 滑鼠/觸控共用：螢幕點 → 世界格（以鏡頭 cam 換算，邊界夾緊時仍對應指標下的格）。
+    var tx = Math.round(cam.x + dx / cam.ts);
+    var ty = Math.round(cam.y + dy / cam.ts);
     if (tx === num(WB.self.x) && ty === num(WB.self.y)) return;
     doMoveTo(tx, ty);
   }
+  function onWorldDblClick(ev) {
+    if (!WB.inWorld) return;
+    if (ev.target.closest && ev.target.closest('#wb-dialog')) return;
+    var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
+    if (!tok || tok.getAttribute('data-self')) return;
+    var id = num(tok.getAttribute('data-entity-id'));
+    var e = WB.entities[String(id)];
+    if (!e || e.kind !== 'npc' || !e.isMonster) return;
+    selectTarget(id);
+    if (e.status === 8 || e.dead) return;
+    doAttack(id);
+  }
   function selectTarget(id) {
+    var changed = String(WB.targetUid) !== String(id);
     WB.targetUid = id;
     renderWorld();
     renderTargetBar();
-    logSysSafe('已選取目標：' + esc(nameOf(id)));
+    if (changed) logSysSafe('已選取目標：' + esc(nameOf(id)));
   }
   function doMoveTo(tx, ty) {
     if (WB.moving) { logSysSafe('移動中，請稍候…'); return; }
+    var wm = getWalkMap(WB.mapId);
+    var waypoints = [{ x: tx, y: ty }];
+    if (wm) {
+      if (!walkIsPassablePoint(wm, tx, ty)) {
+        logSysSafe('<span class="wb-log-warn">此處被地形／障礙物阻擋，無法通行。</span>');
+        return;
+      }
+      var path = findWalkPath(wm, num(WB.self.x), num(WB.self.y), tx, ty);
+      if (!path) {
+        logSysSafe('<span class="wb-log-warn">找不到可通行路徑。</span>');
+        return;
+      }
+      if (!path.length) return;
+      waypoints = path;
+    }
     WB.moving = true;
-    rpc('moveTo', { x: tx, y: ty, map: WB.mapId }).then(function (res) {
-      WB.moving = false;
-      if (!res.ok) { logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試' + '</span>'); return; }
+    WB._moveSteps = 0;
+    movePathStep(waypoints, 0);
+  }
+  function movePathStep(waypoints, idx) {
+    var to = waypoints[idx];
+    var from = idx === 0 ? { x: num(WB.self.x), y: num(WB.self.y) } : waypoints[idx - 1];
+    var steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    var opts = { x: to.x, y: to.y, map: WB.mapId };
+    if (getWalkMap(WB.mapId) && steps > 0) opts.maxSteps = Math.min(120, steps + 2);
+    rpc('moveTo', opts).then(function (res) {
+      if (!res.ok) {
+        WB.moving = false; trimSelfWalk(125);
+        logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試</span>');
+        return;
+      }
       if (res.character) {
         WB.self.x = res.character.x; WB.self.y = res.character.y;
-        WB.self.heading = res.character.heading;
+        if (res.character.heading != null) WB.self.heading = res.character.heading;
       }
-      // Whale moveTo 已回覆（到達／被拒／傳送）：步伐結束就把走路尾巴縮到一個 8fps tick（～125ms）。
-      trimSelfWalk(125);
-      updateScenePan();
-      renderHud(); renderWorld();
-      logSysSafe('移動完成 · 步數 ' + res.steps + (res.reached ? ' · 已到達' : '') + (res.rejected ? ' · 伺服器校正了位置' : ''));
+      WB._moveSteps = (WB._moveSteps || 0) + num(res.steps);
+      updateScenePan(); renderHud(); renderWorld();
+      if (res.rejected || res.teleported) {
+        WB.moving = false; trimSelfWalk(125);
+        logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.rejected ? ' · 伺服器校正了位置' : '') + (res.teleported ? ' · 已傳送' : ''));
+        return;
+      }
+      if (idx + 1 < waypoints.length) { movePathStep(waypoints, idx + 1); return; }
+      WB.moving = false; trimSelfWalk(125);
+      logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.reached ? ' · 已到達' : ''));
     });
   }
   function doInteractNpc(npcId) {
@@ -1777,25 +2066,42 @@
       var body = '';
       if (dialog) {
         body = dialog;
-        showDialog(name, body);
+        showDialog(name, body, npcId);
         logSysSafe('<span class="wb-log-ok">NPC 對話：' + esc(name) + '</span>');
       } else {
         logSysSafe('<span class="wb-log-ok">NPC 互動：' + esc(name) + '</span>');
       }
     });
   }
-  function showDialog(title, body) {
+  function showDialog(title, body, npcId) {
     var d = $('wb-dialog');
     if (!d) return;
     d.innerHTML = '<h3>' + esc(title) + '</h3><div class="wb-dlg-body">' + esc((body.data || []).join('\n') || '目前沒有對話內容。') + techDetails('對話詳情', ['htmlId ' + (body.htmlId || '—')]) + '</div><button type="button" class="wb-dlg-close">關閉</button>';
+    var sourceId = npcId || body.npcId;
+    // NPC 50003 has a single destination in teleport_list.yaml.
+    if (sourceId && ['illdrath', 'illdrath1'].includes(body.htmlId)) {
+      var travel = document.createElement('button');
+      travel.className = 'wb-teleport-btn wb-gold';
+      travel.textContent = '前往說話之島（免費）';
+      travel.onclick = async function () {
+        if (!WB.entities[sourceId] || !confirm('確認前往說話之島？')) return;
+        travel.disabled = true;
+        var origin = WB.mapId;
+        await rpc('interactNpc', {npcId: sourceId, action: 'teleport talking island-in'});
+        if (origin !== WB.mapId && WB.mapId === 0) d.style.display = 'none';
+        else { travel.disabled = false; logSysSafe('未確認抵達目的地，請核對目前位置。'); }
+      };
+      d.querySelector('.wb-dlg-body').appendChild(travel);
+    }
+    if (WB.equipmentSync && window.WBTrade) window.WBTrade.attach(d, sourceId, body.htmlId);
     d.style.display = 'block';
     d.querySelector('.wb-dlg-close').addEventListener('click', function () { d.style.display = 'none'; });
   }
-  function doAttack() {
-    var id = WB.targetUid;
+  function doAttack(targetId) {
+    var id = targetId != null ? targetId : WB.targetUid;
     if (id == null) return;
     var e = WB.entities[String(id)];
-    if (!e) return;
+    if (!e || e.status === 8 || e.dead) return;
     rpc('attackMob', { mobUid: num(id) }).then(function (res) {
       if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立，請稍後再試' + '</span>'); return; }
       var ce = res.combatEvent || {};
@@ -1850,26 +2156,6 @@
       logSysSafe('<span class="wb-log-ok">已拾取：' + esc((res.item && res.item.name) || '地面物品') + '</span>');
     });
   }
-  function bridgeSaveGame() {
-    logSysSafe('存檔中…');
-    return rpc('saveGame', {}).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="wb-log-err">存檔失敗，請稍後再試' + '</span>'); return res; }
-      if (res.character) WB.self = res.character;
-      if (res.inventory) {
-        WB.inventory = {};
-        res.inventory.forEach(function (it) { if (it && it.objectId != null) WB.inventory[String(it.objectId)] = it; });
-      }
-      if (res.entities) {
-        WB.entities = {};
-        res.entities.forEach(function (e) { if (e && e.id != null) WB.entities[String(e.id)] = e; });
-      }
-      if (res.skills) WB.skills = res.skills;
-      WB.mapId = WB.self.mapId || WB.mapId;
-      renderAll();
-      logSysSafe('<span class="wb-log-ok">Whale 存檔完成 · 經驗 ' + num(WB.self.exp) + ' · 魔力 ' + WB.self.mp + '/' + WB.self.maxMp + ' · 金幣 ' + adena() + '</span>');
-      return res;
-    });
-  }
   function leaveToLogin() {
     rpc('logout', {}).then(function (res) {
       WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
@@ -1903,7 +2189,7 @@
       case 'hp': {
         WB.self.hp = d.hp; WB.self.maxHp = d.maxHp;
         var prevHp = WB.self._lastHp;
-        if (WB.inWorld && prevHp != null && num(d.hp) < num(prevHp)) floatText(WB.metrics.cx, WB.metrics.cy - 18, '-' + (num(prevHp) - num(d.hp)), 'wb-dmg');
+        if (WB.inWorld && prevHp != null && num(d.hp) < num(prevHp)) { var sp1 = selfOnScreen(); floatText(sp1.x, sp1.y - 18, '-' + (num(prevHp) - num(d.hp)), 'wb-dmg'); }
         WB.self._lastHp = d.hp;
         if (WB.inWorld) renderHud();
         break;
@@ -1911,7 +2197,7 @@
       case 'mp': {
         var prevMp = WB.self._lastMp;
         WB.self.mp = d.mp; WB.self.maxMp = d.maxMp;
-        if (WB.inWorld && prevMp != null && num(d.mp) !== num(prevMp)) floatText(WB.metrics.cx, WB.metrics.cy - 34, 'MP ' + d.mp + '/' + d.maxMp, 'wb-mp');
+        if (WB.inWorld && prevMp != null && num(d.mp) !== num(prevMp)) { var sp2 = selfOnScreen(); floatText(sp2.x, sp2.y - 34, 'MP ' + d.mp + '/' + d.maxMp, 'wb-mp'); }
         WB.self._lastMp = d.mp;
         if (WB.inWorld) renderHud();
         break;
@@ -1940,9 +2226,11 @@
           if (d.heading != null) WB.self.heading = d.heading;
           if (existed && d.heading != null && prevHeading !== d.heading) refreshSelfFacing();
           updateScenePan();
-        } else if (existed && WB.inWorld && d.heading != null && WB.entities[k].kind === 'player' && num(prevEntHeading) !== num(d.heading)) {
+        } else if (existed && WB.inWorld && d.heading != null && num(prevEntHeading) !== num(d.heading) && WB.entities[k].kind === 'player') {
           // [lineC] remote player re-sent with a new heading → re-face idle frames
           refreshRemoteFacing(d.id);
+        } else if (existed && WB.inWorld && d.heading != null && num(prevEntHeading) !== num(d.heading) && WB.entities[k].kind === 'npc' && WB.entities[k].isMonster) {
+          refreshMobFacing(d.id);
         }
         if (WB.inWorld) { renderWorld(); renderTargetBar(); }
         break;
@@ -1975,6 +2263,8 @@
         else if (he && he.kind === 'player' && WB.inWorld) {
           // [lineC] remote turn-in-place (S_CHANGEHEADING): re-face its idle frames
           refreshRemoteFacing(d.id);
+        } else if (he && he.kind === 'npc' && he.isMonster && WB.inWorld) {
+          refreshMobFacing(d.id);
         }
         break;
       }
@@ -2011,7 +2301,7 @@
         // a remote player entity so its attack frames use the right direction.
         if (d.heading != null && atk !== String(WB.self.id)) {
           var atkEnt = WB.entities[atk];
-          if (atkEnt && atkEnt.kind === 'player') atkEnt.heading = d.heading;
+          if (atkEnt && (atkEnt.kind === 'player' || (atkEnt.kind === 'npc' && atkEnt.isMonster))) atkEnt.heading = d.heading;
         }
         playAction(d.attackerId, isSkillAtk ? 'skill' : 'attack');
         playAction(d.targetId, 'hurt');
@@ -2101,6 +2391,16 @@
         if (WB.inWorld) { renderHud(); renderItemsTab(); }
         break;
       }
+      case 'equipment':
+      case 'itemName': {
+        var item = WB.inventory[String(d.id)];
+        if (item && name === 'equipment') { item.equipped = d.equipped; item.slot = d.slot; }
+        if (item && name === 'itemName') item.name = d.name;
+        if (WB.inWorld) renderItemsTab();
+        break;
+      }
+      case 'bookmarks': WB.bookmarks = d.items || []; break;
+      case 'bookmark': (WB.bookmarks || (WB.bookmarks = [])).push(d); break;
       case 'itemCount': {
         var ik = String(d.id);
         if (!WB.inventory[ik]) WB.inventory[ik] = { objectId: d.id };
@@ -2195,9 +2495,11 @@
         if (!res.ok) logWorldSafe('<span class="wc-sys">送出失敗，請稍後再試' + '</span>');
       });
     };
-    window.saveGame = function () { return bridgeSaveGame(); };
-    window.openCollectionPanel = function () { logSysSafe('收藏功能在這個模式尚未開放。'); };
-    window.openAutoSellRules = function () { logSysSafe('自動販賣在這個模式尚未開放。'); };
+    // 單機舊選單、快捷鍵與延遲回呼都走全域函式。聯機由伺服器持久化。
+    function unavailable() { return false; }
+    window.saveGame = window.openCollectionPanel = window.openAutoSellRules = unavailable;
+    document.querySelectorAll('#btn-audit, #btn-collection, #btn-autosell, #tab-audit, #collection-panel, #autosell-rule-modal')
+      .forEach(function (el) { el.remove(); });
     window.openPandoraShortcut = function () { logSysSafe('黑市在這個模式尚未開放。'); };
     window.returnToTown = function () { logSysSafe('回村在這個模式尚未開放，請找傳送 NPC。'); };
     window.playerTeleport = function () { logSysSafe('瞬移在這個模式尚未開放。'); };

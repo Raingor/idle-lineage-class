@@ -1558,6 +1558,16 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon { w
 body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label { font-size:12px; line-height:14px; }
 body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation { grid-column:1/-1; flex-direction:row; gap:6px !important; }
 body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon { width:19px; height:19px; }
+
+/* 桌機（寬 ≥769、高 ≥521）：底欄總高度 220px（含下方間距 232px / 900px ≈ 25.8%），
+   對齊參考截圖 pipilineage 底欄約 25.5% 的視口比例；左右面板同步增高對齊。 */
+@media (min-width: 769px) and (min-height: 521px) {
+    body.wb-mode #game-screen:has(#wb-world) { --hud-log:220px; --slot:78px; --strip:44px; --vitals:48px; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .panel-header { padding:4px 7px; line-height:20px; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-compact-body { padding:6px 8px; gap:4px; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel :is(.status-stat,.status-level-row,.status-gold-row) { height:21px; line-height:21px; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar { height:20px; }
+}
 @media(max-width:768px) {
     /* 390×844 直式：把三區壓成更接近參考底欄比例的單層堆疊；按鈕高度仍維持 40px。 */
     body.wb-mode #game-screen:has(#wb-world) { --hud-log:116px; --hud-left:39vw; --hud-right:55vw; --hud-dock:136px; --slot:44px; --strip:30px; --vitals:28px; }
@@ -1599,6 +1609,6 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .
     body.wb-mode #game-screen #status-panel .status-compact-body { display:grid; grid-template-columns:1fr 1fr; gap:1px 6px; padding:2px 5px; font:11px/14px var(--wb-serif); }
     body.wb-mode #status-panel :is(.status-defense-row,#wb-condition) { grid-column:1/-1; }
     body.wb-mode #game-screen #status-panel .status-gold-row { grid-column:1/-1; }
-    body.wb-mode #game-screen #col-left #wb-map-label { padding-block:0; }
+    body.wb-mode #game-screen #col-left #wb-map-label { display:none; }
     body.wb-mode #game-screen #status-panel .panel-header { padding:1px 5px; }
 }

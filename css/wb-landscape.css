@@ -175,7 +175,7 @@ body.wb-mode {
         bottom: calc(100% + 4px) !important;
         margin: 0 !important;
         width: min(280px, 36vw) !important;
-        height: calc(100dvh - 177px - max(6px, var(--wb-safe-b)) - 4px - 40px) !important;
+        height: calc(100dvh - 177px - max(6px, var(--wb-safe-b)) - 4px - 40px - var(--wb-orig-pbar-h, 0px)) !important;
         max-height: none !important;
         min-height: 0 !important;
         box-sizing: border-box;

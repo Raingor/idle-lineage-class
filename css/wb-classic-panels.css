@@ -136,3 +136,29 @@ body.wb-mode #game-screen #map-view-panel > .panel-header,
 body.wb-mode #game-screen #map-view-panel > .panel-header * {
     pointer-events: none !important;
 }
+
+/* P1-01：公網 #_orig_pbar 頂部橫幅（fixed、最高 z-index）遮住 #hud-drawer-close 與頂部 HUD。
+   js/44 量測橫幅高度寫入 --wb-orig-pbar-h；只把遊戲畫面往下讓出該高度，
+   橫幅保持可見但不覆蓋操作區。本機無橫幅時為 0px，行為不變。 */
+body.wb-mode #game-screen:not(.hidden) {
+    top: var(--wb-orig-pbar-h, 0px) !important;
+    height: auto !important;
+}
+
+/* P1-01 配套：wb-mode 內把原版非官方網域橫幅字級/內距收緊（保留完整文字與官方連結），
+   降低遮擋高度；實際高度仍由 js/44 量測後寫入 --wb-orig-pbar-h。 */
+body.wb-mode #_orig_pbar {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    padding: 5px 10px !important;
+}
+/* 桌面：col-right 以內容高度底對齊，橫幅下移後可能向上溢出遮擋區；限制最大高度並讓面板可收縮。 */
+@media (min-width: 769px) and (min-height: 521px) {
+    body.wb-mode #game-screen #col-right {
+        max-height: calc(100% - var(--hud-bottom, 12px) - 2px);
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel:not(.hidden) {
+        flex: 0 1 auto !important;
+        min-height: 0 !important;
+    }
+}

@@ -1,0 +1,275 @@
+/*
+ * wb-landscape.css — 手機橫屏／手機觸控收尾（12/25 協同內測必過項）
+ *
+ * 載入位置：index.html 最後一條 <link>（在 wb-classic-panels.css 之後），
+ * 只在 body.wb-mode 生效 → /classic/ 單機模式完全不受影響。
+ * 不覆寫既有面板功能（js/38、js/41、js/44、wb-ui-unify、wb-classic-panels、wb-bag-skill
+ * 全部保留），只補齊：
+ *   1) 動態地址欄：dvh/svh 覆寫 100vh；iOS safe-area：env(safe-area-inset-*)。
+ *   2) 手機橫屏（orientation: landscape, max-height: 520px, max-width: 1000px）：
+ *      - 12 格快捷欄固定 3 欄 × 4 列、每格 40px（原 844 為 3×4 但末列被壓成 38px；
+ *        667 為 4 欄+設定整條 22px 高，皆 < 40px 觸控目標）。
+ *      - 分頁面板（裝備／背包／技能／設定／…）改開在 12 格「上方」，
+ *        原 top:100px + 高度 129~144 → 面板底部蓋住 12 格第一列 17~37px；
+ *        現在貼齊 12 格上緣往上長，不遮 12 格、不遮角色、不壓日誌列。
+ *      - 面板內操作鈕（施放／穿戴／脫下／丟棄／掛機／登出）與關閉鈕 ≥40px。
+ *   3) 390×844 直屏：版面完全不變（地圖、日誌列、狀態框、面板位置沿用原 CSS），
+ *      只補觸控目標：12 格由「3 列＋設定整條 21px」改為 4 欄 × 3 列（每格 44px，
+ *      同時消除日誌列與快捷欄原本 14px 的重疊）、關閉鈕 40×40、面板操作鈕 ≥40px。
+ *   4) 不鎖定螢幕方向：本檔與 js 皆無 screen.orientation.lock。
+ */
+
+/* ── 0. 動態地址欄（dvh/svh）＋安全區變數 ───────────────────────────────── */
+body.wb-mode {
+    --wb-safe-t: env(safe-area-inset-top, 0px);
+    --wb-safe-r: env(safe-area-inset-right, 0px);
+    --wb-safe-b: env(safe-area-inset-bottom, 0px);
+    --wb-safe-l: env(safe-area-inset-left, 0px);
+}
+
+@media (max-width: 1000px) {
+    /* iOS／Android 瀏覽器動態地址欄：svh 先當 fallback，支援 dvh 時用 dvh（可視高度）。 */
+    html:has(body.wb-mode) { height: 100%; height: 100svh; height: 100dvh; }
+    body.wb-mode { height: 100%; height: 100svh; height: 100dvh; }
+    body.wb-mode #app-stage { height: 100%; height: 100svh; height: 100dvh; }
+    body.wb-mode #game-screen:not(.hidden) { height: 100%; height: 100svh; height: 100dvh; }
+
+    /* 安全區：把 HUD 從瀏海／圓角／Home 指示條往內縮；env()=0 時與原本 6px 邊距相同。 */
+    body.wb-mode #game-screen #col-left {
+        left: max(6px, var(--wb-safe-l)) !important;
+        bottom: max(6px, var(--wb-safe-b)) !important;
+    }
+    body.wb-mode #game-screen #col-right {
+        right: max(6px, var(--wb-safe-r)) !important;
+        bottom: max(6px, var(--wb-safe-b)) !important;
+    }
+    body.wb-mode #game-screen #map-view-panel > .panel-header {
+        top: max(4px, var(--wb-safe-t));
+        left: max(6px, var(--wb-safe-l));
+        right: max(6px, var(--wb-safe-r));
+    }
+
+    /* 面板內操作鈕與關閉鈕：觸控目標 ≥40px（原本 wbp-btn 26px、關閉鈕 22~28px）。 */
+    body.wb-mode #game-screen #hud-drawer-close {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        top: 1px;
+        right: 1px;
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+        padding: 0;
+        line-height: 1;
+        font-size: 20px;
+        z-index: 5;
+    }
+    body.wb-mode #tab-content-panel .wbp-btn,
+    body.wb-mode #wb-panel .wbp-btn,
+    body.wb-mode #tab-content-panel .wb-row button,
+    body.wb-mode #tab-content-panel #wb-btn-autohunt,
+    body.wb-mode #tab-content-panel #wb-btn-logout {
+        min-height: 40px !important;
+        min-width: 40px;
+    }
+}
+
+/* ── 1. 390×844 直屏：只補 12 格觸控目標，其餘沿用既有直屏版面 ─────────── */
+@media (max-width: 768px) and (orientation: portrait) {
+    /* 12 格改 4 欄 × 3 列（每格 44px），不再有橫跨整列的 21px「設定」條。
+       高度 3×44 + 2×2 gap + 2×3 padding = 142px；bottom 不變 → 上緣下移，與日誌列分離。 */
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(3, 44px) !important;
+        gap: 2px !important;
+        padding: 3px !important;
+        height: auto !important;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        height: 44px !important;
+        min-height: 44px !important;
+        min-width: 0 !important;
+        padding: 0 1px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-column: auto !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon {
+        width: 16px !important;
+        height: 16px !important;
+    }
+    /* 詳情／穿戴／使用／丟棄確認等面板內按鈕保持 40px 高，面板本身可捲動、不裁切。 */
+    body.wb-mode #game-screen #tab-content-panel:not(.hidden) {
+        right: max(6px, var(--wb-safe-r)) !important;
+    }
+    /* 直屏日誌列維持原 inset-inline（6px），只把左右邊距往安全區內縮；不得改 landscape 的左右讓位。 */
+    body.wb-mode #game-screen #log-row {
+        left: max(6px, var(--wb-safe-l));
+        right: max(6px, var(--wb-safe-r));
+        bottom: calc(var(--hud-dock) + max(6px, var(--wb-safe-b)) + 4px);
+    }
+}
+
+/* ── 2. 手機橫屏（844×390 / 667×375 / 780×360 …）───────────────────────── */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1000px) {
+    /* 2.1 右側 12 格：固定 3 欄 × 4 列、每格 40×40（原版 12 格 3 列×4 排）。
+       wb-classic-panels.css 的 @media(min-width:769px) 會在 844 把它改成 3 欄但末列 38px；
+       667 則是 wb-ui-unify 的 4 欄 + #btn-automation 整條 22px。這裡統一。 */
+    body.wb-mode #game-screen:has(#wb-world) #col-right {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        position: static !important;
+        top: auto !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, 40px) !important;
+        gap: 3px !important;
+        padding: 4px !important;
+        height: auto !important;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        height: 40px !important;
+        min-height: 40px !important;
+        min-width: 40px !important;
+        padding: 1px 2px !important;
+        gap: 0 !important;
+        line-height: 1.05;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-column: auto !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon {
+        width: 16px !important;
+        height: 16px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
+        font-size: 11px;
+        line-height: 1.05;
+        white-space: nowrap;
+    }
+
+    /* 2.2 面板：改開在 12 格上方（#col-right 為定位基準，bottom:100%+4px = 12 格上緣再 4px）。
+       高度 = 視口高 − 12 格 177px − 底部安全區 − 4px 間隙 − 頂部留給地圖標題列 40px。
+       844×390 → 163px；667×375 → 148px。皆在視口內、不遮 12 格、不遮角色（角色在 cx 居中）。 */
+    body.wb-mode #game-screen #col-right > #tab-content-panel:not(.hidden),
+    body.wb-mode.wbp-on #game-screen #col-right > #tab-content-panel.wbp-active {
+        position: absolute !important;
+        left: auto !important;
+        right: 0 !important;
+        top: auto !important;
+        bottom: calc(100% + 4px) !important;
+        margin: 0 !important;
+        width: min(280px, 36vw) !important;
+        height: calc(100dvh - 177px - max(6px, var(--wb-safe-b)) - 4px - 40px) !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        box-sizing: border-box;
+        overflow: hidden;
+        padding-top: 40px;
+        z-index: 5;
+    }
+    body.wb-mode.wbp-on #game-screen #col-right > #tab-content-panel.wbp-active {
+        padding-top: 0;
+    }
+    /* 面板內容在面板內捲動，不裁切（背包列／技能列／設定列／裝備紙娃娃皆可捲）。 */
+    body.wb-mode #game-screen #col-right > #tab-content-panel > :not(#wb-panel, .hidden, #hud-drawer-close) {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    /* #wb-panel 保持 flex column：.wbp-head 固定、.wbp-content/.wbp-scroll 內部捲動。
+       （wb-ui-unify 在 wbp-active 把 #wb-panel 設成 display:block，矮面板時內容會溢出面板
+       並被 overflow:hidden 裁掉；這裡改回 flex + 內部捲動，所有列都可點、不裁切。） */
+    body.wb-mode.wbp-on #game-screen #col-right > #tab-content-panel.wbp-active > #wb-panel {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden !important;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel > #wb-panel .wbp-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel > #wb-panel .wbp-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel #wb-panel .wbp-head {
+        min-height: 44px;
+        padding: 4px 46px 4px 8px;
+    }
+    /* 裝備紙娃娃在矮面板內：改成「左紙娃娃 + 右詳情」橫向排列，
+       紙娃娃依面板高度等比（約 43×97），裝備槽位可點；右側詳情（名稱／E 標記／脫下鈕 40px）
+       不落在折疊線下，點槽位後立刻看得到並可點「脫下」。 */
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-eq {
+        flex-direction: row;
+        align-items: stretch;
+        gap: 6px;
+        height: 100%;
+        min-height: 0;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-eq-frame {
+        flex: 0 0 auto;
+        height: 100%;
+        max-height: none;
+        min-height: 0;
+        margin: 0;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-eq-detail {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-height: 100%;
+        overflow-y: auto;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 4px;
+        padding: 4px 6px;
+        font-size: 11px;
+        line-height: 1.4;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-eq-detail .wbp-btn {
+        min-height: 40px;
+        min-width: 40px;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-eq-page {
+        top: auto;
+        bottom: 1%;
+        height: 16px;
+        font-size: 9px;
+    }
+    body.wb-mode #game-screen #col-right > #tab-content-panel .wbcp-list {
+        overflow-y: visible;
+    }
+    /* Classic 日誌的「已鎖定捲動」提示在矮窄面板會斷成 3 行變大圓形遮住訊息；
+       橫屏改成單行小膠囊（仍可點擊回到最新）。 */
+    body.wb-mode #world-log-unlock,
+    body.wb-mode #combat-log-unlock,
+    body.wb-mode #sys-log-unlock {
+        white-space: nowrap;
+        font-size: 10px;
+        line-height: 14px;
+        padding: 3px 8px;
+        border-radius: 999px;
+    }
+}

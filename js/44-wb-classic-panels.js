@@ -457,3 +457,39 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tryInit);
   else tryInit();
 })();
+
+/* P1-01：公網（非官方網域）原版 js/00-data.js 會注入 fixed 頂部「非官方轉載版本」橫幅
+   `#_orig_pbar`（z-index 2147483647），覆蓋 /play/ 頂部 HUD 與 #hud-drawer-close，導致公網
+   關閉鈕點不到、抽屜關不掉（本機 localhost/127.0.0.1 不注入故正常）。
+   在 wb-mode 量測橫幅實際高度寫入 --wb-orig-pbar-h，由 CSS 把 #game-screen 下移該高度；
+   橫幅保持可見，不刪除也不改原版單機行為。 */
+(function () {
+  var bar = null, ro = null;
+  function syncOrigBanner() {
+    var el = document.getElementById('_orig_pbar');
+    if (el && el !== bar && typeof ResizeObserver === 'function') {
+      if (ro) ro.disconnect();
+      ro = new ResizeObserver(syncOrigBanner);
+      ro.observe(el);
+    }
+    bar = el;
+    var h = 0;
+    if (el) {
+      var r = el.getBoundingClientRect();
+      h = Math.max(0, Math.ceil(r.height || 0));
+    }
+    document.documentElement.style.setProperty('--wb-orig-pbar-h', h + 'px');
+  }
+  function boot() {
+    syncOrigBanner();
+    window.addEventListener('resize', syncOrigBanner, { passive: true });
+    window.addEventListener('orientationchange', syncOrigBanner, { passive: true });
+    window.addEventListener('load', syncOrigBanner);
+    if (document.body && typeof MutationObserver === 'function') {
+      new MutationObserver(syncOrigBanner).observe(document.body, { childList: true });
+    }
+    setTimeout(syncOrigBanner, 300);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

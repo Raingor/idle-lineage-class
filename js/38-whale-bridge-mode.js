@@ -32,7 +32,9 @@
     moving: false,
     events: [],         // last raw push events (diagnostics only)
     lastRpc: {},        // last RPC result per method (diagnostics only)
-    metrics: { cx: 0, cy: 0, ts: 44, w: 0, h: 0 }
+    metrics: { cx: 0, cy: 0, ts: 44, w: 0, h: 0 },
+    // 自動狩獵（掛機）：狀態只放前端排程與計數；每一次攻擊仍走 Whale attackMob 與權威回包。
+    autoHunt: { on: false, timer: null, busy: false, hits: 0, kills: 0, startedAt: 0 }
   };
   window.__whaleMode = WB;
 
@@ -1892,27 +1894,112 @@
   function renderSettingsTab() {
     var el = $('tab-automation');
     if (!el) return;
+    var ah = WB.autoHunt || {};
     el.innerHTML = '<div class="wb-section-title">設定</div>'
+      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">自動狩獵</span>'
+      + '<span class="wb-row-sub" id="wb-autohunt-status">' + esc(autoHuntStatusText()) + '</span></div>'
+      + '<button type="button" id="wb-btn-autohunt" class="' + (ah.on ? 'wb-red' : 'wb-gold') + '">' + (ah.on ? '停止掛機' : '開始掛機') + '</button></div>'
       + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">登出</span>'
       + '<span class="wb-row-sub">離開世界回到登入畫面（伺服器會存檔）</span></div>'
       + '<button type="button" id="wb-btn-logout" class="wb-red">登出</button></div>'
       + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">目前位置</span>'
       + '<span class="wb-row-sub">' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</span></div></div>';
+    var a = $('wb-btn-autohunt');
+    if (a) a.addEventListener('click', function () { toggleAutoHunt(); });
     var b = $('wb-btn-logout');
     if (b) b.addEventListener('click', function () { leaveToLogin(); });
+  }
+  // 自動狩獵：只做「選最近的怪 → 呼叫既有 doAttack（含走近相鄰格）」的排程；
+  // 傷害/死亡/經驗一律以 Whale 回包與推送為準，前端不自行結算。
+  function autoHuntStatusText() {
+    var ah = WB.autoHunt || {};
+    if (!ah.on) return '停止中（點「開始掛機」自動狩獵附近怪物）';
+    return '狩獵中 · 出手 ' + (ah.hits || 0) + ' 次 · 擊殺 ' + (ah.kills || 0) + ' · 目標 ' + (WB.targetUid != null ? nameOf(WB.targetUid) : '搜尋中');
+  }
+  function refreshAutoHuntUi() {
+    var st = $('wb-autohunt-status');
+    if (st) st.textContent = autoHuntStatusText();
+    var btn = $('wb-btn-autohunt');
+    if (btn) {
+      var on = !!(WB.autoHunt && WB.autoHunt.on);
+      btn.textContent = on ? '停止掛機' : '開始掛機';
+      btn.className = on ? 'wb-red' : 'wb-gold';
+    }
+  }
+  function stopAutoHunt(reason) {
+    var ah = WB.autoHunt;
+    if (!ah) return;
+    if (ah.timer) { clearInterval(ah.timer); ah.timer = null; }
+    var was = ah.on;
+    ah.on = false; ah.busy = false;
+    refreshAutoHuntUi();
+    if (was && reason) logSysSafe('已停止自動狩獵（' + esc(reason) + '）。');
+  }
+  function startAutoHunt() {
+    var ah = WB.autoHunt;
+    if (!ah || ah.on) return;
+    if (!WB.inWorld) { logSysSafe('<span class="wb-log-warn">尚未進入世界，無法開始自動狩獵。</span>'); return; }
+    ah.on = true; ah.hits = 0; ah.kills = 0; ah.startedAt = Date.now(); ah.busy = false;
+    ah.timer = setInterval(autoHuntTick, 900);
+    refreshAutoHuntUi();
+    logSysSafe('已開始自動狩獵：自動選最近的怪物，走近相鄰格後送出真實攻擊，結果以 Whale 回包為準。');
+  }
+  function toggleAutoHunt() {
+    if (WB.autoHunt && WB.autoHunt.on) stopAutoHunt('手動停止');
+    else startAutoHunt();
+  }
+  function autoHuntNearest() {
+    var sx = num(WB.self.x), sy = num(WB.self.y), best = null;
+    Object.keys(WB.entities).forEach(function (k) {
+      var e = WB.entities[k];
+      if (!e || !e.isMonster || e.kind !== 'npc') return;
+      if (e.status === 8 || e.dead) return;
+      var d = Math.max(Math.abs(num(e.x) - sx), Math.abs(num(e.y) - sy));
+      if (d > 12) return;
+      if (!best || d < best.d) best = { id: e.id, d: d };
+    });
+    return best;
+  }
+  function autoHuntTick() {
+    var ah = WB.autoHunt;
+    if (!ah || !ah.on || !WB.inWorld) return;
+    if (WB.moving || ah.busy) { refreshAutoHuntUi(); return; }
+    if (num(WB.self.hp) <= 0) { stopAutoHunt('角色生命值為 0'); return; }
+    var near = autoHuntNearest();
+    if (!near) { refreshAutoHuntUi(); return; }
+    selectTarget(near.id);
+    ah.busy = true;
+    var id = near.id, waited = 0;
+    doAttack(id);
+    var t = setInterval(function () {
+      waited += 200;
+      var e2 = WB.entities[String(id)];
+      var gone = !e2 || e2.status === 8 || e2.dead;
+      if (gone || waited >= 2200) {
+        clearInterval(t);
+        ah.busy = false;
+        if (gone) {
+          ah.kills++;
+          if (String(WB.targetUid) === String(id)) WB.targetUid = null;
+        } else {
+          ah.hits++;
+        }
+        refreshAutoHuntUi();
+      }
+    }, 200);
   }
   function renderUnsupportedTab(id, msg) {
     var el = $(id);
     if (!el) return;
     el.innerHTML = '<div class="wb-tab-note">' + esc(msg) + '</div>';
   }
-  var DT_UNKNOWN = ['dt-mdmg', 'dt-mhit', 'dt-mcrit-p', 'dt-mcritdmg', 'dt-rdmg', 'dt-rhit', 'dt-rcrit-p', 'dt-rcritdmg', 'dt-er', 'dt-hpr', 'dt-potion', 'dt-dr', 'dt-movespeed', 'dt-spd', 'dt-mgdmg', 'dt-mhit-mag', 'dt-mcrit', 'dt-mgcritdmg', 'dt-mpr', 'dt-mpreduce', 'dt-mpkill', 'dt-edmg', 'dt-ehit', 'dt-buffs'];
+  var DT_UNKNOWN = ['dt-mdmg', 'dt-mhit', 'dt-mcrit-p', 'dt-mcritdmg', 'dt-rdmg', 'dt-rhit', 'dt-rcrit', 'dt-rcritdmg', 'dt-er', 'dt-hpr', 'dt-potion', 'dt-dr', 'dt-movespeed', 'dt-spd', 'dt-mgdmg', 'dt-mhit-mag', 'dt-mcrit', 'dt-mgcritdmg', 'dt-mpr', 'dt-mpreduce', 'dt-mpkill', 'dt-edmg', 'dt-ehit', 'dt-buffs'];
   function renderStatsTab() {
     var s = WB.self;
     if (!s || !WB.inWorld) return;
     var map = {
       'dt-str': s.str, 'dt-dex': s.dex, 'dt-con': s.con, 'dt-int': s.intel, 'dt-wis': s.wis, 'dt-cha': s.cha,
-      'dt-sp': s.sp, 'dt-mr': s.mr, 'dt-resnone': s.lawful, 'dt-resfire': s.fire, 'dt-reswater': s.water, 'dt-reswind': s.wind, 'dt-researth': s.earth
+      'dt-sp': s.sp, 'dt-mr': s.mr, 'dt-resnone': s.resnone != null ? s.resnone : null, 'dt-resfire': s.fire, 'dt-reswater': s.water, 'dt-reswind': s.wind, 'dt-researth': s.earth
     };
     Object.keys(map).forEach(function (id) { setText(id, map[id] != null ? map[id] : '—'); });
     DT_UNKNOWN.forEach(function (id) { setText(id, '—'); });
@@ -2100,8 +2187,35 @@
     if (id == null) return;
     var e = WB.entities[String(id)];
     if (!e || e.status === 8 || e.dead) return;
+    // 先走到攻擊範圍再攻擊：Whale 對超距/無視線目標是靜默丟棄（無 S_Attack 回包），
+    // 前端若直接送 attackMob 只會得到 server_no_attack_response。相鄰格以可通行位元挑選，
+    // 移動本身仍走 Whale 權威 moveTo；到步後重新確認目標仍活著才送攻擊。
+    var sx = num(WB.self.x), sy = num(WB.self.y);
+    var dist = Math.max(Math.abs(num(e.x) - sx), Math.abs(num(e.y) - sy));
+    if (dist > 1) {
+      var wm = getWalkMap(WB.mapId);
+      var bestTile = null, bestD = Infinity;
+      for (var ddy = -1; ddy <= 1; ddy++) for (var ddx = -1; ddx <= 1; ddx++) {
+        if (!ddx && !ddy) continue;
+        var tx = num(e.x) + ddx, ty = num(e.y) + ddy;
+        if (wm && !walkIsPassablePoint(wm, tx, ty)) continue;
+        var dd = Math.max(Math.abs(tx - sx), Math.abs(ty - sy));
+        if (dd < bestD) { bestD = dd; bestTile = { x: tx, y: ty }; }
+      }
+      if (!bestTile) { logSysSafe('<span class="wb-log-warn">目標旁邊沒有可站的位置，無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return; }
+      rpc('moveTo', { x: bestTile.x, y: bestTile.y, map: WB.mapId, maxSteps: 24 }).then(function (mv) {
+        var t2 = WB.entities[String(id)];
+        if (!t2 || t2.status === 8 || t2.dead) return;
+        if (!mv.ok) { logSysSafe('<span class="wb-log-warn">靠近目標失敗（' + esc(mv.error || '伺服器無回應') + '），無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return; }
+        attackNow(id);
+      });
+      return;
+    }
+    attackNow(id);
+  }
+  function attackNow(id) {
     rpc('attackMob', { mobUid: num(id) }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立，請稍後再試' + '</span>'); return; }
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立（' + esc(res.error || '伺服器無回應') + '），請稍後再試' + '</span>'); return; }
       var ce = res.combatEvent || {};
       if (res.character) { WB.self = Object.assign(WB.self, res.character); renderHud(); }
       if (ce.targetDead) {
@@ -2155,6 +2269,7 @@
     });
   }
   function leaveToLogin() {
+    stopAutoHunt('登出');
     rpc('logout', {}).then(function (res) {
       WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
       var gs = $('game-screen'); if (gs) gs.classList.add('hidden');
@@ -2182,6 +2297,12 @@
           if (d[k] !== undefined) s[k] = d[k];
         });
         if (WB.inWorld) { renderHud(); renderStatsTab(); }
+        break;
+      }
+      case 'weight': {
+        if (d.weightPct !== undefined) WB.self.weightPct = d.weightPct;
+        if (d.weight242 !== undefined) WB.self.weight242 = d.weight242;
+        if (WB.inWorld) renderHud();
         break;
       }
       case 'hp': {
@@ -2495,8 +2616,12 @@
     };
     // 單機舊選單、快捷鍵與延遲回呼都走全域函式。聯機由伺服器持久化。
     function unavailable() { return false; }
-    window.saveGame = window.openCollectionPanel = window.openAutoSellRules = unavailable;
-    document.querySelectorAll('#btn-audit, #btn-collection, #btn-autosell, #tab-audit, #collection-panel, #autosell-rule-modal')
+    // CLASSIC-FIRST（2026-12-24）：保留 12 格入口按鈕（統計/存檔、收藏、自動販賣）；
+    // 單機手動存檔與單機模組仍封鎖，收藏／自動販賣改由 44-wb-classic-panels 的橋接面板呈現。
+    window.saveGame = unavailable;
+    window.openCollectionPanel = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.open('collection')); };
+    window.openAutoSellRules = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.open('autosell')); };
+    document.querySelectorAll('#collection-panel, #autosell-rule-modal')
       .forEach(function (el) { el.remove(); });
     window.openPandoraShortcut = function () { logSysSafe('黑市在這個模式尚未開放。'); };
     window.returnToTown = function () { logSysSafe('回村在這個模式尚未開放，請找傳送 NPC。'); };

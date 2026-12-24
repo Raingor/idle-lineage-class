@@ -1,0 +1,138 @@
+/*
+ * wb-classic-panels.css — CLASSIC-FIRST 面板（僅 body.wb-mode）
+ * 原版裝備紙娃娃（19 槽雙頁、E 標識、負重列）、武器/防具清單、統計等緊湊面板。
+ */
+body.wb-mode #game-screen #tab-content-panel:not(.hidden) {
+    overflow: hidden;
+}
+
+/* 12 格：CLASSIC-FIRST 恢復 統計/存檔、收藏、自動販賣 三格（原 css 曾在 wb-mode 隱藏） */
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > :is(#btn-audit, #btn-collection, #btn-autosell) {
+    display: flex !important;
+}
+/* 桌面：原版 12 格 3 列 × 4 排（144222 參考），設定不再独占一列 */
+@media (min-width: 769px) {
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-column: auto !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon {
+        width: calc(var(--slot) * .53); height: calc(var(--slot) * .53);
+    }
+}
+
+/* 裝備紙娃娃 */
+#tab-equip.wbcp-tab, #tab-weapons.wbcp-tab, #tab-armors.wbcp-tab,
+#tab-audit.wbcp-tab, #tab-pvp.wbcp-tab, #tab-clan.wbcp-tab,
+#tab-collection.wbcp-tab, #tab-autosell.wbcp-tab {
+    padding: 8px;
+    color: #e5e7eb;
+}
+.wbcp-eq { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.wbcp-eq-frame {
+    position: relative;
+    margin: 0 auto;
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: 183 / 408;
+    max-width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid #6b5634;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #17120c;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55));
+    user-select: none;
+}
+.wbcp-eq-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.wbcp-eq-slots { position: absolute; inset: 0; pointer-events: none; }
+.wbcp-eq-slots .equipment-visual-slot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1%;
+    border: 0; background: transparent;
+    pointer-events: auto;
+    border-radius: 4px;
+}
+.wbcp-eq-slots .equipment-visual-slot.is-filled { cursor: pointer; }
+.wbcp-eq-slots .equipment-visual-slot.is-filled:hover { background: rgba(255, 214, 130, .14); }
+.wbcp-eq-slots .equipment-visual-slot img {
+    width: 88%; height: 88%; object-fit: contain;
+    filter: drop-shadow(0 2px 3px #000);
+}
+.wbcp-eq-slots .equipment-slot-equipped { font-size: 9px; min-width: 12px; height: 12px; left: 1px; top: 1px; }
+.wbcp-noimg { color: #d4c7aa; font-weight: 700; font-size: 11px; }
+.wbcp-eq-weight {
+    position: absolute;
+    left: 52%; top: 93.14%; width: 39%; height: 4.17%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #f0ebe2;
+    white-space: nowrap; pointer-events: none;
+}
+.wbcp-eq-page {
+    position: absolute; top: 93.14%; height: 4.17%;
+    border: 1px solid #7a6540; border-radius: 2px;
+    background: rgba(20, 14, 9, .7); color: #e8dcc0;
+    font-size: 9px; line-height: 1; padding: 0; cursor: pointer;
+}
+.wbcp-eq-page:disabled { opacity: .35; cursor: default; }
+#wbcp-eq-prev { left: 8.2%; width: 20.77%; }
+#wbcp-eq-next { left: 28.96%; width: 20.22%; }
+.wbcp-eq-detail {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 5px 7px;
+    border: 1px solid #5b4a2d; border-radius: 5px;
+    background: linear-gradient(180deg, #262019, #171310);
+    font-size: 11px; line-height: 1.35;
+}
+.wbcp-eq-detail.wbcp-eq-hint { color: #b9a98a; }
+.wbcp-eq-dname { font-weight: 700; color: #fde68a; display: flex; align-items: center; gap: 5px; }
+.wbcp-eq-slot { font-size: 9.5px; font-weight: 400; color: #94a3b8; border: 1px solid #475569; border-radius: 3px; padding: 0 4px; }
+.wbcp-eq-dmeta { color: #cbd5e1; font-size: 10px; flex: 1 1 auto; min-width: 0; }
+
+/* 武器／防具列表 */
+.wbcp-title { font-size: 13px; font-weight: 700; color: #fde68a; padding: 0 0 4px; border-bottom: 1px solid #5b4a2d; }
+.wbcp-msg { font-size: 11px; color: #bfe3b0; padding: 2px 0; }
+.wbcp-note { font-size: 11px; line-height: 1.5; color: #c7bda8; padding: 3px 0; }
+.wbcp-empty { font-size: 11px; line-height: 1.55; color: #b9a98a; padding: 6px 2px; }
+.wbcp-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.wbcp-grow {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 6px; border: 1px solid #4a3f2e; border-radius: 5px;
+    background: rgba(30, 25, 18, .85);
+}
+.wbcp-gicon { width: 30px; height: 30px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border: 1px solid #57482f; border-radius: 4px; background: #120e0a; }
+.wbcp-gicon img { width: 100%; height: 100%; object-fit: contain; }
+.wbcp-gicon i { font-style: normal; color: #8b7d63; }
+.wbcp-gmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.wbcp-gmain b { font-size: 11.5px; color: #f1e6c8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbcp-gmain small { font-size: 9.5px; color: #9c8f78; }
+.wbcp-kv { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+.wbcp-kv > div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 4px; border-bottom: 1px dashed #3e3425; font-size: 11px; }
+.wbcp-kv span { color: #a89a80; flex: 0 0 auto; }
+.wbcp-kv b { color: #f3e7c9; font-weight: 600; text-align: right; word-break: break-word; }
+.wbcp-srow { display: flex; justify-content: space-between; padding: 3px 4px; font-size: 11.5px; border-bottom: 1px dashed #3e3425; }
+.wbcp-srow small { color: #94a3b8; }
+
+/* 原版按鈕樣式沿用 .wbp-btn（js/41 已定義）；若尚未定義則補最小可點樣式 */
+body.wb-mode #tab-content-panel .wbp-btn {
+    padding: 2px 8px; border-radius: 4px; border: 1px solid #7a6540;
+    font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    min-height: 26px;
+}
+body.wb-mode #tab-content-panel .wbp-btn-gold { background: #3b2c12; color: #fde68a; border-color: #b89243; }
+body.wb-mode #tab-content-panel .wbp-btn-red { background: #3a1414; color: #fca5a5; border-color: #7f1d1d; }
+
+/* 橋接模式地圖標題列純顯示（控件已在 js/38 隱藏）：整列連子元素都不攔截世界點擊，
+   否則手機上靠近地圖上緣的怪物 token 會被子 span 擋住而無法雙擊。 */
+body.wb-mode #game-screen #map-view-panel > .panel-header,
+body.wb-mode #game-screen #map-view-panel > .panel-header * {
+    pointer-events: none !important;
+}

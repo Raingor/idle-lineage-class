@@ -737,6 +737,26 @@ body.wb-mode #wb-remember-account:checked { background:var(--wb-amber); box-shad
     body.wb-mode #game-screen #tab-content-panel:not(.hidden) { height: min(200px,24dvh) !important; }
 }
 
+@media (max-width: 768px) and (orientation: portrait) {
+    /* Anchor the open drawer above the log independently of shortcut row count. */
+    body.wb-mode #game-screen #tab-content-panel:not(.hidden) {
+        position: fixed;
+        right: var(--hud-gap);
+        bottom: var(--hud-clear);
+        margin-bottom: 0;
+    }
+}
+body.wb-mode #wb-trade button, body.wb-mode #wb-trade input {
+    min-height: 40px; padding: 4px 10px; margin: 2px;
+    border: 1px solid var(--wb-gold-line); color: var(--wb-ink); background: #321e12;
+}
+body.wb-mode #wb-trade input { width: 70px; }
+body.wb-mode #wb-trade .wb-row { flex-wrap: wrap; background: var(--wb-panel-bg); }
+body.wb-mode #wb-trade .wb-row span { flex: 1 0 100%; }
+body.wb-mode #wb-panel .wbp-row:has([data-wbp-use]) { grid-template-areas: 'main main' 'act act' 'detail detail'; }
+body.wb-mode #wb-panel .wbp-row:has([data-wbp-use]) .wbp-row-act { justify-content: flex-end; flex-wrap: wrap; }
+body.wb-mode #wb-panel .wbp-row-act select { max-width: 100%; color: var(--wb-ink); background: #321e12; }
+
 /* ── 6. 手機橫屏（orientation: landscape，矮視口） ──────────────────────────
    目標：在 844×390 / 780×360 / 740×360 這類手機橫屏把大廳、選角、建角與遊戲內 HUD
    重新排成「左右分欄、按鈕不小於 40px、地圖中央留給角色」的版面；
@@ -1280,6 +1300,7 @@ body.wb-mode #game-screen:not(.hidden) {
 }
 /* 地圖標題列：壓成細的一行，避開瀏海／圓角 */
 body.wb-mode #game-screen #map-view-panel > .panel-header {
+    pointer-events: none;   /* 橋接模式此列已無可點控件；否則靠地圖上緣的怪物／NPC／地面點會被透明列攔截 */
     top: max(4px, env(safe-area-inset-top));
     left: max(6px, env(safe-area-inset-left));
     right: max(6px, env(safe-area-inset-right));
@@ -1524,11 +1545,16 @@ body.wb-mode #game-screen #log-row { grid-template-rows: var(--vitals) minmax(0,
 body.wb-mode #game-screen #syslog-panel #sys-log-pins { max-height: 14%; overflow-y:auto; }
 body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > :is(#btn-audit,#btn-collection,#btn-autosell) { display:none; }
 body.wb-mode #game-screen #log-row .status-vitals-row {
-    grid-column: 1/-1; height: 100%; aspect-ratio: auto;
-    background-color: rgba(20,12,9,.76); border-block: 1px solid var(--wb-gold-line);
+    grid-column: 1/-1;
+    justify-self: center;
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 334 / 34;
+    background-color: rgba(20,12,9,.76);
 }
-body.wb-mode #log-row .compact-vital-bar { height: 43%; min-height: 12px; background: #170e0b; }
-body.wb-mode #log-row .compact-vital-bar .bar-text { font: bold clamp(10px,1vw,14px)/1 Georgia,serif; color: white; }
+body.wb-mode #log-row .compact-vital-bar { height: 35%; min-height: 10px; background: #170e0b; }
+body.wb-mode #log-row .compact-vital-bar .bar-text { font: bold clamp(8px,.8vw,12px)/1 Georgia,serif; color: white; }
 body.wb-mode #txt-hp::before { content: 'HP: '; }
 body.wb-mode #txt-mp::before { content: 'MP: '; }
 body.wb-mode #log-row #bar-hp { background: linear-gradient(#f45b45,#9c100b 55%,#610607); }
@@ -1560,9 +1586,18 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation
 body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon { width:19px; height:19px; }
 
 /* 桌機（寬 ≥769、高 ≥521）：底欄總高度 220px（含下方間距 232px / 900px ≈ 25.8%），
-   對齊參考截圖 pipilineage 底欄約 25.5% 的視口比例；左右面板同步增高對齊。 */
+   對齊參考截圖 pipilineage 底欄約 25.5% 的視口比例；左右面板同步增高對齊。
+   兩欄對照參考日誌面板 555.5×279.5（w/h≈1.99）→ 358×180；血條列用原圖高度 34px。 */
 @media (min-width: 769px) and (min-height: 521px) {
-    body.wb-mode #game-screen:has(#wb-world) { --hud-log:220px; --slot:78px; --strip:44px; --vitals:48px; }
+    body.wb-mode #game-screen:has(#wb-world) { --hud-log:220px; --slot:78px; --strip:44px; --vitals:34px; }
+    body.wb-mode #game-screen #log-row { grid-template-columns: repeat(2, minmax(0, 358px)); justify-content: center; }
+    body.wb-mode #game-screen #syslog-panel > .panel-header { line-height: 1.25; }
+    body.wb-mode #game-screen #combat-log-panel > .panel-header { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 3px !important; }
+    body.wb-mode #game-screen #combat-log-panel > .panel-header > div,
+    body.wb-mode #game-screen #combat-log-panel > .panel-header #combat-filter-pills { flex-wrap: nowrap !important; justify-content: flex-start !important; flex: 0 0 auto; }
+    body.wb-mode #game-screen #combat-log-panel > .panel-header #combat-filter-pills { gap: 2px !important; }
+    body.wb-mode #game-screen #combat-log-panel .logtab-btn { padding: 4px 5px; font-size: 11.5px; }
+    body.wb-mode #game-screen #combat-log-panel .cf-pill { padding: 1px 3px; font-size: 10px; }
     body.wb-mode #game-screen:has(#wb-world) #status-panel .panel-header { padding:4px 7px; line-height:20px; }
     body.wb-mode #game-screen:has(#wb-world) #status-panel .status-compact-body { padding:6px 8px; gap:4px; }
     body.wb-mode #game-screen:has(#wb-world) #status-panel :is(.status-stat,.status-level-row,.status-gold-row) { height:21px; line-height:21px; }
@@ -1570,7 +1605,7 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .
 }
 @media(max-width:768px) {
     /* 390×844 直式：把三區壓成更接近參考底欄比例的單層堆疊；按鈕高度仍維持 40px。 */
-    body.wb-mode #game-screen:has(#wb-world) { --hud-log:116px; --hud-left:39vw; --hud-right:55vw; --hud-dock:136px; --slot:44px; --strip:30px; --vitals:28px; }
+    body.wb-mode #game-screen:has(#wb-world) { --hud-log:152px; --hud-left:39vw; --hud-right:55vw; --hud-dock:146px; --slot:44px; --strip:40px; --vitals:28px; }
     body.wb-mode #game-screen #col-left #wb-map-label { display:none; }
     body.wb-mode #game-screen #status-panel .status-compact-body { gap:0; padding:2px 5px; font:10.5px/13px var(--wb-serif); }
     body.wb-mode #game-screen #status-panel .panel-header { padding:1px 5px; line-height:15px; }
@@ -1585,9 +1620,11 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .
     body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label { font-size:11px; line-height:13px; }
     body.wb-mode #game-screen #log-row .panel-header { padding:1px 4px; }
     body.wb-mode #game-screen #log-row :is(#combat-log,#sys-log,#world-log) { padding:1px 4px !important; line-height:1.3; }
-    body.wb-mode #game-screen #world-send { min-width:40px; padding:0 6px !important; font-size:11px !important; }
-    body.wb-mode #game-screen #combat-log-panel .logtab-btn { padding:0 7px; font-size:10.5px; }
-    body.wb-mode #game-screen #combat-log-panel .cf-pill { padding:0 4px; font-size:9.5px; min-width:32px; }
+    body.wb-mode #game-screen #world-input { height:40px; min-height:40px; padding:0 8px !important; font-size:13px !important; }
+    body.wb-mode #game-screen #world-send { height:40px; min-height:40px; min-width:40px; padding:0 8px !important; font-size:11px !important; }
+    body.wb-mode #game-screen #combat-log-panel .logtab-btn { min-height:40px; padding:0 9px; font-size:11.5px; }
+    body.wb-mode #game-screen #combat-log-panel .cf-pill { min-height:40px; min-width:40px; padding:0 5px; font-size:10px; }
+    body.wb-mode #game-screen #log-row .wander-broadcast-name { min-height:40px; min-width:40px; }
 }
 @media(max-width:768px) {
     /* 直式手機：戰鬥日誌標題列（分頁＋篩選藥丸）保持單列可橫向捲動，不疊成多行佔高度 */
@@ -1605,7 +1642,7 @@ body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .
     }
 }
 @media(max-height:520px) and (orientation:landscape) and (max-width:1000px) {
-    body.wb-mode #game-screen:has(#wb-world) { --hud-left:clamp(148px,20.5vw,176px); --hud-right:196px; --hud-log:124px; --slot:40px; --strip:30px; --vitals:24px; }
+    body.wb-mode #game-screen:has(#wb-world) { --hud-left:clamp(148px,20.5vw,176px); --hud-right:196px; --hud-log:140px; --slot:40px; --strip:40px; --vitals:24px; }
     body.wb-mode #game-screen #status-panel .status-compact-body { display:grid; grid-template-columns:1fr 1fr; gap:1px 6px; padding:2px 5px; font:11px/14px var(--wb-serif); }
     body.wb-mode #status-panel :is(.status-defense-row,#wb-condition) { grid-column:1/-1; }
     body.wb-mode #game-screen #status-panel .status-gold-row { grid-column:1/-1; }

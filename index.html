@@ -19,9 +19,10 @@
     <link rel="stylesheet" href="css/tailwind-built.css"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <link rel="stylesheet" href="css/game-hud.css?v=4">
     <!-- 🎒 背包／技能面板（whale-bridge 模式專用，獨立模組）：只在 body.wbp-on 生效，單機模式不受影響 -->
-    <link rel="stylesheet" href="css/wb-bag-skill.css?v=2">
+    <link rel="stylesheet" href="css/wb-bag-skill.css?v=3">
     <!-- 🎛️ whale-bridge 模式介面統一（金框暖色系、繁中、技術字樣收進折疊區）：只在 body.wb-mode 生效 -->
-    <link rel="stylesheet" href="css/wb-ui-unify.css?v=4">
+    <link rel="stylesheet" href="css/wb-ui-unify.css?v=7">
+    <link rel="stylesheet" href="css/wb-classic-panels.css?v=1">
     <!-- 📌 登入畫面：版本號貼齊金框底部（只改垂直錨定，水平位置沿用原設定不動）。
          金框實測（310.png 像素掃描）：上 8.75%、內框底線 60.8%（底部花紋到 62.9%）；
          #login-meta-layer 原 left:5.8% / width:25.4%（桌機）不變。 -->
@@ -389,7 +390,7 @@
                 <button class="btn text-base py-2 font-bold px-0" onclick="switchTab('armors', this)"><img class="hud-tab-icon" src="assets/icons/armors/木盾.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">防具</span></button>
                 <button class="btn text-base py-2 font-bold px-0" onclick="switchTab('items', this)"><img class="hud-tab-icon" src="assets/icons/items/紅色藥水.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">道具</span></button>
                 <!-- 第三排：統計/存檔 / 收藏 / 一鍵賣出 -->
-                <button class="btn text-base py-2 font-bold px-0" style="background: linear-gradient(135deg, #28350f 0%, #6b8e23 26%, #202b0c 48%, #566f1f 72%, #151d08 100%); color: #ecfccb; border-color: #84cc16;" onclick="switchTab('audit', this); saveGame()"><img class="hud-tab-icon" src="assets/icons/items/對武器施法的卷軸.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">統計/存檔</span></button>
+                <button id="btn-audit" class="btn text-base py-2 font-bold px-0" style="background: linear-gradient(135deg, #28350f 0%, #6b8e23 26%, #202b0c 48%, #566f1f 72%, #151d08 100%); color: #ecfccb; border-color: #84cc16;" onclick="switchTab('audit', this); saveGame()"><img class="hud-tab-icon" src="assets/icons/items/對武器施法的卷軸.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">統計/存檔</span></button>
                 <button id="btn-collection" class="btn text-base py-2 font-bold px-0" style="background: linear-gradient(135deg, #4a2f0c 0%, #b3850e 28%, #3f2a0c 52%, #9a720c 76%, #2e2008 100%); color: #fde68a; border-color: #d4a017;" onclick="openCollectionPanel()"><img class="hud-tab-icon" src="assets/icons/items/紅寶石.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">收藏</span></button>
                 <button id="btn-autosell" class="btn text-base py-2 font-bold px-0" style="background: linear-gradient(135deg, #2e1065 0%, #6d28d9 28%, #1e1b4b 52%, #7c3aed 76%, #1e133f 100%); color: #ddd6fe; border-color: #8b5cf6;" onclick="openAutoSellRules()"><img class="hud-tab-icon" src="assets/icons/items/金幣.png" alt="" width="16" height="16" draggable="false"><span class="hud-tab-label">自動販賣</span></button>
                 <!-- 第四排：社交 / 血盟 / 設定 -->
@@ -637,7 +638,7 @@
 <script src="js/08-items-equip.js?v=v3.9-inferno-2"></script>
 <script src="js/09-vfx-render.js?v=v3.9-inferno-1"></script>
     <script src="js/10-ui-tabs.js?v=v3.9-inferno-3"></script>
-<script src="js/11-world-map.js?v=v3.9-inferno-2"></script>
+<script src="js/11-world-map.js?v=v3.9-inferno-3"></script>
 <script src="js/12-npc-quests.js?v=v3.8.36-save-integrity"></script>
 <script src="js/13-shop-save.js?v=v3.9-inferno-2"></script>
 <script src="js/14-craft-pandora.js?v=v3.9-pirate-lizard-2"></script>
@@ -664,10 +665,12 @@
 <script src="js/36-inferno-tactics.js?v=v3.9-inferno-2"></script>
 <script src="js/37-whale-bridge-adapter.js?v=1"></script>
 <script src="js/43-wb-map2005.js?v=1"></script>
-<script src="js/38-whale-bridge-mode.js?v=11"></script>
+<script src="js/38-whale-bridge-mode.js?v=13"></script>
 <script src="js/40-remote-players.js?v=1"></script>
 <!-- 🎒 背包／技能面板（獨立模組；不修改 js/38，只包一層 window.switchTab 決定面板顯示） -->
 <script src="js/42-wb-icon-index.js?v=1"></script>
 <script src="js/41-bag-skill-panels.js?v=4"></script>
+<script src="js/44-wb-classic-panels.js?v=1"></script>
+<script src="js/wb-trade.js?v=1"></script>
 </body>
 </html>

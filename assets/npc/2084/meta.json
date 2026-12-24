@@ -1,0 +1,112 @@
+{
+ "canvas": {
+  "w": 68,
+  "h": 71
+ },
+ "latticeOrigin": {
+  "x": 34,
+  "y": 70
+ },
+ "files": {
+  "idle": {
+   "src": "L1Justice Sprite.pak 2084-{0,4,8,12}.spr decoded f0 (south idle cycle, pc8186 research decoded-2084); bottom-center aligned to common 68x71 canvas",
+   "frames": 4,
+   "frameMeta": [
+    {
+     "frame": 0,
+     "px": 738,
+     "bbox": [
+      0,
+      0,
+      65,
+      65
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 1,
+     "px": 782,
+     "bbox": [
+      0,
+      0,
+      67,
+      63
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 2,
+     "px": 783,
+     "bbox": [
+      0,
+      0,
+      66,
+      63
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 3,
+     "px": 812,
+     "bbox": [
+      0,
+      0,
+      66,
+      70
+     ],
+     "hdrOK": false
+    }
+   ]
+  },
+  "idle_s": {
+   "src": "L1Justice Sprite.pak 2085-{0,4,8,12}.spr decoded f0 (shadow, pc8186 research decoded-2085); bottom-center aligned",
+   "frames": 4,
+   "frameMeta": [
+    {
+     "frame": 0,
+     "px": 249,
+     "bbox": [
+      0,
+      0,
+      66,
+      8
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 1,
+     "px": 249,
+     "bbox": [
+      0,
+      0,
+      67,
+      10
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 2,
+     "px": 267,
+     "bbox": [
+      0,
+      0,
+      67,
+      24
+     ],
+     "hdrOK": false
+    },
+    {
+     "frame": 3,
+     "px": 283,
+     "bbox": [
+      0,
+      0,
+      65,
+      21
+     ],
+     "hdrOK": false
+    }
+   ]
+  }
+ }
+}

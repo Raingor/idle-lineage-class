@@ -11,7 +11,7 @@
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
 
-    <title>放置天堂 - 單機完整版</title>
+    <title>放置天堂</title>
     <link rel="icon" type="image/png" href="assets/favicon.png">   <!-- 🖼️ 瀏覽器分頁圖示(favicon)：把你的圖放到 assets/favicon.png 即生效；可改 href 路徑或副檔名(.ico/.svg) -->
 
     <link rel="stylesheet" href="css/style.css?v=v4.0-login-frame-1">
@@ -62,6 +62,64 @@
         #login-version { margin-bottom: 6.8cqw !important; }
       }
     </style>
+    <style>
+      /* 左側登入金框：豐富特色說明並撐滿內框高度（310.png 內框底線 60.8%） */
+      @media (min-width: 601px) {
+        #login-title-layer {
+          left: 3.1% !important;
+          top: 11.2% !important;
+          bottom: 42.5% !important;
+          width: 30.8% !important;
+          display: flex;
+          flex-direction: column;
+          text-align: center;
+        }
+        #login-title-layer h1 {
+          margin: 0 0 .55cqw !important;
+          font-size: clamp(15px, 8.2cqw, 34px) !important;
+        }
+        #login-tagline {
+          margin: 0 0 1.35cqw;
+          font-size: clamp(8px, 2.65cqw, 12px);
+          letter-spacing: .1em;
+          color: #d7b56a;
+          text-shadow: 0 1px 3px #000;
+        }
+        #login-update-notes {
+          flex: 1 1 auto;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: .32cqw;
+          width: 82%;
+          margin: 0 auto;
+          padding: 0 .25em 0 1.5em;
+          font-size: clamp(8px, 3.02cqw, 14px);
+          line-height: 1.36;
+          color: #f2e6cc;
+        }
+        #login-update-notes li { margin: 0 !important; }
+        #login-update-notes b { color: #f7df91; font-weight: 700; }
+        #login-testnote {
+          margin: .8cqw 0 0;
+          font-size: clamp(7px, 2.35cqw, 11px);
+          letter-spacing: .05em;
+          color: #c9b987;
+        }
+      }
+      @media (min-width: 601px) and (max-height: 480px) and (orientation: landscape) {
+        #login-title-layer { bottom: 42.5% !important; }
+        #login-tagline, #login-testnote { display: none; }
+        #login-update-notes { font-size: 3.1cqw; line-height: 1.22; gap: 0; }
+      }
+      @media (max-width: 600px) {
+        #login-tagline { margin: 0 0 2cqw; font-size: 3.9cqw; color: #d7b56a; }
+        #login-testnote { margin-top: 2cqw; font-size: 3.0cqw; color: #c9b987; }
+        #login-update-notes { font-size: 4.2cqw; line-height: 1.34; }
+        #login-update-notes li + li { margin-top: .3em !important; }
+        #login-update-notes b { color: #f7df91; font-weight: 700; }
+      }
+    </style>
 </head>
 <body class="h-screen w-screen overflow-hidden">
 
@@ -74,15 +132,21 @@
         <img id="login-bg-image" fetchpriority="high" src="public/assets/login/310.png" alt="登入畫面背景">
         <img id="login-anim-image" src="public/assets/login/273.png" alt="登入畫面動畫">
         <div id="login-title-layer" class="text-center">
-            <h1 class="text-4xl font-bold text-yellow-400 mb-2">放置天堂 - 單機完整版</h1>
-            <ol id="login-update-notes" aria-label="本次更新說明">
-                <li>Whale 權威橋接：登入、選角、建角與世界</li>
-                <li>Classic 場景與素材：地景、角色、怪物、NPC、物品</li>
-                <li>NPC 別名：148→51、986→727、7868→1222</li>
-                <li>遠端玩家 Classic 外觀：八向行走、名牌獨立</li>
-                <li>行路鏡頭同步、名牌貼頭、面板獨立</li>
-                <li>未驗：跨圖、商店、裝備、組隊</li>
+            <h1 class="text-4xl font-bold text-yellow-400 mb-2">放置天堂</h1>
+            <p id="login-tagline">Whale 權威聯機 · Classic 原版重現</p>
+            <ol id="login-update-notes" aria-label="遊戲特色與更新說明">
+                <li><b>權威聯機</b>：Whale 結算登入、選角、建角與世界狀態</li>
+                <li><b>原版場景</b>：Classic 地景、角色、怪物、NPC、物品圖示</li>
+                <li><b>戰鬥技能</b>：普攻、光箭、傷害與 MP 同步、掉落與拾取</li>
+                <li><b>背包裝備</b>：道具資訊、使用、穿脫裝備與伺服器確認</li>
+                <li><b>玩家同屏</b>：遠端玩家八向行走、名牌獨立、鏡頭同步</li>
+                <li><b>NPC 互動</b>：原版 NPC 別名、對話視窗與服務入口</li>
+                <li><b>角色持久化</b>：登出重登後位置、經驗、背包與裝備保存</li>
+                <li><b>介面體驗</b>：名牌貼頭、面板獨立、繁中介面與快捷列</li>
+                <li><b>內測範圍</b>：12/25 受邀協同內測候選；未驗：跨圖、商店完整流程、組隊</li>
+                <li><b>後續更新</b>：更多原版場景互動、掛機與封測功能陸續開放</li>
             </ol>
+            <p id="login-testnote">邀請制內測 · 不公開註冊 · 不接金流</p>
         </div>
 
         <div id="main-menu" class="flex flex-col gap-5 items-center my-12">

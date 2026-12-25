@@ -360,6 +360,7 @@
   function wbLoginErrorText(res) {
     var e = res && res.error, reason = res && res.reason;
     if (e === 'login_rejected') {
+      if (String(reason) === '155') return '此帳號尚未註冊';
       if (String(reason) === '8') return '帳號或密碼不正確';
       if (String(reason) === '7') return '此帳號已在線上，請先登出再試';
       if (String(reason) === '0x16') return '此帳號已在線上，請先登出再試';
@@ -472,6 +473,7 @@
       if (!res.ok) {
         var msg;
         if (res.error === 'account_exists') msg = '此帳號已存在，請改用其他帳號或回登入分頁。';
+        else if (res.error === 'account_not_found') msg = '此帳號尚未註冊；目前未開放自助註冊，請使用已開通帳號。';
         else if (res.error === 'account_already_online') msg = '此帳號正在線上，請先登出再試。';
         else if (res.error === 'account_required') msg = '請輸入帳號';
         else if (res.error === 'password_required') msg = '請輸入密碼';

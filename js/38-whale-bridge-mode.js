@@ -489,6 +489,7 @@
       WB.maxSlots = res.maxSlots || 6;
       $('wb-reg-password').value = '';
       $('wb-reg-password2').value = '';
+      setText('wb-reg-err', ''); // P3-02：成功後不得殘留「建立帳號中…」
       showWhaleLoadSelect();
       logSysSafe('<span class="wb-log-ok">帳號已建立：' + esc(account) + '（角色 ' + WB.characters.length + '/' + WB.maxSlots + '）</span>');
     });

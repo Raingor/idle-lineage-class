@@ -67,3 +67,12 @@ window.whaleBridge = {
 前端只做三件事：(1) 送 RPC；(2) 把 Whale push 事件（`status/hp/mp/exp/entity/move/selfMove/attack/rangeSkill/action/effect/hpMeter/skillList/inventory/itemAdd/itemRemove/itemCount/hypertext/serverMessage/chat/...`）畫到既有 HUD 與世界 token；(3) CSS 動畫（lunge/hit/ring/float damage）用的是 Whale 封包裡的 `damage`，不自行擲骰、不扣血扣魔、不掉落、不寫存檔。所在地座標在移動期間是橋接 `selfMove` 的鏡像預測；存檔／登入後坐標來自 Whale DB 讀回。
 
 已知未接入 Whale 的單機分頁（裝備/武器/防具/社交/血盟/設定、收藏、自動販賣、黑市、回村、瞬移、復活、單機地圖切換、角色刪除、存檔匯入/匯出）在橋接模式只顯示「未接入」訊息或停用，不呼叫單機結算。
+
+## 斷線／重連契約（P2-02，已實作並驗證）
+
+- 每個瀏覽器 WebSocket 連線 = 一個獨立 Whale session（bridge `handleWS` 一對一建立 TCP 連線）。
+- WS 斷線時：`play/adapter.js` 立即把該連線所有 pending RPC 以 `{ ok:false, error:"bridge_ws_disconnected" }` 結束（不再永久 pending）；bridge 關閉 Whale TCP，Whale 執行斷線存檔（DB 落盤）。
+- 重連：下一次 `invoke` 時 adapter 自動重建 WS（約 3 秒內重試），但新 WS 是新的 Whale session，**未登入**；任何 gameplay RPC 會回 `{ ok:false, error:"not_logged_in" }`。
+- 前端引導（`js/38-whale-bridge-mode.js`）：in-world 時收到 transport `{connected:false}` 或任何 RPC 回 `not_logged_in` / `bridge_ws_unavailable` / `bridge_ws_disconnected`，顯示阻塞式提示 `#wb-reconnect-overlay`（「與伺服器連線中斷」／「已重新連線，請重新登入」），點「重新登入」回到登入卡（保留帳號預填，密碼永不寫入任何儲存）；選角畫面遇到 `not_logged_in` 直接回登入卡並提示。
+- 存檔不丟：重新登入後由 Whale 讀回斷線前座標／等級／exp／金幣／背包／裝備（見 `stability/P2-02-P2-05-reconnect.json` 與 `gameplay/run-local-core.json` T11/T12）。
+- 驗證方式（P2-05）：以頁面 runtime 捕獲真正的 `WebSocket` 並呼叫 `close()` 中斷現有測試會話（不使用 `setOffline` 模擬），觀察提示、重新登入、資料一致與可再走動。

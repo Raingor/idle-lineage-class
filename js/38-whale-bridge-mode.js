@@ -173,6 +173,8 @@
       // 只有一張 Classic 原圖：object-fit:contain 保持 16:9 原比例，不重複平鋪。
       '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
+      // 場景圖只覆蓋部分地圖（fallback 試點）時，走出圖面覆蓋範圍就明說沒有圖，不偽造地形。
+      '#wb-scene-gap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#fde68a;font-size:12px;line-height:1.4;text-align:center;background:rgba(15,23,42,.86);border:1px solid #78350f;border-radius:8px;padding:5px 10px;max-width:80%;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
       '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .21s linear,top .21s linear;}',
@@ -849,7 +851,7 @@
     }
     var world = document.createElement('div');
     world.id = 'wb-world';
-    world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div></div>'
+    world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div><div id="wb-scene-gap" style="display:none"></div></div>'
       + '<div id="wb-tokens"></div>'
       + '<span id="wb-map-label" style="display:none">' + esc(sceneName(WB.mapId)) + '</span>'
       + '<span id="wb-pos-label" style="display:none"></span>'
@@ -895,6 +897,17 @@
   //  舊平鋪接縫 x32672.33 / y32830 都落在這唯一圖面內，不再有第二份重複圖）。
   // 鏡頭只在這張真實圖面內夾緊，不製造重複地形；圖外缺口如實列為素材限制。
   var WB_SCENE_ART = { pxPerTile: 24, anchorPx: { x: 648, y: 696 } };
+  // 版本化 fallback 綁定鏡射（js/43-wb-map-fallback.js，由
+  // L1JGO-Whale/tools/gen_wb_map_fallback.py 從 data/yaml/map_bindings.yaml 產生）：
+  // 只有 status=fallback_candidate 的內部地圖會補上場景；已經在上面宣告的 2005 基準不覆蓋。
+  // 每筆帶自己的 art（pxPerTile/anchorPx）、bounds（Whale 權威邊界）、cameraClamp 與 coverage。
+  (function () {
+    var reg = window.WB_MAP_BINDINGS;
+    if (!reg || !reg.scenes) return;
+    Object.keys(reg.scenes).forEach(function (k) {
+      if (!WB_SCENES[k] && reg.scenes[k] && reg.scenes[k].bg) WB_SCENES[k] = reg.scenes[k];
+    });
+  })();
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -1452,15 +1465,17 @@
     if (rt && rt.desc && rt.desc.type === 'mob' && rt.action === 'idle') startAnim(rk, 'idle', { force: true });
   }
   function applyScene() {
-    var img = $('wb-scene-img'), miss = $('wb-scene-missing');
+    var img = $('wb-scene-img'), miss = $('wb-scene-missing'), gap = $('wb-scene-gap');
     var mapId = num(WB.mapId);
     var sc = WB_SCENES[mapId];
-    WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null, loaded: false };
+    WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null,
+      art: sc && sc.art ? sc.art : null, clamp: sc ? (sc.cameraClamp || 'art_rect') : null, loaded: false };
     if (!img) return;
     if (!sc) {
       img.style.display = 'none';
       img.removeAttribute('src');
       if (img.parentElement) { img.parentElement.style.backgroundImage = 'none'; img.parentElement._wbBg = ''; }
+      if (gap) { gap.style.display = 'none'; gap.textContent = ''; }
       if (miss) { miss.style.display = 'block'; miss.textContent = '此區域尚未提供地圖。'; }
       return;
     }
@@ -1484,13 +1499,14 @@
     updateScenePan();
   }
   function sceneRectFor(a) {
-    var art = WB_SCENE_ART;
+    // 場景圖比例：有帶 art 的綁定（fallback 試點）用它自己的 pxPerTile/anchorPx，否則用 2005 基準。
+    var art = (WB.scene && WB.scene.art) || WB_SCENE_ART;
     var nat = (WB.scene && WB.scene.natural) || { w: 1920, h: 1080 };
     return {
-      x0: a.x - art.anchorPx.x / art.pxPerTile,
-      y0: a.y - art.anchorPx.y / art.pxPerTile,
-      w: nat.w / art.pxPerTile,
-      h: nat.h / art.pxPerTile
+      x0: a.x - num(art.anchorPx.x) / num(art.pxPerTile),
+      y0: a.y - num(art.anchorPx.y) / num(art.pxPerTile),
+      w: nat.w / num(art.pxPerTile),
+      h: nat.h / num(art.pxPerTile)
     };
   }
   function updateScenePan() {
@@ -1524,9 +1540,17 @@
     var sy0 = sr.y0 - (ih - sr.h) / 2;
     var minX = sx0 + cx / ts, maxX = (sx0 + iw) - (W - cx) / ts;
     var minY = sy0 + cy / ts, maxY = (sy0 + ih) - (H - cy) / ts;
+    // 版本化映射的 cameraClamp：fallback 試點只覆蓋部分地圖，鏡頭夾在 Whale 權威 bounds
+    // （map_bounds）而不是那張圖，否則玩家一走就出不了圖面；2005 基準維持原本的 art_rect。
+    var scNow = WB_SCENES[num(WB.mapId)];
+    var cb = (scNow && scNow.cameraClamp === 'map_bounds' && scNow.bounds) ? scNow.bounds : null;
+    if (cb) {
+      minX = num(cb.x0) + cx / ts; maxX = num(cb.x1) + 1 - (W - cx) / ts;
+      minY = num(cb.y0) + cy / ts; maxY = num(cb.y1) + 1 - (H - cy) / ts;
+    }
     var camX, camY;
-    if (minX > maxX) camX = sx0 + iw / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
-    if (minY > maxY) camY = sy0 + ih / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
+    if (minX > maxX) camX = cb ? (num(cb.x0) + num(cb.x1) + 1) / 2 : sx0 + iw / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
+    if (minY > maxY) camY = cb ? (num(cb.y0) + num(cb.y1) + 1) / 2 : sy0 + ih / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
     WB.cam = { x: camX, y: camY, ts: ts };
     WB.cameraClamp = { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
     WB.sceneImage = { x0: sx0, x1: sx0 + iw, y0: sy0, y1: sy0 + ih, w: iw, h: ih, cssW: drawW, cssH: drawH, cover: cover, copies: 1 };
@@ -1543,6 +1567,19 @@
     img.style.width = drawW.toFixed(2) + 'px';
     img.style.height = drawH.toFixed(2) + 'px';
     img.style.transform = 'translate(' + imgLeft.toFixed(2) + 'px,' + imgTop.toFixed(2) + 'px)';
+    // 走出場景圖覆蓋範圍就明說沒圖（僅 fallback 試點地圖；2005 行為不變）。
+    var gapEl = $('wb-scene-gap');
+    if (gapEl) {
+      if (cb) {
+        var outside = !(num(WB.self.x) >= sr.x0 && num(WB.self.x) <= sr.x0 + sr.w - 1 &&
+                        num(WB.self.y) >= sr.y0 && num(WB.self.y) <= sr.y0 + sr.h - 1);
+        gapEl.style.display = outside ? 'block' : 'none';
+        gapEl.textContent = outside ? '此處沒有場景圖（本圖僅部分覆蓋，約 ' + (scNow.coverage ? scNow.coverage.percent : 0) + '%）。' : '';
+      } else {
+        gapEl.style.display = 'none';
+        gapEl.textContent = '';
+      }
+    }
     renderMinimap();
   }
 

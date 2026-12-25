@@ -20,6 +20,7 @@
   var WB = {
     active: false,
     inWorld: false,
+    connection: { connected: true, reloginRequired: false },
     account: '',
     characters: [],
     maxSlots: 6,
@@ -90,8 +91,12 @@
   function rpc(method, payload) {
     var p = window.ClassicWhaleBridge.invoke(method, payload || {});
     return p.then(function (res) {
+      res = res || { ok: false, error: 'empty_response' };
       WB.lastRpc[method] = res;
-      return res || { ok: false, error: 'empty_response' };
+      if (!res.ok && (res.error === 'not_logged_in' || res.error === 'bridge_ws_disconnected' || res.error === 'bridge_ws_unavailable')) {
+        handleSessionLost(res.error);
+      }
+      return res;
     });
   }
 
@@ -237,7 +242,18 @@
       '.wb-row button{padding:3px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}',
       '.wb-row button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
       '.wb-row button.wb-red{border-color:#b8452f;background:linear-gradient(180deg,#7a2e20,#3d1710);color:#ffe7dc;min-height:32px;padding:0 12px;}',
-      '.wb-section-title{padding:2px 2px 4px;font-size:12px;font-weight:700;color:#fde68a;letter-spacing:.02em;}'
+      '.wb-section-title{padding:2px 2px 4px;font-size:12px;font-weight:700;color:#fde68a;letter-spacing:.02em;}',
+      // 斷線／重連引導（P2-02）：新的 WS 連線是獨立 Whale session，需重新登入；存檔由伺服器保留。
+      '#wb-reconnect-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,6,4,.78);}',
+      '#wb-reconnect-overlay[hidden]{display:none!important;}',
+      '#wb-reconnect-card{position:relative;box-sizing:border-box;width:min(420px,92vw);padding:22px 24px 18px;color:#f2e6cd;background:radial-gradient(130% 90% at 50% -12%,rgba(74,53,26,.98),rgba(22,14,10,.98));border:1px solid #c69c4a;border-radius:3px;box-shadow:0 12px 42px rgba(0,0,0,.6);text-align:center;}',
+      '#wb-reconnect-card::before{content:"";position:absolute;inset:5px;border:1px solid rgba(198,156,74,.34);pointer-events:none;}',
+      '#wb-reconnect-card h2{margin:0 0 10px;font-family:Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:22px;letter-spacing:.08em;color:#f3dfae;}',
+      '#wb-reconnect-card p{margin:0 0 10px;font-size:14px;line-height:1.55;color:#e4d0aa;}',
+      '#wb-reconnect-card .wb-reconnect-note{font-size:12px;color:#c9ab7c;}',
+      '#wb-relogin-btn{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:11px 14px;border:1px solid #e3b870;border-radius:2px;background:linear-gradient(180deg,#c69c4a,#7a5520);color:#1a1108;font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.12em;cursor:pointer;}',
+      '#wb-relogin-btn:hover{filter:brightness(1.1);}',
+      '#wb-relogin-btn:focus-visible{outline:2px solid rgba(232,196,124,.8);outline-offset:2px;}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -351,6 +367,7 @@
     }
     if (e === 'whale_unreachable') return '無法連線到伺服器，請稍後再試';
     if (e === 'no_login_response') return '伺服器沒有回應，請稍後再試';
+    if (e === 'bridge_ws_disconnected' || e === 'bridge_ws_unavailable' || e === 'bridge_ws_send_failed') return '與伺服器連線中斷，請稍後再試';
     if (e === 'account_required') return '請輸入帳號';
     if (e === 'version_send_failed' || e === 'login_send_failed') return '與伺服器連線失敗，請稍後再試';
     return '登入失敗，請稍後再試。';
@@ -414,6 +431,8 @@
       WB.account = account;
       WB.characters = res.characters || res.characterSlots || [];
       WB.maxSlots = res.maxSlots || 6;
+      WB.connection.reloginRequired = false;
+      hideReconnectOverlay();
       $('wb-login-password').value = '';
       // 記住帳號：只存帳號，密碼永不寫入任何儲存
       try {
@@ -2275,6 +2294,93 @@
       logSysSafe('<span class="wb-log-ok">已拾取：' + esc((res.item && res.item.name) || '地面物品') + '</span>');
     });
   }
+  // ── 斷線／重連（P2-02）──────────────────────────────────────────────────
+  // 契約：每個瀏覽器 WebSocket 連線 = 一個獨立 Whale session。WS 斷線時 bridge 關閉
+  // Whale TCP（觸發 Whale 斷線存檔）；重連建立的新 WS session 未登入，必須重新登入。
+  // 引導：in-world 斷線或收到 not_logged_in 時顯示阻塞式提示 + 「重新登入」按鈕，
+  // 回登入卡並保留帳號預填（密碼永不儲存），存檔由 Whale 保留。
+  function mountReconnectOverlay() {
+    var el = $('wb-reconnect-overlay');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'wb-reconnect-overlay';
+    el.hidden = true;
+    el.setAttribute('role', 'alertdialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'wb-reconnect-title');
+    el.innerHTML = '<div id="wb-reconnect-card">'
+      + '<h2 id="wb-reconnect-title">與伺服器連線中斷</h2>'
+      + '<p id="wb-reconnect-msg"></p>'
+      + '<p class="wb-reconnect-note">遊戲進度已由伺服器保存，重新登入後即可從存檔繼續。</p>'
+      + '<button type="button" id="wb-relogin-btn">重新登入</button>'
+      + '</div>';
+    document.body.appendChild(el);
+    $('wb-relogin-btn').addEventListener('click', function () {
+      resetToLoginAfterDisconnect('請重新登入以繼續（伺服器存檔已保留）。');
+    });
+    return el;
+  }
+  function hideReconnectOverlay() {
+    var el = $('wb-reconnect-overlay');
+    if (el) el.hidden = true;
+  }
+  function showReconnectOverlay(kind) {
+    var el = mountReconnectOverlay();
+    var title = $('wb-reconnect-title'), msg = $('wb-reconnect-msg');
+    if (kind === 'reconnected') {
+      if (title) title.textContent = '已重新連線，請重新登入';
+      if (msg) msg.textContent = '與伺服器的連線已恢復，但新的連線需要重新登入才能繼續遊戲。存檔不受影響。';
+    } else if (kind === 'session') {
+      if (title) title.textContent = '工作階段已失效，請重新登入';
+      if (msg) msg.textContent = '與伺服器的連線已更新，需要重新登入才能繼續遊戲。存檔不受影響。';
+    } else {
+      if (title) title.textContent = '與伺服器連線中斷';
+      if (msg) msg.textContent = '遊戲已暫停，畫面暫時無法操作。請重新登入以繼續。';
+    }
+    WB.connection.reloginRequired = true;
+    el.hidden = false;
+    var btn = $('wb-relogin-btn');
+    if (btn) { try { btn.focus(); } catch (e) {} }
+  }
+  function resetToLoginAfterDisconnect(message) {
+    stopAutoHunt('斷線');
+    WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
+    WB.connection.reloginRequired = false;
+    var gs = $('game-screen'); if (gs) gs.classList.add('hidden');
+    var cs = $('creation-screen'); if (cs) cs.classList.remove('hidden');
+    WB.characters = [];
+    var cp = $('creation-panel'); if (cp) cp.classList.add('hidden');
+    var load = $('load-select-panel'); if (load) load.classList.add('hidden');
+    document.body.classList.remove('game-bg-dim');
+    if ($('wb-dialog')) $('wb-dialog').style.display = 'none';
+    hideReconnectOverlay();
+    showLoginCard();
+    if (message) setText('wb-login-err', message);
+    logSysSafe('<span class="wb-log-warn">與伺服器的連線已中斷；存檔已由伺服器保存，請重新登入後繼續。</span>');
+  }
+  function handleSessionLost(error) {
+    if (!WB.active) return;
+    if (WB.inWorld) {
+      showReconnectOverlay(error === 'not_logged_in' ? 'session' : 'disconnected');
+      return;
+    }
+    var load = $('load-select-panel');
+    if (error === 'not_logged_in' && load && !load.classList.contains('hidden')) {
+      resetToLoginAfterDisconnect('伺服器工作階段已失效，請重新登入（存檔已保留）。');
+    }
+  }
+  function onTransport(t) {
+    var connected = !!(t && t.connected);
+    var was = WB.connection.connected;
+    WB.connection.connected = connected;
+    if (!WB.active) return;
+    if (!connected) {
+      if (WB.inWorld) showReconnectOverlay('disconnected');
+    } else if (!was && WB.inWorld && WB.connection.reloginRequired) {
+      showReconnectOverlay('reconnected');
+    }
+  }
+
   function leaveToLogin() {
     stopAutoHunt('登出');
     rpc('logout', {}).then(function (res) {
@@ -2657,6 +2763,7 @@
       window.ClassicWhaleBridge.on('*', function (msg) {
         if (msg && msg.event) onEvent(msg.event, msg.data || {});
       });
+      window.ClassicWhaleBridge.on('transport', function (t) { onTransport(t || {}); });
     }
     logSysSafe('<span class="wb-log-sys">已連上遊戲伺服器：登入、選角、戰鬥、技能、掉落與存檔都由伺服器處理。</span>');
   }

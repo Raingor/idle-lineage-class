@@ -605,16 +605,25 @@ function _bgmSaveCfg() { try { if (typeof _lsSet === 'function') _lsSet('fb5_bgm
 function _bgmTargetVol() { return Math.max(0, Math.min(1, _bgmCfg.vol / 100)); }
 
 // 預解析各場景的實際 URL（依序試 mp3→ogg→wav）；缺檔→_bgmUrl[scene]=null
+// P3-01：改為按需解析（只解析目前真正要播的場景），啟動時不再預載全部 61 首 BGM。
+var _bgmResolving = {};
 function _bgmResolve(scene, file) {
+    if (_bgmUrl[scene] !== undefined || _bgmResolving[scene]) return;
+    _bgmResolving[scene] = true;
     var exts = ['mp3', 'ogg', 'wav'], i = 0;
     (function tryNext() {
-        if (i >= exts.length) { _bgmUrl[scene] = null; return; }
+        if (i >= exts.length) { _bgmUrl[scene] = null; _bgmResolving[scene] = false; return; }
         var url = 'assets/bgm/' + file + '.' + exts[i++];
         var probe = new Audio(); probe.preload = 'metadata';
-        probe.addEventListener('canplay', function () { _bgmUrl[scene] = url; }, { once: true });
+        probe.addEventListener('canplay', function () { _bgmUrl[scene] = url; _bgmResolving[scene] = false; try { _bgmTick(); } catch (e) {} }, { once: true });
         probe.addEventListener('error', function () { tryNext(); }, { once: true });
         probe.src = url; try { probe.load(); } catch (e) {}
     })();
+}
+function _bgmEnsure(scene) {
+    if (_bgmUrl[scene] !== undefined || _bgmResolving[scene]) return;
+    var file = BGM_TRACKS[scene];
+    if (file) _bgmResolve(scene, file);
 }
 
 function _bgmIsCreateScreen() {   // 創角面板可見（#creation-panel 未 hidden）＝玩家正在創角
@@ -656,6 +665,7 @@ function _bgmCrossfade(oldEl, newEl) {
 function _bgmSwitch(scene) {
     if (!_bgmCfg.on) return;
     if (scene === _bgmScene) return;
+    _bgmEnsure(scene);
     var url = _bgmUrl[scene];
     if (!url) return;   // 該場景無音檔（或尚未解析完）→不更新場景、保持目前曲目，下次輪詢再試
     _bgmScene = scene;
@@ -684,7 +694,7 @@ function _bgmSyncUI() {
 function _bgmInit() {
     if (_bgmInited) return; _bgmInited = true;
     _bgmLoadCfg();
-    Object.keys(BGM_TRACKS).forEach(function (s) { _bgmResolve(s, BGM_TRACKS[s]); });
+    // P3-01：不在啟動時逐一 probe 全部 BGM 曲目；_bgmSwitch → _bgmEnsure 按實際場景 lazy resolve。
     _bgmSyncUI();
     setInterval(_bgmTick, 1000);   // 自我輪詢場景（每秒；只在場景改變時切換）
     var kick = function () { _bgmScene = null; _bgmTick(); };   // 首次互動立即啟動（autoplay 解鎖）

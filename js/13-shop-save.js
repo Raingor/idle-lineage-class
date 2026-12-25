@@ -1228,7 +1228,8 @@ function resetCreationSelection(){
 }
 // ── 創角職業預覽預載：避免切換職業/性別時逐幀抓圖造成停頓 ───────────────
 // 進入創角面板才啟動：先抓各職業第一幀（很快），目前選中職業全部影格優先，
-// 其餘職業/性別背景預載（併發 6）；hover/focus/點擊中的職業立即插隊，動畫只在前景影格就緒時前進。
+// 其餘職業/性別預載前 12 幀暖機緩衝（避免一次抓 20MB）；hover/focus/點擊中的職業立即補齊全部影格。
+// 動畫只在前景影格就緒時前進，切換職業可立即看到畫面且不中斷。
 var _creationPreload = {
     imgs: Object.create(null), queued: Object.create(null), pending: [],
     failed: Object.create(null), active: 0, max: 6, seq: 0,
@@ -1292,8 +1293,12 @@ function creationPreloadWarmup(){
         const range = CREATION_CLASS_ANIM_FRAMES[key];
         _creationPreloadEnqueue(creationFrameUrl(key, range[0]), key, 0);
     });
-    // 2) 全部影格排入背景預載（focus 職業會自動插隊）
-    Object.keys(CREATION_CLASS_ANIM_FRAMES).forEach(function(key){ preloadCreationClassKey(key, 2); });
+    // 2) 各職業預載前 12 幀暖機緩衝（背景）；選中/hover 的職業會由 focus 優先補齊全部影格
+    Object.keys(CREATION_CLASS_ANIM_FRAMES).forEach(function(key){
+        const range = CREATION_CLASS_ANIM_FRAMES[key];
+        const end = Math.min(range[1], range[0] + 11);
+        for(let n = range[0]; n <= end; n++) _creationPreloadEnqueue(creationFrameUrl(key, n), key, 2);
+    });
     if(!_creationPreload.eventsBound){
         _creationPreload.eventsBound = true;
         document.querySelectorAll('#creation-class-list .creation-class-btn').forEach(function(btn){

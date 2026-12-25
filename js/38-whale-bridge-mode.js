@@ -626,7 +626,14 @@
     row.id = 'wb-name-row';
     row.innerHTML = '<label for="wb-char-name">角色名稱</label>'
       + '<input id="wb-char-name" type="text" maxlength="' + WB_NAME_RULE.max + '" autocomplete="off" spellcheck="false" placeholder="例：亞瑟" aria-describedby="wb-rule wb-name-msg">'
-      + '<button id="wb-name-random" type="button" title="隨機生成角色名稱">隨機</button>'
+      + '<button id="wb-name-random" type="button" title="隨機生成角色名稱" aria-label="隨機生成角色名稱">'
+      +   '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">'
+      +     '<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/>'
+      +     '<circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>'
+      +     '<circle cx="12" cy="12" r="1.4" fill="currentColor"/>'
+      +     '<circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>'
+      +   '</svg>'
+      + '</button>'
       + '<small id="wb-rule">最多 32 字，可用符號，請勿重名</small>'
       + '<div id="wb-name-msg" role="alert"></div>';
     panel.appendChild(row);

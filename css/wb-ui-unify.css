@@ -698,8 +698,8 @@ body.wb-mode input[type=checkbox] {
         width: auto;
         height: 42px;
     }
-    body.wb-mode #wb-name-row input { height: 30px; }
-    body.wb-mode #creation-panel #wb-name-random { height: 30px; width: 32px; }
+    body.wb-mode #wb-name-row input { height: 32px; font-size: 16px; }
+    body.wb-mode #creation-panel #wb-name-random { height: 32px; width: 34px; }
 }
 body.wb-mode #load-action-panel button.hidden { display:none !important; }
 body.wb-mode #load-info-panel {
@@ -718,7 +718,10 @@ body.wb-mode #stat-allocation .creation-stat-control { position:static; transfor
 body.wb-mode #stat-allocation .creation-stat-control::before { position:static; transform:none; width:auto; font-size:13px; }
 body.wb-mode #stat-allocation .creation-stat-btn { width:26px; height:26px; font-size:15px; }
 body.wb-mode #stat-allocation #creation-pts { top:-29px; left:auto; right:0; width:max-content; min-width:100px; height:28px; transform:none; white-space:nowrap; }
-body.wb-mode #creation-panel #wb-name-row { top:74%; left:56%; width:40%; height:58px; padding:5px 10px 24px; }
+body.wb-mode #creation-panel #wb-name-row { top:74%; left:56%; width:40%; height:66px; padding:6px 10px 24px; }
+body.wb-mode #creation-panel #wb-name-row > label { font-size:14px; }
+body.wb-mode #creation-panel #wb-name-row input { height:34px; font-size:17px; padding:0 10px; }
+body.wb-mode #creation-panel #wb-name-row #wb-name-random { width:36px; height:34px; }
 body.wb-mode #wb-rule, body.wb-mode #wb-name-msg { position:absolute; inset:auto 3px 2px; font:11px/18px var(--wb-serif); color:var(--wb-ink); max-width:none; text-align:center; padding:0; }
 body.wb-mode #wb-name-msg { color:#ffb4a2; }
 body.wb-mode #wb-name-row.is-invalid small { visibility:hidden; }

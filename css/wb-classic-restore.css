@@ -1,0 +1,684 @@
+/*
+ * wb-classic-restore.css — /play/（bridge 模式）Classic 還原：
+ *   1) 左下角色狀態框：Classic 角色背景圖 + 框內 HP/MP/EXP。
+ *   2) 底部 dock：左（狀態）／中（日誌）／右（12 格）連成一體、同高、至少螢幕 1/3。
+ *   3) 12 格快捷欄：Classic 3×4 文字按鈕（無 icon、Classic 配色、等高等寬）。
+ *   4) 開啟面板：Classic 面板框（經典庫存格、技能書、裝備紙娃娃等內容由 js 產生）。
+ */
+
+/* ── 底部 dock（桌機） ─────────────────────────────────────────────── */
+body.wb-mode #game-screen:has(#wb-world) {
+    --wb-dock-h: max(34dvh, 240px);
+    --wb-dock-left: clamp(190px, 20vw, 270px);
+    --wb-dock-right: clamp(240px, 23vw, 310px);
+    --wb-dock-bg: #14100f;
+    --wb-dock-line: #4a3621;
+}
+
+body.wb-mode #wb-world { bottom: var(--wb-dock-h) !important; }
+
+body.wb-mode #game-screen:has(#wb-world) #col-left {
+    position: absolute !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: var(--wb-dock-left) !important;
+    height: var(--wb-dock-h) !important;
+    min-height: 0 !important;
+    z-index: 5 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    background: var(--wb-dock-bg) !important;
+    border-top: 1px solid var(--wb-dock-line);
+    border-right: 1px solid var(--wb-dock-line);
+    overflow: visible !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-left #wb-map-label {
+    position: absolute !important;
+    left: 0; bottom: calc(100% + 4px);
+    display: block;
+    max-width: 100%;
+    margin: 0; padding: 2px 8px;
+    background: rgba(16, 12, 10, .9);
+    border: 1px solid var(--wb-dock-line);
+    border-radius: 4px;
+    color: #f3dfae;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background-color: #17110d !important;
+    background-position: top center !important;
+    background-repeat: no-repeat !important;
+    background-blend-mode: normal !important;
+    overflow: hidden;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(10, 12, 20, .42) 0%, rgba(10, 12, 20, .26) 42%, rgba(10, 12, 20, .68) 100%);
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel > * { position: relative; z-index: 1; }
+body.wb-mode #game-screen:has(#wb-world) #status-panel > .panel-header {
+    flex: 0 0 auto;
+    padding: 5px 8px !important;
+    border-bottom: 0 !important;
+    background: transparent !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-classname {
+    color: #fbbf24 !important;
+    font-size: 12px !important;
+    font-weight: 700;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-class {
+    color: #f1e6c8 !important;
+    font-size: 14px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-compact-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: calc(100% - 28px);
+    padding: 2px 8px 6px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-level-row { line-height: 1.15; }
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-level-row .text-xl { font-size: 13px !important; }
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-lv,
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-ac,
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-mr,
+body.wb-mode #game-screen:has(#wb-world) #status-panel #st-gold {
+    font-size: 12.5px !important;
+    line-height: 17px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-defense-row {
+    display: flex; flex-direction: row; justify-content: space-between; gap: 6px;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel #wb-condition {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 6px;
+    margin-top: auto;
+    padding-top: 3px;
+    color: #d6c6a8;
+    font-size: 10.5px;
+    line-height: 1.35;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row {
+    margin-top: 3px !important;
+    flex: 0 0 auto;
+    width: 100%;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-bg {
+    height: 13px !important;
+    border: 1px solid #8c6b31 !important;
+    border-radius: 2px !important;
+    background-color: #1b0b08 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text {
+    font-size: 9.5px !important; line-height: 13px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar {
+    height: 8px !important;
+    margin-top: 2px;
+    border: 1px solid #8c6b31 !important;
+    background-color: #17100a !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text {
+    font-size: 7px !important; line-height: 8px !important;
+}
+
+/* 中央日誌：與左右同高、同底、無間隙 */
+body.wb-mode #game-screen:has(#wb-world) #log-row {
+    position: absolute !important;
+    left: var(--wb-dock-left) !important;
+    right: var(--wb-dock-right) !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: var(--wb-dock-h) !important;
+    z-index: 5 !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: var(--wb-dock-bg) !important;
+    border-top: 1px solid var(--wb-dock-line);
+    overflow: hidden;
+}
+body.wb-mode #game-screen:has(#wb-world) #log-row > .panel {
+    width: auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    border-right: 1px solid var(--wb-dock-line) !important;
+    background: #171210 !important;
+    box-shadow: none !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #log-row > .panel:last-child { border-right: 0 !important; }
+body.wb-mode #game-screen:has(#wb-world) #log-row > .panel > .panel-header {
+    padding: 5px 8px !important;
+    font-size: 12px !important;
+    background: rgba(40, 28, 18, .65) !important;
+    border-bottom: 1px solid #3a2a1c !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 12px !important;
+}
+
+/* 右側 12 格：Classic 3×4、等寬等高、無 icon、Classic 配色 */
+body.wb-mode #game-screen:has(#wb-world) #col-right {
+    position: absolute !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: var(--wb-dock-right) !important;
+    height: var(--wb-dock-h) !important;
+    min-height: 0 !important;
+    z-index: 6 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    background: var(--wb-dock-bg) !important;
+    border-top: 1px solid var(--wb-dock-line);
+    border-left: 1px solid var(--wb-dock-line);
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+    position: static !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    padding: 5px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 2px 1px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    line-height: 1.1 !important;
+    font-size: clamp(11px, 1.15vw, 13px) !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+    color: #e5e1dc !important;
+    background: linear-gradient(180deg, #352b28 0%, #211d20 48%, #161519 100%) !important;
+    border: 1px solid #765036 !important;
+    border-radius: 3px !important;
+    text-shadow: 1px 1px 0 #000 !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.35) !important;
+    white-space: nowrap !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:hover {
+    background: linear-gradient(180deg, #49372f 0%, #2d2526 52%, #1b181b 100%) !important;
+    border-color: #a8784d !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn.active {
+    background: linear-gradient(180deg, #6e4932 0%, #3d2b25 52%, #211a1b 100%) !important;
+    border-color: #c0935d !important;
+    color: #fff0d8 !important;
+    box-shadow: inset 0 0 7px rgba(210,155,88,.18) !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon { display: none !important; }
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-audit {
+    background: linear-gradient(135deg, #28350f 0%, #6b8e23 26%, #202b0c 48%, #566f1f 72%, #151d08 100%) !important;
+    color: #ecfccb !important; border-color: #84cc16 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-collection {
+    background: linear-gradient(135deg, #4a2f0c 0%, #b3850e 28%, #3f2a0c 52%, #9a720c 76%, #2e2008 100%) !important;
+    color: #fde68a !important; border-color: #d4a017 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-autosell {
+    background: linear-gradient(135deg, #2e1065 0%, #6d28d9 28%, #1e1b4b 52%, #7c3aed 76%, #1e133f 100%) !important;
+    color: #ddd6fe !important; border-color: #8b5cf6 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-pvp {
+    background: linear-gradient(135deg, #565d68 0%, #6b7280 26%, #3f4651 48%, #5a6270 72%, #313740 100%) !important;
+    color: #f1f5f9 !important; border-color: #6b7280 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-clan {
+    background: linear-gradient(135deg, #2a1618 0%, #5b2428 32%, #241113 56%, #7a3036 78%, #1d0d0f 100%) !important;
+    color: #fecaca !important; border-color: #7f3a3f !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation {
+    background: linear-gradient(135deg, #0c4a5e 0%, #0e7490 28%, #0a3d4d 52%, #11657e 76%, #093440 100%) !important;
+    color: #a5f3fc !important; border-color: #0891b2 !important;
+    flex-direction: row !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar #btn-automation .hud-tab-icon { display: none !important; }
+
+/* 開啟面板：固定在 dock 上方（Classic 面板位置），關閉鈕沿用 */
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
+    position: fixed !important;
+    right: max(0px, env(safe-area-inset-right)) !important;
+    bottom: calc(var(--wb-dock-h) + 4px) !important;
+    left: auto !important;
+    top: auto !important;
+    width: min(372px, calc(100vw - 12px)) !important;
+    height: min(600px, calc(100dvh - var(--wb-dock-h) - 12px)) !important;
+    min-height: 0 !important;
+    z-index: 20 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+    padding: 26px 8px 8px !important;
+    border: 1px solid #5c4a2c !important;
+    border-radius: 7px !important;
+    background: #141016 !important;
+    box-shadow: 0 10px 34px rgba(0,0,0,.72) !important;
+    overflow: hidden !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel:not(.hidden).hidden { display: none !important; }
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel > #hud-drawer-close {
+    position: absolute !important;
+    top: 2px !important;
+    right: 4px !important;
+    z-index: 25 !important;
+    min-width: 28px;
+    min-height: 24px;
+    padding: 0 5px !important;
+    line-height: 1 !important;
+    font-size: 17px !important;
+    color: #f3dfae !important;
+    background: #2b1a11 !important;
+    border: 1px solid #7a5a34 !important;
+    border-radius: 4px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel > :not(.hidden, #hud-drawer-close) {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* ── 手機（≤768px）：Classic 2×2 底部 dock，總高至少 1/3 ───────────── */
+@media (max-width: 768px) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: max(34dvh, 286px);
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-left {
+        width: 50% !important;
+        height: calc(var(--wb-dock-h) / 2) !important;
+        border-right: 1px solid var(--wb-dock-line);
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right {
+        width: 50% !important;
+        height: calc(var(--wb-dock-h) / 2) !important;
+        right: 0 !important;
+        left: auto !important;
+        z-index: 5 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: calc(var(--wb-dock-h) / 2) !important;
+        width: auto !important;
+        height: calc(var(--wb-dock-h) / 2) !important;
+        border-left: 0;
+        border-right: 0;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-left #wb-map-label { bottom: calc(100% + 2px); font-size: 10px; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel > .panel-header { padding: 3px 6px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-compact-body {
+        height: calc(100% - 24px);
+        padding: 1px 6px 4px !important;
+        font-size: 11px !important;
+        gap: 1px;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel #wb-condition { font-size: 9.5px; line-height: 1.2; margin-top: auto; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-level-row .text-xl { font-size: 11px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel #st-lv,
+    body.wb-mode #game-screen:has(#wb-world) #status-panel #st-ac,
+    body.wb-mode #game-screen:has(#wb-world) #status-panel #st-mr,
+    body.wb-mode #game-screen:has(#wb-world) #status-panel #st-gold { font-size: 11px !important; line-height: 14px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-bg { height: 11px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text { font-size: 8px !important; line-height: 11px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar { height: 7px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar { gap: 2px !important; padding: 3px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        font-size: clamp(9px, 2.6vw, 11px) !important;
+        padding: 0 1px !important;
+        border-radius: 2px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row > .panel > .panel-header { padding: 2px 4px !important; font-size: 11px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) { font-size: 10.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) .wb-classic-items .classic-inventory-shell,
+    body.wb-mode #game-screen:has(#wb-world) .wbcp-inventory .classic-inventory-shell {
+        width: min(100%, 320px);
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
+        left: max(4px, env(safe-area-inset-left)) !important;
+        right: max(4px, env(safe-area-inset-right)) !important;
+        width: auto !important;
+        bottom: calc(var(--wb-dock-h) + 4px) !important;
+        height: min(500px, calc(100dvh - var(--wb-dock-h) - 68px)) !important;
+        padding: 24px 6px 6px !important;
+    }
+}
+
+/* 手機橫屏（矮視口）：仍維持三欄一體 dock，避免佔滿橫向遊戲區 */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: max(33.333dvh, 160px);
+        --wb-dock-left: clamp(140px, 19vw, 190px);
+        --wb-dock-right: clamp(190px, 25vw, 250px);
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-left {
+        width: var(--wb-dock-left) !important;
+        height: var(--wb-dock-h) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right {
+        width: var(--wb-dock-right) !important;
+        height: var(--wb-dock-h) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        left: var(--wb-dock-left) !important;
+        right: var(--wb-dock-right) !important;
+        bottom: 0 !important;
+        height: var(--wb-dock-h) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
+        left: auto !important;
+        right: 4px !important;
+        width: min(330px, calc(100vw - 8px)) !important;
+        height: calc(100dvh - var(--wb-dock-h) - 8px) !important;
+    }
+}
+
+/* ── Classic 面板內容（#wb-panel 與 #tab-* 共用）────────────────────── */
+body.wb-mode #game-screen:has(#wb-world) #wb-panel:not(.hidden),
+body.wb-mode #game-screen:has(#wb-world) #wb-panel:not(.hidden) .wbp-content {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    color: #e5e7eb;
+}
+body.wb-mode #game-screen:has(#wb-world) #wb-panel .wbp-head { display: none !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-panel.hidden { display: none !important; }
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-items,
+body.wb-mode #game-screen:has(#wb-world) .wbcp-inventory {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #0b0d12;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-items .classic-list-toolbar,
+body.wb-mode #game-screen:has(#wb-world) .wbcp-gear .classic-list-toolbar {
+    position: static !important;
+    padding: 0 0 6px !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border-bottom: 0 !important;
+    width: 100%;
+    flex: 0 0 auto;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-items .classic-inventory-shell,
+body.wb-mode #game-screen:has(#wb-world) .wbcp-gear .classic-inventory-shell {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    flex: 0 1 auto;
+    margin: 0 auto;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-foot {
+    flex: 0 0 auto;
+    padding: 3px 2px 0;
+    text-align: center;
+    color: #a89a80;
+    font-size: 11px;
+    line-height: 1.35;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-notice {
+    flex: 0 0 auto;
+    margin: 0 0 6px;
+    padding: 5px 8px;
+    border: 1px solid #6d5528;
+    border-radius: 4px;
+    background: rgba(60, 42, 16, .88);
+    color: #f6e1a6;
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-notice.good { border-color: #3f6a3d; background: rgba(22, 48, 24, .88); color: #c8f0c1; }
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-notice.bad { border-color: #7f2d2d; background: rgba(58, 20, 20, .9); color: #fecaca; }
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-notice.warn { border-color: #8a6a27; background: rgba(64, 48, 16, .9); color: #fde68a; }
+
+/* Classic 快速廢品／強化按鈕（參考 js/10 buildQuickHeader 樣式） */
+body.wb-mode #game-screen:has(#wb-world) .wb-quick-btn {
+    width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 32px;
+    padding: 5px 8px !important;
+    border-radius: 4px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #fde68a !important;
+    background: rgba(66, 42, 12, .82) !important;
+    border: 1px solid #8a621b !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10) !important;
+    cursor: pointer;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-gear-tools {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding-bottom: 6px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-gear-tools .wb-quick-btn { width: 100%; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-gear-tools .wb-quick-btn[data-wbcp-quick-enh] {
+    color: #bfdbfe !important;
+    background: rgba(23, 42, 76, .82) !important;
+    border-color: #2563eb !important;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-qj-bar {
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 5px;
+    border: 1px solid #7a5c26;
+    border-radius: 4px;
+    background: rgba(20, 16, 12, .88);
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-qj-bar .btn {
+    padding: 3px 9px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #f1f5f9 !important;
+    background: #334155 !important;
+    border: 1px solid #64748b !important;
+    border-radius: 4px !important;
+    cursor: pointer;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-qj-bar .wb-qj-ok { background: #92400e !important; border-color: #d97706 !important; color: #fef3c7 !important; }
+body.wb-mode #game-screen:has(#wb-world) .wb-qj-bar label { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 12px; color: #cbd5e1; }
+
+/* Classic 技能書 */
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-skill {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 1 auto;
+    margin: 0 auto;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-skill-initial {
+    color: #c7bda8; font-weight: 700; font-size: 18px;
+}
+body.wb-mode #game-screen:has(#wb-world) .wb-classic-notice { position: relative; z-index: 6; }
+
+/* Classic 裝備紙娃娃（模組 44 標記） */
+body.wb-mode #game-screen:has(#wb-world) #tab-equip.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-weapons.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-armors.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-audit.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-pvp.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-clan.wbcp-tab {
+    padding: 0 !important;
+    color: #e5e7eb;
+    background: #0b0d12;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-equip.wbcp-tab { align-items: center; justify-content: center; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; padding: 0;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-frame {
+    position: relative;
+    margin: 0 auto;
+    height: 100% !important;
+    max-height: 100% !important;
+    width: auto !important;
+    max-width: 100% !important;
+    aspect-ratio: 183 / 408;
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+    background: transparent;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55));
+    user-select: none;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots { position: absolute; inset: 0; pointer-events: none; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots .equipment-visual-slot {
+    position: absolute; transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center;
+    padding: .8%; border: 0; background: transparent;
+    pointer-events: auto; border-radius: 4px;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots .equipment-visual-slot.is-filled { cursor: pointer; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots .equipment-visual-slot.is-filled:hover { background: rgba(255, 214, 130, .14); }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots .equipment-visual-slot img {
+    width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 2px 3px #000);
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-slots .equipment-slot-equipped { font-size: 9px; min-width: 12px; height: 12px; left: 1px; top: 1px; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-weight {
+    position: absolute; left: 52%; top: 93.14%; width: 39%; height: 4.17%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: #f0ebe2;
+    white-space: nowrap; pointer-events: none;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-page {
+    position: absolute; top: 93.14%; height: 4.17%;
+    border: 0; border-radius: 1px;
+    background: transparent; color: transparent;
+    font-size: 0; line-height: 1; padding: 0; cursor: pointer;
+}
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-page:disabled { opacity: 1; cursor: default; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-page.active { background: radial-gradient(ellipse at center, rgba(255,224,157,.34) 0%, rgba(255,196,86,.16) 48%, rgba(255,184,62,0) 100%); }
+body.wb-mode #game-screen:has(#wb-world) #wbcp-eq-prev { left: 8.2%; width: 20.77%; }
+body.wb-mode #game-screen:has(#wb-world) #wbcp-eq-next { left: 28.96%; width: 20.22%; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-eq-detail { display: none !important; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-title,
+body.wb-mode #game-screen:has(#wb-world) .wbcp-note { padding: 4px 6px; }
+body.wb-mode #game-screen:has(#wb-world) .wbcp-pvp-wrap { padding: 2px; }
+body.wb-mode #game-screen:has(#wb-world) #tab-audit.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-pvp.wbcp-tab,
+body.wb-mode #game-screen:has(#wb-world) #tab-clan.wbcp-tab { padding: 4px !important; }
+
+/* Classic 物品 Modal 放在 dock 之上 */
+body.wb-mode #game-screen:has(#wb-world) #item-modal { z-index: 75 !important; }
+body.wb-mode #game-screen:has(#wb-world) #item-modal .panel { color: #e5e7eb; }
+
+/* Classic 設定分頁（index 的 .bg-slate-800 區塊）在面板內自然捲動 */
+body.wb-mode #game-screen:has(#wb-world) #tab-automation {
+    padding: 4px !important;
+    color: #e5e7eb;
+    font-size: 13px;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-automation #wb-vfx-slot .btn {
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+/* 確保 Classic 分頁在未選取時完全隱藏（避免 display:flex !important 蓋過 .hidden） */
+body.wb-mode #game-screen:has(#wb-world) #tab-equip.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-weapons.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-armors.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-audit.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-pvp.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-clan.wbcp-tab.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-stats.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-automation.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-skill.hidden,
+body.wb-mode #game-screen:has(#wb-world) #tab-items.hidden {
+    display: none !important;
+}
+
+/* 手機直向：面板高度有限，Classic 底圖等比例縮至可完整看到 4×6 格與外框 */
+@media (max-width: 768px) {
+    body.wb-mode #game-screen:has(#wb-world) .wb-classic-items .classic-inventory-shell,
+    body.wb-mode #game-screen:has(#wb-world) .wbcp-inventory .classic-inventory-shell {
+        width: min(100%, 282px) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) .wb-classic-skill {
+        width: min(100%, 300px) !important;
+    }
+}
+
+/* 手機橫屏：以更高特異度蓋過 wb-landscape 舊面板尺寸（items/skill 的 wbp-active） */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel:not(.hidden),
+    body.wb-mode.wbp-on #game-screen:has(#wb-world) #col-right > #tab-content-panel.wbp-active {
+        position: fixed !important;
+        left: auto !important;
+        right: 4px !important;
+        top: auto !important;
+        bottom: calc(var(--wb-dock-h) + 4px) !important;
+        width: min(330px, calc(100vw - 8px)) !important;
+        height: calc(100dvh - var(--wb-dock-h) - 12px) !important;
+        max-height: none !important;
+        padding: 24px 6px 6px !important;
+        z-index: 20 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel > #wb-panel:not(.hidden) {
+        overflow-y: auto !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel .wb-classic-items,
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel .wbcp-inventory {
+        overflow-y: auto !important;
+    }
+}

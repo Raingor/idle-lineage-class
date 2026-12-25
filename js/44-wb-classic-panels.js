@@ -177,28 +177,14 @@
         + '</button>';
     });
     var wp = W.self && W.self.weightPct != null ? num(W.self.weightPct) : null;
-    var sel = CP.selected && slots[CP.selected] ? slots[CP.selected] : null;
-    var detail = '';
-    if (sel) {
-      var sm = sel.meta || {};
-      detail = '<div class="wbcp-eq-detail" data-wbcp-selected="' + esc(CP.selected) + '">'
-        + '<div class="wbcp-eq-dname">' + esc(baseName(sel.name || '未知物品'))
-        + '<span class="wbcp-eq-slot">' + esc(SLOT_LABEL[CP.selected] || CP.selected) + '</span></div>'
-        + '<div class="wbcp-eq-dmeta">' + esc(sm.category || '—') + ' · 重量 ' + (sm.weight != null ? esc(sm.weight) + ' Classic 表' : '—') + '</div>'
-        + '<button type="button" class="wbp-btn wbp-btn-gold" data-wbcp-unequip="' + num(sel.objectId) + '">脫下</button>'
-        + '</div>';
-    } else {
-      detail = '<div class="wbcp-eq-detail wbcp-eq-hint">' + (CP.msg ? esc(CP.msg) : '點選已裝備的槽位查看物品；雙擊或按「脫下」可卸下。') + '</div>';
-    }
-    el.innerHTML = '<div class="wbcp-eq">'
-      + '<div class="wbcp-eq-frame">'
-      +   '<img class="wbcp-eq-bg" src="' + esc(equipBg()) + '" alt="" draggable="false">'
-      +   '<div class="wbcp-eq-slots">' + slotsHtml + '</div>'
-      +   '<button type="button" class="wbcp-eq-page" id="wbcp-eq-prev" aria-label="裝備頁上一頁"' + (page === 0 ? ' disabled' : '') + '>上一頁</button>'
-      +   '<button type="button" class="wbcp-eq-page" id="wbcp-eq-next" aria-label="裝備頁下一頁"' + (page === 1 ? ' disabled' : '') + '>下一頁</button>'
-      +   '<div class="wbcp-eq-weight" data-wbcp-weight>負重 ' + (wp != null ? wp + ' %' : '—') + '</div>'
+    el.innerHTML = '<div class="wbcp-eq"><div class="wbcp-eq-frame">'
+      + '<img class="wbcp-eq-bg" src="' + esc(equipBg()) + '" alt="" draggable="false">'
+      + '<div class="wbcp-eq-slots">' + slotsHtml + '</div>'
+      + '<button type="button" class="wbcp-eq-page" id="wbcp-eq-prev" aria-label="裝備頁上一頁"' + (page === 0 ? ' disabled' : '') + '></button>'
+      + '<button type="button" class="wbcp-eq-page" id="wbcp-eq-next" aria-label="裝備頁下一頁"' + (page === 1 ? ' disabled' : '') + '></button>'
+      + '<div class="wbcp-eq-weight" data-wbcp-weight>負重 ' + (wp != null ? wp + ' %' : '—') + '</div>'
       + '</div>'
-      + detail
+      + (CP.msg ? '<div class="wb-classic-notice">' + esc(CP.msg) + '</div>' : '')
       + '</div>';
     bindEquip(el);
   }
@@ -209,20 +195,16 @@
       if (!oid) return;
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        CP.selected = b.getAttribute('data-wbcp-slot');
-        CP.msg = null;
-        renderAll(true);
+        if (window.__wbItemUI && window.__wbItemUI.open) window.__wbItemUI.open(oid);
       });
       b.addEventListener('dblclick', function (e) {
         e.stopPropagation();
         doUnequip(num(oid));
       });
     });
-    var un = el.querySelector('[data-wbcp-unequip]');
-    if (un) un.addEventListener('click', function (e) { e.stopPropagation(); doUnequip(num(un.getAttribute('data-wbcp-unequip'))); });
     var pv = $('wbcp-eq-prev'), nx = $('wbcp-eq-next');
-    if (pv) pv.addEventListener('click', function (e) { e.stopPropagation(); CP.page = 0; CP.selected = null; renderAll(true); });
-    if (nx) nx.addEventListener('click', function (e) { e.stopPropagation(); CP.page = 1; CP.selected = null; renderAll(true); });
+    if (pv) pv.addEventListener('click', function (e) { e.stopPropagation(); CP.page = 0; CP.selected = null; CP.msg = null; renderAll(true); });
+    if (nx) nx.addEventListener('click', function (e) { e.stopPropagation(); CP.page = 1; CP.selected = null; CP.msg = null; renderAll(true); });
   }
 
   function doUnequip(oid) {
@@ -254,62 +236,105 @@
       return slot && slot !== 'weapon' && slot !== 'petarm' && slot !== 'petwpn';
     });
   }
+  function classicNoticeHtml() {
+    if (!CP.msg) return '';
+    return '<div class="wb-classic-notice">' + esc(CP.msg) + '</div>';
+  }
+  function emptyCellsHtml(used) {
+    var out = '';
+    for (var i = used; i < 24; i++) out += '<div class="classic-grid-empty" aria-hidden="true"></div>';
+    return out;
+  }
+  function classicInventoryShellHtml(cellsHtml, count) {
+    return '<div class="classic-inventory-tab wbcp-inventory">'
+      + '<div class="classic-inventory-shell">'
+      + '<div class="classic-inventory-viewport">' + cellsHtml + emptyCellsHtml(count) + '</div>'
+      + '<button type="button" class="classic-inventory-scroll classic-inventory-scroll-up" aria-label="向上捲動"></button>'
+      + '<button type="button" class="classic-inventory-scroll classic-inventory-scroll-down" aria-label="向下捲動"></button>'
+      + '<div class="classic-sort-wrap"><button type="button" class="classic-sort-button" title="整理" aria-label="整理">↕</button></div>'
+      + '</div></div>';
+  }
   function renderGear(el, kind) {
     if (!inWorld()) { el.innerHTML = '<div class="wbcp-note">尚未進入世界。</div>'; return; }
     var list = gearList(kind);
+    var cells = '';
+    list.forEach(function (it) {
+      var oid = String(it.objectId);
+      var nm = baseName(it.name || '未知物品');
+      var m = it.meta || {};
+      var ic = iconFor(it);
+      var cnt = num(it.count), en = num(it.en);
+      var corner = en > 0 ? ('+' + en) : (cnt > 1 ? cnt.toLocaleString() : '');
+      cells += '<div class="list-item tip-host text-base bg-slate-800 rounded mb-1 wbcp-gear-cell" data-wbcp-oid2="' + esc(oid) + '" data-object-id="' + esc(oid) + '" tabindex="0" role="button" title="' + esc(nm + (it.equipped ? '（裝備中）' : '')) + '">'
+        + '<div class="classic-icon-box">' + (ic ? '<img src="' + esc(ic) + '" alt="" draggable="false" loading="lazy">' : '<span class="wbcp-noimg">?</span>')
+        + (it.equipped ? '<span class="classic-equipped-badge" aria-hidden="true">E</span>' : '')
+        + (corner ? '<span class="classic-icon-corner-value ' + (en > 0 ? 'is-enhance' : 'is-count') + '">' + esc(corner) + '</span>' : '')
+        + '</div><div class="classic-name-box"><span class="classic-slot-name">' + esc(nm) + '</span></div></div>';
+    });
     var title = kind === 'weapons' ? '武器' : '防具';
-    var html = '<div class="wbcp-title">' + title + '（' + list.length + ' 件）</div>';
-    if (CP.msg) html += '<div class="wbcp-msg">' + esc(CP.msg) + '</div>';
-    if (!list.length) {
-      html += '<div class="wbcp-empty">背包中目前沒有可穿戴的' + title + '。可透過 Whale 掉落、商店或 GM .item 取得後在此穿戴。</div>';
-    } else {
-      html += '<div class="wbcp-list">';
-      list.forEach(function (it) {
-        var ic = iconFor(it);
-        var nm = baseName(it.name || '未知物品');
-        var m = it.meta || {};
-        html += '<div class="wbcp-grow" data-wbcp-gear="' + num(it.objectId) + '">'
-          + '<span class="wbcp-gicon">' + (ic ? '<img src="' + esc(ic) + '" alt="" draggable="false" loading="lazy">' : '<i>?</i>') + '</span>'
-          + '<span class="wbcp-gmain"><b>' + esc(nm) + '</b><small>' + esc(m.slotLabel || m.category || '—')
-          + (m.weight != null ? ' · 重量 ' + esc(m.weight) : '') + '</small></span>'
-          + (it.equipped ? '<span class="wbp-eq">裝備中</span>' : '')
-          + '<button type="button" class="wbp-btn ' + (it.equipped ? 'wbp-btn-red' : 'wbp-btn-gold') + '" data-wbcp-use="' + (it.equipped ? 'unequip' : 'equip') + '" data-wbcp-oid2="' + num(it.objectId) + '">'
-          + (it.equipped ? '脫下' : '穿戴') + '</button>'
-          + '</div>';
-      });
-      html += '</div>';
-    }
-    el.innerHTML = html;
-    Array.prototype.slice.call(el.querySelectorAll('[data-wbcp-use]')).forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        doEquip(num(b.getAttribute('data-wbcp-oid2')), b.getAttribute('data-wbcp-use') === 'equip');
+    var toolbar = '<div class="classic-list-toolbar sticky wbcp-gear-tools">'
+      + '<button type="button" class="btn wb-quick-btn" data-wbcp-quick-enh>⚡ 快速強化</button>'
+      + '<button type="button" class="btn wb-quick-btn wb-quick-junk" data-wbcp-quick-junk>🗑️ 快速廢品</button>'
+      + '</div>';
+    el.innerHTML = '<div class="classic-inventory-tab wbcp-inventory wbcp-gear"' + ' data-wbcp-kind="' + kind + '">'
+      + toolbar + classicNoticeHtml()
+      + classicInventoryShellHtml(cells, list.length).replace('<div class="classic-inventory-tab wbcp-inventory">','').replace(/<\/div>$/, '')
+      + '</div>';
+    var view = el.querySelector('.classic-inventory-viewport');
+    var up = el.querySelector('.classic-inventory-scroll-up');
+    var down = el.querySelector('.classic-inventory-scroll-down');
+    if (view && up) up.addEventListener('click', function () { view.scrollBy({ top: -Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    if (view && down) down.addEventListener('click', function () { view.scrollBy({ top: Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    var qe = el.querySelector('[data-wbcp-quick-enh]');
+    if (qe) qe.addEventListener('click', function () { CP.msg = 'Whale 尚未提供裝備強化 API（CHECK）；此為 Classic 介面還原，裝備未被強化或消耗。'; renderAll(true); });
+    var qj = el.querySelector('[data-wbcp-quick-junk]');
+    if (qj) qj.addEventListener('click', function () { CP.msg = 'Whale 尚未提供快速廢品 API（CHECK）；此為 Classic 介面還原，物品未被丟棄或出售。'; renderAll(true); });
+    Array.prototype.slice.call(el.querySelectorAll('.' + 'wbcp-gear-cell')).forEach(function (cell) {
+      cell.addEventListener('click', function () {
+        var oid = cell.getAttribute('data-object-id');
+        if (window.__wbItemUI && window.__wbItemUI.open) window.__wbItemUI.open(oid);
       });
     });
   }
 
-  // ── 統計/存檔（Whale 真實狀態摘要；聯機不提供手動存檔） ──────────────────
+  // ── 統計/存檔：Classic「本圖效率統計」版面（js/05 原版結構）───────────────
   function renderAudit(el) {
     if (!inWorld()) { el.innerHTML = '<div class="wbcp-note">尚未進入世界。</div>'; return; }
     var s = wb().self || {};
-    var gold = 0; invList().forEach(function (it) { if (isGold(it)) gold += num(it.count); });
-    var rows = [
-      ['角色', (s.name || '—') + ' · ' + (s.level != null ? 'Lv.' + num(s.level) : '')],
-      ['經驗', num(s.exp)],
-      ['HP / MP', num(s.hp) + ' / ' + num(s.maxHp) + ' · ' + num(s.mp) + ' / ' + num(s.maxMp)],
-      ['AC / MR', num(s.ac) + ' / ' + num(s.mr)],
-      ['六維', 'STR ' + num(s.str) + ' · DEX ' + num(s.dex) + ' · CON ' + num(s.con) + ' · INT ' + num(s.intel) + ' · WIS ' + num(s.wis) + ' · CHA ' + num(s.cha)],
-      ['金幣', gold],
-      ['負重', s.weightPct != null ? num(s.weightPct) + ' %（Whale）' : '—'],
-      ['位置', '地圖 ' + num(wb().mapId) + ' · (' + num(s.x) + ',' + num(s.y) + ')']
-    ];
-    var html = '<div class="wbcp-title">統計/存檔</div><div class="wbcp-kv">';
-    rows.forEach(function (r) { html += '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; });
-    html += '</div><div class="wbcp-note">聯機模式由 Whale 伺服器自動存檔（正常登出／斷線時保存）；不提供單機手動存檔。</div>';
-    el.innerHTML = html;
+    var rows = '<div class="flex items-center gap-2">'
+      + '<span class="shrink-0 text-slate-300 text-xs" style="width:88px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">玩家</span>'
+      + '<div class="flex-1 bg-slate-900 rounded h-4 overflow-hidden"><div style="width:2%;height:100%;background:#38bdf8;"></div></div>'
+      + '<span class="shrink-0 font-bold text-right text-xs" style="width:60px;color:#38bdf8;">0</span></div>';
+    el.innerHTML = '<div class="flex flex-col gap-3 text-sm">'
+      + '<div class="flex items-center justify-between"><span class="text-purple-300 font-bold text-base">本圖效率統計</span>'
+      + '<div class="flex items-center gap-2"><button type="button" class="btn px-3 py-1 text-xs bg-indigo-900 border-indigo-600 text-indigo-200 font-bold" data-wb-audit-notice>掉落物</button>'
+      + '<button type="button" class="btn px-3 py-1 text-xs bg-slate-700 border-slate-500 text-slate-200" data-wb-audit-reset>重置</button></div></div>'
+      + '<div class="text-slate-400 text-xs">已觀測 0.00 分鐘・擊殺 0（換地圖會自動重置）</div>'
+      + '<div class="grid grid-cols-2 gap-2">'
+      + '<div class="bg-slate-800/60 rounded p-2"><div class="text-slate-400 text-xs">累積經驗</div><div class="text-yellow-300 font-bold text-base">0</div></div>'
+      + '<div class="bg-slate-800/60 rounded p-2"><div class="text-slate-400 text-xs">純金幣淨增</div><div class="text-yellow-400 font-bold text-base">0</div></div>'
+      + '<div class="bg-slate-800/60 rounded p-2"><div class="text-slate-400 text-xs">經驗 / 10分</div><div class="text-amber-300 font-bold text-base">0</div></div>'
+      + '<div class="bg-slate-800/60 rounded p-2"><div class="text-slate-400 text-xs">金幣 / 10分</div><div class="text-green-300 font-bold text-base">0</div></div></div>'
+      + '<div class="border-t border-slate-700 pt-2"><div class="text-amber-300 font-bold mb-1">強化卷軸掉落</div>'
+      + '<div class="flex justify-between"><span>⚔️ 對武器施法的卷軸</span><b class="text-rose-300">0</b></div>'
+      + '<div class="flex justify-between"><span>🛡️ 對盔甲施法的卷軸</span><b class="text-blue-300">0</b></div></div>'
+      + '<div class="border-t border-slate-700 pt-2"><div class="text-emerald-300 font-bold mb-2">DPS 統計 <span class="text-slate-500 text-xs font-normal">（本圖每秒輸出·各傭兵獨立）</span></div>'
+      + '<div class="flex flex-col gap-1.5">' + rows + '</div></div>'
+      + '<div class="border-t border-slate-700 pt-2"><div class="text-cyan-300 font-bold mb-1">自訂掉落追蹤</div>'
+      + '<div class="flex flex-col gap-1 mb-2"><div class="text-slate-500 text-sm">尚無追蹤目標，於下方輸入物品名稱（模糊比對）新增。</div></div>'
+      + '<div class="flex items-center gap-2"><input id="audit-add-input" type="text" placeholder="輸入物品名稱（如：相消）" class="flex-1 bg-slate-900 border border-slate-600 text-white rounded px-2 py-1 text-sm">'
+      + '<button type="button" class="btn px-3 py-1 text-sm bg-cyan-900 border-cyan-700 text-cyan-200 font-bold" data-wb-audit-notice>新增</button></div></div>'
+      + (s.name ? '<div class="text-slate-500 text-xs">角色：' + esc(s.name) + ' · Lv.' + num(s.level) + '</div>' : '')
+      + '</div>';
+    Array.prototype.slice.call(el.querySelectorAll('[data-wb-audit-notice]')).forEach(function (b) {
+      b.addEventListener('click', function () { CP.msg = '此區為 Classic 介面還原；Whale 尚未提供本圖效率／掉落追蹤 API（CHECK），數值維持 0。'; renderAll(true); });
+    });
+    var reset = el.querySelector('[data-wb-audit-reset]');
+    if (reset) reset.addEventListener('click', function () { CP.msg = 'Whale 尚未提供本圖效率重置 API（CHECK）。'; renderAll(true); });
+    if (CP.msg) el.insertAdjacentHTML('afterbegin', '<div class="wb-classic-notice">' + esc(CP.msg) + '</div>');
   }
 
-  // ── 社交（同地圖其他玩家，Whale 真實實體） ──────────────────────────────
+  // ── 社交：Classic PVP／私訊面板（js/10 原版結構），同地圖玩家列在私訊 ─────────
   function renderSocial(el) {
     if (!inWorld()) { el.innerHTML = '<div class="wbcp-note">尚未進入世界。</div>'; return; }
     var W = wb();
@@ -318,39 +343,144 @@
       var e = W.entities[k];
       if (e && e.kind === 'player' && e.name && e.name !== (W.self && W.self.name)) players.push(e);
     });
-    var html = '<div class="wbcp-title">社交（同地圖玩家 ' + players.length + ' 位）</div>';
-    if (!players.length) html += '<div class="wbcp-empty">目前同地圖沒有其他玩家。PVP／好友／血盟邀請等 Whale 伺服端功能未提供時，本面板不建立假入口。</div>';
-    else {
-      html += '<div class="wbcp-list">';
-      players.forEach(function (p) {
-        html += '<div class="wbcp-srow"><span>' + esc(p.name) + '</span><small>(' + num(p.x) + ',' + num(p.y) + ')</small></div>';
-      });
-      html += '</div>';
+    var mode = CP.socialMode || 'pvp';
+    var nav = '<div class="grid grid-cols-2 gap-2 mb-3">'
+      + '<button type="button" class="btn py-2 font-bold ' + (mode === 'pvp' ? 'bg-red-950 border-red-600 text-red-100' : 'bg-slate-900 border-slate-700 text-slate-400') + '" data-wb-social="pvp">PVP</button>'
+      + '<button type="button" class="btn py-2 font-bold ' + (mode === 'private' ? 'bg-cyan-950 border-cyan-600 text-cyan-100' : 'bg-slate-900 border-slate-700 text-slate-400') + '" data-wb-social="private">私訊</button>'
+      + '</div>';
+    var body;
+    if (mode === 'private') {
+      body = players.length
+        ? '<div class="flex flex-col gap-2">' + players.map(function (p) {
+            return '<div class="bg-slate-900/80 border border-slate-700 rounded p-3"><div class="font-bold text-slate-100">' + esc(p.name) + '</div><div class="text-xs text-slate-500">(' + num(p.x) + ',' + num(p.y) + ')</div></div>';
+          }).join('') + '</div>'
+        : '<div class="text-slate-500 text-sm bg-slate-900/60 border border-slate-800 rounded p-4 text-center">目前同地圖沒有其他玩家。</div>';
+    } else {
+      body = '<div class="flex flex-col gap-3">'
+        + '<div class="bg-slate-900/80 border border-slate-700 rounded p-3"><div class="text-slate-400 text-xs">性向值</div><div class="text-lg font-bold text-slate-100">中立 0</div></div>'
+        + '<div class="bg-slate-900/80 border border-slate-700 rounded p-3"><label class="flex items-center justify-between gap-3 cursor-pointer"><span class="font-bold text-slate-100">是否開啟 PVP</span>'
+        + '<input type="checkbox" class="w-5 h-5 accent-red-600" data-wb-pvp-check></label>'
+        + '<div class="text-xs text-slate-400 mt-2">開啟後，野外戰鬥有 1% 機率遭遇玩家 NPC。</div></div>'
+        + '<div class="flex items-center justify-between"><div class="font-bold text-amber-200">復仇名單</div><div class="text-xs text-slate-500">0 / 20</div></div>'
+        + '<div class="text-slate-500 text-sm bg-slate-900/60 border border-slate-800 rounded p-4 text-center">目前沒有復仇目標。</div>'
+        + (CP.msg ? '<div class="wb-classic-notice">' + esc(CP.msg) + '</div>' : '')
+        + '</div>';
     }
-    el.innerHTML = html;
+    el.innerHTML = '<div class="wbcp-pvp-wrap">' + nav + body + '</div>';
+    Array.prototype.slice.call(el.querySelectorAll('[data-wb-social]')).forEach(function (b) {
+      b.addEventListener('click', function () { CP.socialMode = b.getAttribute('data-wb-social'); renderAll(true); });
+    });
+    var chk = el.querySelector('[data-wb-pvp-check]');
+    if (chk) chk.addEventListener('change', function () { chk.checked = false; CP.msg = 'Whale 尚未提供 PVP 開啟／關閉 API（CHECK）；此為 Classic 介面還原，未變更角色狀態。'; renderAll(true); });
   }
 
-  // ── 血盟（Whale 未提供血盟資料時，只列角色與誠實說明，緊湊面板不畫空殼） ──
+  // ── 血盟：Classic 未入盟版面（js/25 原版結構）────────────────────────────
   function renderClan(el) {
     if (!inWorld()) { el.innerHTML = '<div class="wbcp-note">尚未進入世界。</div>'; return; }
     var s = wb().self || {};
-    el.innerHTML = '<div class="wbcp-title">血盟</div>'
-      + '<div class="wbcp-kv"><div><span>角色</span><b>' + esc(s.name || '—') + '</b></div>'
-      + '<div><span>血盟</span><b>' + esc(s.clanName || s.pledge || 'Whale 未提供血盟資料（CHECK）') + '</b></div></div>'
-      + '<div class="wbcp-note">原版血盟建立／加入／盟友名單需 Whale 提供對應 RPC 與持久化；目前不造假盟友或血盟狀態。</div>';
+    var ct = num(s.classType);
+    var createUi = ct === 0 ? '<div class="flex flex-col gap-2"><label class="text-sm text-slate-300" for="clan-name-input">血盟名稱</label>'
+      + '<input id="clan-name-input" maxlength="20" class="w-full bg-slate-900 border border-slate-600 text-white px-3 py-2 rounded" placeholder="輸入 1 至 20 個字">'
+      + '<button type="button" class="btn py-2 font-bold bg-amber-800 border-amber-500 text-amber-100" data-wb-clan-note>創立血盟（30,000 金幣）</button></div>' : '';
+    el.innerHTML = '<div class="flex flex-col gap-4 p-2">'
+      + '<div class="border-b border-slate-600 pb-3"><div class="text-amber-200 font-bold text-lg">你尚未加入血盟</div>'
+      + '<div class="text-sm text-slate-400 mt-1">此模式需由王族角色創立血盟。</div></div>'
+      + (s.name ? '<div class="text-xs text-slate-500">角色：' + esc(s.name) + '</div>' : '')
+      + createUi
+      + (CP.msg ? '<div class="wb-classic-notice">' + esc(CP.msg) + '</div>' : '')
+      + '</div>';
+    var nb = el.querySelector('[data-wb-clan-note]');
+    if (nb) nb.addEventListener('click', function () { CP.msg = 'Whale 尚未提供血盟建立／加入 API（CHECK）；此為 Classic 介面還原，未建立血盟。'; renderAll(true); });
   }
 
-  // ── 收藏／自動販賣：原版單機功能，橋接模式 Whale 尚无對應 API 時明示 CHECK ──
   function renderCompactHonest(el, title, lines) {
     var html = '<div class="wbcp-title">' + esc(title) + '</div>';
     lines.forEach(function (l) { html += '<div class="wbcp-note">' + esc(l) + '</div>'; });
     el.innerHTML = html;
   }
 
+  // ── 收藏：沿用 Classic #collection-panel 彈窗（原版 DOM 留在 index.html）────────
+  CP.openCollection = function () {
+    var el = $('collection-panel');
+    if (!el) return false;
+    el.classList.remove('hidden');
+    el.style.zIndex = '80';
+    return true;
+  };
+
+  // ── 自動販賣：Classic 規則視窗（原版版面；Whale 未提供 API，操作只顯示誠實提示）
+  function openWhaleAutoSellModal() {
+    var old = $('autosell-rule-modal'); if (old) old.remove();
+    var DBI = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : {};
+    var ids = Object.keys(DBI).sort(function (a, b) { return String(DBI[a] && DBI[a].n || a).localeCompare(String(DBI[b] && DBI[b].n || b), 'zh-Hant'); });
+    var itemOpts = ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc((DBI[id] && DBI[id].n) || id) + '</option>'; }).join('');
+    if (!itemOpts) itemOpts = '<option value="">（Whale 未載入 Classic 物品表）</option>';
+    var el = document.createElement('div');
+    el.id = 'autosell-rule-modal';
+    el.innerHTML = '<style>'
+      + '#autosell-rule-modal{position:fixed;inset:0;background:#020617aa;z-index:90;display:flex;align-items:center;justify-content:center;color:#e2e8f0}'
+      + '.as-box{width:min(720px,92vw);max-height:88vh;overflow:auto;background:#172033;border:2px solid #b7791f;border-radius:14px;padding:18px;box-shadow:0 18px 60px #000}'
+      + '.as-head{display:flex;justify-content:space-between;align-items:center;font-size:23px;font-weight:bold;color:#fde68a}'
+      + '.as-sec{background:#0f172acc;border:1px solid #475569;border-radius:10px;padding:12px;margin-top:12px}'
+      + '.as-title{font-weight:bold;color:#fbbf24;margin-bottom:7px}'
+      + '.as-row{display:block;padding:5px 0}'
+      + '.as-row input[type=number]{width:72px;background:#020617;border:1px solid #64748b;border-radius:5px;padding:3px;text-align:center}'
+      + '.as-row input[type=checkbox]{width:18px;height:18px;vertical-align:middle}'
+      + '.as-help,.as-muted{font-size:13px;color:#94a3b8}'
+      + '.as-actions{display:flex;gap:8px;margin-top:12px}'
+      + '.as-actions button,.as-head button,.as-ex button{background:#334155;border:1px solid #64748b;border-radius:6px;padding:6px 12px;color:#e2e8f0}'
+      + '.as-actions .primary{background:#92400e;border-color:#f59e0b}'
+      + '.as-ex-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}'
+      + '.as-ex-tools input,.as-ex-tools select,select{background:#020617;border:1px solid #64748b;padding:6px;border-radius:6px;color:#e2e8f0}'
+      + '.as-note{margin-top:10px;padding:8px 10px;border:1px solid #b7791f;border-radius:6px;background:#3b2a11;color:#fde68a;font-size:13px}'
+      + '</style>'
+      + '<div class="as-box"><div class="as-head"><span>自動販賣規則</span><button type="button" data-as-close>Close</button></div>'
+      + '<div class="as-sec"><label class="as-row"><input id="as-on" type="checkbox"> 啟用自動販賣</label>'
+      + '<label class="as-row"><input id="as-global" type="checkbox"> 套用全部存檔（8 個角色共用此設定）</label>'
+      + '<div class="as-row"><span>物品取得／符合規則後，等待</span> <input id="as-delay" type="number" min="10" max="86400" value="60"> <span>秒才販賣</span> '
+      + '<button type="button" data-as-note>立即賣出</button> <button type="button" data-as-note>立即排列</button></div>'
+      + '<div class="as-help">等待期間可取消廢品標記或鎖定物品；「立即賣出」會跳過等待秒數。背包整理方式與自動整理開關請在背包左側的整理按鈕設定，與自動販賣互不影響。</div></div>'
+      + '<div class="as-sec"><div class="as-title">裝備條件</div>'
+      + '<label class="as-row"><input id="as-e-wpn" type="checkbox"> 武器，強化值 ≤ <input type="number" min="0" max="99" value="0"> 自動販賣</label>'
+      + '<label class="as-row"><input id="as-e-arm" type="checkbox"> 防具，強化值 ≤ <input type="number" min="0" max="99" value="0"> 自動販賣</label>'
+      + '<label class="as-row"><input id="as-e-acc" type="checkbox"> 飾品，強化值 ≤ <input type="number" min="0" max="99" value="0"> 自動販賣</label>'
+      + '<label class="as-row"><input id="as-pb" type="checkbox" checked> 保護祝福裝備</label>'
+      + '<label class="as-row"><input id="as-pa" type="checkbox" checked> 保護古代裝備</label>'
+      + '<label class="as-row"><input id="as-pt" type="checkbox" checked> 保護屬性裝備</label>'
+      + '<label class="as-row"><input id="as-ps" type="checkbox" checked> 保護套裝詞綴裝備</label>'
+      + '<label class="as-row"><input id="as-pl" type="checkbox" checked> 保護傳說裝備</label>'
+      + '<label class="as-row"><input id="as-prelic" type="checkbox" checked> 保護遺物</label>'
+      + '<label class="as-row"><input id="as-pold" type="checkbox" checked> 保護解封後的「古老的」系列裝備</label>'
+      + '<div class="as-help">解除封印完成後立即保護古老的劍、巨劍、弩槍、鱗甲、皮盔甲、長袍及金屬盔甲，避免成品在取得瞬間被規則標為廢品。</div>'
+      + '<label class="as-row"><input id="as-pcraft" type="checkbox" checked> 保護製作素材裝備；保留可製作 <input type="number" min="1" max="99" value="1"> 次的數量</label>'
+      + '<div class="as-help">系統會掃描全部製作配方，例如配方需要「暗殺軍王之痕 ×1」，保留 1 次就至少留 1 件，多餘數量才依武器規則處理。</div></div>'
+      + '<div class="as-sec"><div class="as-title">材料與一般物品</div><div class="as-help">任務物品、不可販賣物品與系統保護物品不會被處理。</div></div>'
+      + '<div class="as-sec"><div class="as-title">個別例外（全遊戲物品）</div>'
+      + '<div class="as-ex-tools"><input type="search" placeholder="輸入物品名稱搜尋"><select><option value="all">全部分類</option></select><select><option value="all">全部物品</option><option value="held">目前持有</option></select></div>'
+      + '<div><select id="as-item" style="width:min(100%,390px);margin-bottom:7px">' + itemOpts + '</select> <button type="button" data-as-note>永遠保留</button> <button type="button" data-as-note>永遠販賣</button></div>'
+      + '<div class="as-help">例外依物品本體全局套用，包含未取得物品及其所有強化、祝福、屬性與套裝版本。</div>'
+      + '<div class="as-muted">目前沒有個別例外</div></div>'
+      + '<div class="as-actions"><button type="button" data-as-note>預覽符合物品</button><button type="button" class="primary" data-as-note>儲存規則</button></div>'
+      + '<div class="as-note" data-as-note-text hidden></div>'
+      + '</div>';
+    document.body.appendChild(el);
+    var note = el.querySelector('[data-as-note-text]');
+    function showNote() {
+      if (!note) return;
+      note.hidden = false;
+      note.textContent = 'Whale 尚未提供自動販賣 API（CHECK）；此視窗為 Classic 介面還原，規則不會套用、物品不會被賣出或丟棄。';
+    }
+    Array.prototype.slice.call(el.querySelectorAll('[data-as-note]')).forEach(function (b) { b.addEventListener('click', showNote); });
+    var closeBtn = el.querySelector('[data-as-close]');
+    if (closeBtn) closeBtn.addEventListener('click', function () { el.remove(); });
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+  }
+  CP.openAutosell = function () { openWhaleAutoSellModal(); return true; };
+
   function ensureTabEl(t) {
     var id = 'tab-' + t;
     var el = $(id);
-    if (el) return el;
+    if (el) { el.classList.add('wbcp-tab'); return el; }
     var host = $('tab-content-panel');
     if (!host) return null;
     el = document.createElement('div');

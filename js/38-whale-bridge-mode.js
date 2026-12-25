@@ -1889,12 +1889,31 @@
     if ($('wb-world') && !$('wb-condition')) {
       var wml = $('wb-map-label');
       if (wml) { wml.style.display = ''; $('col-left').prepend(wml); }
-      $('log-row').prepend(document.querySelector('#status-panel .status-vitals-row'));
+      // 經典版面：HP/MP 條保留在左下角色狀態框內（不搬到日誌列），背景圖依職業／性別還原。
       var condition = document.createElement('div');
       condition.id = 'wb-condition';
       condition.innerHTML = '<span id="wb-health"></span><span id="wb-food"></span><span id="wb-law"></span><span id="wb-weight"></span>';
       $('status-panel').querySelector('.status-compact-body').appendChild(condition);
     }
+    (function syncStatusBg() {
+      var sp = $('status-panel'); if (!sp) return;
+      var ct = num(s.classType);
+      var pair = CLASS_AVATAR[ct] || CLASS_AVATAR[1];
+      var sex = 0;
+      if (s.sex != null) sex = num(s.sex);
+      else {
+        for (var ci = 0; ci < (WB.characters || []).length; ci++) {
+          var c = WB.characters[ci];
+          if (c && c.name === s.name && c.sex != null) { sex = num(c.sex); break; }
+        }
+      }
+      var avatar = pair[sex ? 1 : 0] || pair[0];
+      if (avatar) {
+        var bg = "url('assets/character/" + encodeURIComponent(avatar) + ".png')";
+        if (sp.style.backgroundImage.indexOf(encodeURIComponent(avatar)) < 0) sp.style.backgroundImage = bg;
+        sp.classList.add('bg-top');
+      }
+    })();
     setText('wb-health', '體力 ' + (s.maxHp > 0 && s.hp != null ? Math.round(s.hp * 100 / s.maxHp) + '%' : '—'));
     setText('wb-food', '飽食 ' + (s.food != null ? s.food : '—'));
     setText('wb-law', '善惡 ' + (s.lawful != null ? s.lawful : '—'));
@@ -1974,22 +1993,22 @@
     var el = $('tab-automation');
     if (!el) return;
     var ah = WB.autoHunt || {};
-    // 特效設定（戰鬥特效／傷害數字）改在遊戲內「設定」分頁；保留原按鈕節點與偏好狀態。
+    // CLASSIC-FIRST：保留 index.html 的 Classic 設定分頁 DOM，只追加 Classic 風格的連線模式控制區。
     var vfxBtn = $('btn-vfx-toggle'), vfxNumBtn = $('btn-vfxnum-toggle');
-    [vfxBtn, vfxNumBtn].forEach(function (btn) {
-      if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
-    });
-    el.innerHTML = '<div class="wb-section-title">設定</div>'
-      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">自動狩獵</span>'
-      + '<span class="wb-row-sub" id="wb-autohunt-status">' + esc(autoHuntStatusText()) + '</span></div>'
-      + '<button type="button" id="wb-btn-autohunt" class="' + (ah.on ? 'wb-red' : 'wb-gold') + '">' + (ah.on ? '停止掛機' : '開始掛機') + '</button></div>'
-      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">目前位置</span>'
-      + '<span class="wb-row-sub">' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</span></div></div>'
-      + '<div class="wb-section-title">特效設定</div>'
-      + '<div id="wb-vfx-slot"></div>'
-      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">登出</span>'
-      + '<span class="wb-row-sub">離開世界回到登入畫面（伺服器會存檔）</span></div>'
-      + '<button type="button" id="wb-btn-logout" class="wb-red">登出</button></div>';
+    var old = $('wb-settings-whale'); if (old) old.parentNode.removeChild(old);
+    var sec = document.createElement('div');
+    sec.id = 'wb-settings-whale';
+    sec.className = 'bg-slate-800 p-3 rounded-lg border border-slate-700 flex flex-col gap-2 mt-2';
+    sec.innerHTML = '<div class="text-sm text-slate-400 mb-1 border-b border-slate-700 pb-1">放置天堂連線模式</div>'
+      + '<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-amber-200 font-bold">自動狩獵</div>'
+      + '<div class="text-xs text-slate-400" id="wb-autohunt-status">' + esc(autoHuntStatusText()) + '</div></div>'
+      + '<button type="button" id="wb-btn-autohunt" class="btn px-3 py-1 text-sm font-bold ' + (ah.on ? 'bg-red-900 border-red-600 text-red-100' : 'bg-amber-900 border-amber-600 text-amber-100') + '">' + (ah.on ? '停止掛機' : '開始掛機') + '</button></div>'
+      + '<div class="text-xs text-slate-400">目前位置：' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</div>'
+      + '<div class="border-t border-slate-700 pt-2"><div class="text-sm text-slate-300 font-bold mb-1">特效設定</div><div id="wb-vfx-slot" class="flex flex-col gap-1"></div></div>'
+      + '<div class="border-t border-slate-700 pt-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-slate-200 font-bold">登出</div>'
+      + '<div class="text-xs text-slate-400">離開世界回到登入畫面（伺服器會存檔）</div></div>'
+      + '<button type="button" id="wb-btn-logout" class="btn px-3 py-1 text-sm font-bold bg-red-900 border-red-600 text-red-100">登出</button></div>';
+    el.appendChild(sec);
     var a = $('wb-btn-autohunt');
     if (a) a.addEventListener('click', function () { toggleAutoHunt(); });
     var b = $('wb-btn-logout');
@@ -2796,9 +2815,9 @@
     // CLASSIC-FIRST（2026-12-24）：保留 12 格入口按鈕（統計/存檔、收藏、自動販賣）；
     // 單機手動存檔與單機模組仍封鎖，收藏／自動販賣改由 44-wb-classic-panels 的橋接面板呈現。
     window.saveGame = unavailable;
-    window.openCollectionPanel = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.open('collection')); };
-    window.openAutoSellRules = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.open('autosell')); };
-    document.querySelectorAll('#collection-panel, #autosell-rule-modal')
+    window.openCollectionPanel = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.openCollection && window.__wbClassicPanels.openCollection()); };
+    window.openAutoSellRules = function () { return !!(window.__wbClassicPanels && window.__wbClassicPanels.openAutosell && window.__wbClassicPanels.openAutosell()); };
+    document.querySelectorAll('#autosell-rule-modal')
       .forEach(function (el) { el.remove(); });
     window.openPandoraShortcut = function () { logSysSafe('黑市在這個模式尚未開放。'); };
     window.returnToTown = function () { logSysSafe('回村在這個模式尚未開放，請找傳送 NPC。'); };

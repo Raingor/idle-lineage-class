@@ -1286,9 +1286,12 @@ body.wb-mode .wb-icon-close {
 /* ── v3.1 修正：世界鋪滿、底欄填滿、狀態卡順序/血條/頭像 ─────────── */
 body.wb-mode #game-screen:has(#wb-world) {
     position: fixed !important;
-    inset: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: var(--wb-orig-pbar-h, 0px) !important;
+    bottom: 0 !important;
     width: 100vw !important;
-    height: 100dvh !important;
+    height: auto !important;
     display: block !important;
     padding: 0 !important;
     margin: 0 !important;

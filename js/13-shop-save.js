@@ -1020,6 +1020,8 @@ function returnToCharacterSelect(){
 function renderLoadSelect(){
     const grid = document.getElementById('load-slot-grid');
     if(!grid) return;
+    // 進入選角面板就開始暖機創角職業預覽（第一幀＋前 12 幀），讓進入創角/切職業時已快取
+    if(typeof creationPreloadWarmup === 'function') creationPreloadWarmup();
     let html = '';
     const start = _loadPage * 4 + 1;
     for(let n = start; n <= start + 3; n++){
@@ -1232,7 +1234,7 @@ function resetCreationSelection(){
 // 動畫只在前景影格就緒時前進，切換職業可立即看到畫面且不中斷。
 var _creationPreload = {
     imgs: Object.create(null), queued: Object.create(null), pending: [],
-    failed: Object.create(null), active: 0, max: 6, seq: 0,
+    failed: Object.create(null), active: 0, max: 16, seq: 0,
     focusKey: 'none', warmStarted: false, eventsBound: false
 };
 function creationFrameUrl(key, n){ return `assets/start/${key}/${n}.png`; }

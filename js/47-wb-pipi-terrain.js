@@ -4,6 +4,8 @@
  *
  * 資料來源：
  *   1) 綁定（js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）
+ *      —— 但只有在「伺服器實際回報的綁定」與它一致時才畫（見 serverConfirms/handles）；
+ *      伺服器版本切片（L1JGO_MAP_BINDING_VERSION）回退後，前端不會再畫 server 沒啟用的地形。
  *   2) 本機 untracked 素材（assetBase，預設 research/pipi-native-terrain-v341/）：
  *        maps/<pipiMapId>/map.json、maps/<pipiMapId>/<blockKey>.json、tiles/<atlasId>.webp
  *      授權：圖集原著作為 NCSoft；皮皮站方僅個人研究/教學、禁商業 → 只在本機研究環境，
@@ -36,7 +38,25 @@
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function cfgOf(mapId) { return CFG[String(mapId)] || null; }
   function disabled() { return window.WB_PIPI_TERRAIN_DISABLED === true; }
-  function handles(mapId) { return !disabled() && !!cfgOf(mapId); }
+  // serverConfirms：只有「伺服器實際回報的綁定」與 js/46 這張圖的條目逐值一致才畫皮皮地形。
+  // 綁定來自 L1JGO 的 S_MapID 尾端（bridge → selectCharacter.world.mapBinding / world 推播），
+  // js/38 把它記在 __whaleMode.mapBindings[mapId]。
+  // 因此 L1JGO_MAP_BINDING_VERSION 切片回退（server 只到 v3/v2/v1）時，這 17 張 v4 圖前端
+  // 沒有任何綁定可比對 → 不載入也不畫，退回 v2 fallback 或「未命名地區」；
+  // 舊 server / 舊 bridge 不回報 → 一律不畫（fail-closed，绝不畫 server 沒啟用的地形）。
+  function serverConfirms(mapId) {
+    var cfg = cfgOf(mapId);
+    if (!cfg) return false;
+    var WB = window.__whaleMode;
+    var mb = (WB && WB.mapBindings) ? WB.mapBindings[String(num(mapId))] : null;
+    if (!mb || !mb.bindingId) return false;
+    if (mb.bindingId !== cfg.bindingId) return false;
+    if (num(mb.bindingVersion) !== num(cfg.bindingVersion)) return false;
+    if (mb.sourceType && cfg.sourceType && mb.sourceType !== cfg.sourceType) return false;
+    if (mb.pipiMapId && String(mb.pipiMapId) !== String(cfg.pipiMapId)) return false;
+    return true;
+  }
+  function handles(mapId) { return !disabled() && serverConfirms(mapId); }
 
   function blockKey(bx, by) {
     // A2 COLLECT2-REPORT §4.1：pad4hex(bx+0x7e00) + pad4hex(by+0x7e00)
@@ -87,6 +107,7 @@
   function stateOf(mapId) {
     var k = String(mapId);
     if (states[k]) return states[k];
+    if (!handles(mapId)) return null;   // server 沒回報這張圖的綁定 → 不載入任何地形素材
     var cfg = cfgOf(mapId);
     if (!cfg) return null;
     var st = {
@@ -495,6 +516,7 @@
 
   window.WB_PIPI_TERRAIN = {
     handles: handles,
+    serverConfirms: serverConfirms,
     config: cfgOf,
     state: stateOf,
     pan: pan,

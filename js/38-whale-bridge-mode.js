@@ -800,6 +800,13 @@
       }
       WB.self = res.character || {};
       WB.mapId = (res.world && res.world.mapId) || WB.self.mapId || 0;
+      // 新 session：清掉上一輪的綁定知識，只信這一次伺服器回報的 world.mapBinding。
+      WB.mapBindings = {};
+      Object.keys(WB_PIPI_SCENES).forEach(function (k) {
+        var prev = WB_PIPI_PREV[k] || null;
+        if (prev) WB_SCENES[k] = prev; else delete WB_SCENES[k];
+      });
+      applyServerMapBinding(WB.mapId, res.world && res.world.mapBinding);
       WB.missingAssets = [];
       WB._castingSkill = null;
       WB.entities = {};
@@ -919,10 +926,15 @@
   })();
   // 皮皮公開原生地形（mapping_version 4：3 張 v3 試點 + 17 張 v4 batch1 小圖，
   // js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）：
-  // 這裡只註冊「這張圖有皮皮地形」與名稱/bounds/鏡頭夾法；真正的繪製在 js/47-wb-pipi-terrain.js
+  // 這裡只註冊「這張圖有皮皮地形」與名稱/bounds/鏡頭夾法；真正的繪畫在 js/47-wb-pipi-terrain.js
   // （讀本機 untracked 素材）。圖數完全由 config.maps 決定，不寫死任何 map id。
+  // 重要：這張圖只有在「伺服器實際回報的綁定」與 js/46 條目逐值一致時才註冊進 WB_SCENES
+  // （見 applyServerMapBinding/syncPipiScenes）；server 版本切片（L1JGO_MAP_BINDING_VERSION）
+  // 退到 v3/v2/v1 時，這張圖前端就不會畫 v4 地形，退回既有 v2 fallback 或「未命名地區」。
   // 回退：window.WB_PIPI_TERRAIN_DISABLED=true 或移除 index.html 的 47 那行 → 回到 v2 Classic
   // fallback 呈現（再移除 js/43-wb-map-fallback.js 就是 Whale 原生「尚未提供地圖」）。
+  var WB_PIPI_SCENES = {};   // mapId -> js/46 條目組成的場景（尚未掛進 WB_SCENES）
+  var WB_PIPI_PREV = {};     // mapId -> 未註冊前的 WB_SCENES[mapId]（通常是 js/43 的 v2 fallback）
   (function () {
     var reg = window.WB_PIPI_TERRAIN_CONFIG;
     if (!reg || !reg.maps || window.WB_PIPI_TERRAIN_DISABLED === true) return;
@@ -936,7 +948,8 @@
       if (cur && !(cur.bindingVersion && num(e.bindingVersion) > num(cur.bindingVersion))) return;
       var cell = num(e.blockCells), b = e.bounds;
       var total = (num(b.x1) - num(b.x0) + 1) * (num(b.y1) - num(b.y0) + 1);
-      WB_SCENES[k] = {
+      WB_PIPI_PREV[k] = cur || null;
+      WB_PIPI_SCENES[k] = {
         key: 'pipi-terrain-' + k, name: e.name, bg: null,
         bounds: b, cameraClamp: e.cameraClamp || 'map_bounds',
         terrain: e.sourceType,
@@ -947,6 +960,41 @@
       };
     });
   })();
+  // 伺服器回報的地圖綁定（selectCharacter 的 world.mapBinding / world 推播），
+  // mapId -> { bindingId, bindingVersion, sourceType, pipiMapId }；沒回報 = undefined/null。
+  WB.mapBindings = {};
+  // syncPipiScenes：依「伺服器實際回報的綁定」把皮皮場景掛上或拔掉，回傳是否有變動。
+  // 真正的比對規則在 js/47 的 handles()（同一份規則，前端只信伺服器）。
+  function syncPipiScenes() {
+    var T = window.WB_PIPI_TERRAIN, changed = false;
+    Object.keys(WB_PIPI_SCENES).forEach(function (k) {
+      var allow = !!(T && T.handles(k));
+      var want = allow ? WB_PIPI_SCENES[k] : (WB_PIPI_PREV[k] || null);
+      if (want) {
+        if (WB_SCENES[k] !== want) { WB_SCENES[k] = want; changed = true; }
+      } else if (WB_SCENES[k] !== undefined) {
+        delete WB_SCENES[k]; changed = true;
+      }
+    });
+    return changed;
+  }
+  // applyServerMapBinding：記下伺服器對這張圖回報的綁定，並重算皮皮場景是否可用。
+  // 回傳 true = 這張圖的地形判定有變（呼叫端要重跑 applyScene）。
+  function applyServerMapBinding(mapId, mb) {
+    var k = String(num(mapId));
+    var before = window.WB_PIPI_TERRAIN ? !!window.WB_PIPI_TERRAIN.handles(k) : false;
+    if (mb && mb.bindingId) {
+      WB.mapBindings[k] = {
+        bindingId: mb.bindingId, bindingVersion: num(mb.bindingVersion),
+        sourceType: mb.sourceType || '', pipiMapId: mb.pipiMapId == null ? '' : String(mb.pipiMapId)
+      };
+    } else {
+      delete WB.mapBindings[k];
+    }
+    syncPipiScenes();
+    var after = window.WB_PIPI_TERRAIN ? !!window.WB_PIPI_TERRAIN.handles(k) : false;
+    return before !== after;
+  }
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -2995,7 +3043,13 @@
       case 'world': {
         var mapChanged = num(WB.mapId) !== num(d.mapId);
         WB.mapId = d.mapId; WB.self.mapId = d.mapId;
-        if (WB.inWorld) { if (mapChanged) { WB.entities = {}; applyScene(); } renderHud(); renderWorld(); }
+        // 伺服器推播的 map 綁定（S_MapID 尾端）：沒回報/版本切片後沒綁定 → 不畫皮皮地形。
+        var bindingChanged = applyServerMapBinding(d.mapId, d.mapBinding);
+        if (WB.inWorld) {
+          if (mapChanged) WB.entities = {};
+          if (mapChanged || bindingChanged) applyScene();
+          renderHud(); renderWorld();
+        }
         break;
       }
       case 'entity': {

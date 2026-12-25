@@ -990,11 +990,23 @@
     var avatar = pair[sex ? 1 : 0] || pair[0];
     return { type: 'class', avatar: avatar, wpn: CLASS_WPN[ct] || 'sword1' };
   }
+  function wbItemIconUrl(name) {
+    var idx = window.WB_ICON_INDEX || null;
+    if (!idx) return 'assets/icons/items/' + encodeURIComponent(name) + '.png';
+    // Same priority as js/41: weapons > armors > accessories > items; only return a path
+    // when the generated index proves the file exists (no 404, no substitute art).
+    var folders = ['weapons', 'armors', 'accessories', 'items'];
+    for (var i = 0; i < folders.length; i++) {
+      var f = idx[folders[i]];
+      if (f && f[name]) return 'assets/icons/' + folders[i] + '/' + encodeURIComponent(name) + '.png';
+    }
+    return null;
+  }
   function resolveAsset(e) {
     if (!e) return { type: 'missing', reason: 'no_entity' };
     if (e.kind === 'item') {
       var nm = entityLabel(e);
-      return { type: 'item', name: nm, iconUrl: 'assets/icons/items/' + encodeURIComponent(nm) + '.png' };
+      return { type: 'item', name: nm, iconUrl: wbItemIconUrl(nm) };
     }
     if (e.kind === 'npc' && e.isMonster) {
       var mname = e.displayName || e.name || '';
@@ -1166,15 +1178,23 @@
     if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
     if (desc.type === 'item') {
       if (body) {
-        body.onerror = function () {
-          body.onerror = null;
+        if (!desc.iconUrl) {
           body.style.display = 'none';
-          var s = el.querySelector('.wb-spr');
-          if (s) s.innerHTML = '<span class="wb-missing-asset">缺圖示</span>';
+          var sm = el.querySelector('.wb-spr');
+          if (sm) sm.innerHTML = '<span class="wb-missing-asset">缺圖示</span>';
           el.setAttribute('data-missing', '1');
-          recordMissing(e, { reason: 'missing_item_icon', path: desc.iconUrl });
-        };
-        body.src = desc.iconUrl;
+          recordMissing(e, { reason: 'missing_item_icon', path: null });
+        } else {
+          body.onerror = function () {
+            body.onerror = null;
+            body.style.display = 'none';
+            var s = el.querySelector('.wb-spr');
+            if (s) s.innerHTML = '<span class="wb-missing-asset">缺圖示</span>';
+            el.setAttribute('data-missing', '1');
+            recordMissing(e, { reason: 'missing_item_icon', path: desc.iconUrl });
+          };
+          body.src = desc.iconUrl;
+        }
       }
       return rt;
     }

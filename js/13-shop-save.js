@@ -910,6 +910,50 @@ function loadFrameSrc(key, frame){
     if(key === 'none') return `assets/start/none/${frame}.png`;
     return `assets/start/${key}/${frame}.png`;
 }
+// P2-03：橋接模式下，離線期間創角／選角動畫圖載入失敗（ERR_INTERNET_DISCONNECTED）→
+// 恢復連線（online）後自動重抓同一素材 URL（加 cache-bust 查詢參數），不生成/不改素材；
+// 單機模式（window.__whaleMode 未啟用）不改變任何行為。
+var _wbImgRetryFailed = Object.create(null);
+var _wbImgRetryBound = false;
+function _wbImgRetryEnabled(){ return !!(window.__whaleMode && window.__whaleMode.active); }
+function _wbImgRetryMark(url){
+    if(!url || !_wbImgRetryEnabled()) return;
+    var clean = String(url).split('?')[0];
+    _wbImgRetryFailed[clean] = (_wbImgRetryFailed[clean] || 0) + 1;
+    _wbImgRetryBind();
+}
+function _wbImgRetryBust(url){
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'wbretry=' + Date.now();
+}
+function _wbImgRetryNow(reason){
+    if(!_wbImgRetryEnabled()) return;
+    var urls = Object.keys(_wbImgRetryFailed);
+    if(!urls.length) return;
+    _wbImgRetryFailed = Object.create(null);
+    urls.forEach(function(u){
+        try {
+            var probe = new Image();
+            probe.onerror = function(){ _wbImgRetryMark(u); };
+            probe.src = _wbImgRetryBust(u);
+            document.querySelectorAll('img').forEach(function(el){
+                var cur = (el.getAttribute('src') || '').split('?')[0];
+                if(cur === u){ try { el.src = _wbImgRetryBust(u); } catch(e){} }
+            });
+        } catch(e){}
+    });
+}
+function _wbImgRetryBind(){
+    if(_wbImgRetryBound) return;
+    _wbImgRetryBound = true;
+    window.addEventListener('online', function(){ _wbImgRetryNow('online'); });
+    window.addEventListener('error', function(ev){
+        var t = ev && ev.target;
+        if(t && t.tagName === 'IMG'){
+            var u = t.getAttribute('src') || '';
+            if(u && u.indexOf('assets/start/') >= 0) _wbImgRetryMark(u);
+        }
+    }, true);
+}
 function loadFirstFrame(key){
     if(key === 'none') return LOAD_NONE_ANIM_FRAMES[0];
     const range = CREATION_CLASS_ANIM_FRAMES[key] || CREATION_CLASS_ANIM_FRAMES.prince;
@@ -1102,7 +1146,7 @@ function loadDeleteSelected(){
         const panel = document.getElementById('load-select-panel');
         if(panel && !panel.classList.contains('hidden') && now - _loadAnimState.lastAt >= _loadAnimState.stepMs){
             _loadAnimState.noneFrame = _loadAnimState.noneFrame >= LOAD_NONE_ANIM_FRAMES[1] ? LOAD_NONE_ANIM_FRAMES[0] : _loadAnimState.noneFrame + 1;
-            document.querySelectorAll('.load-slot-card.empty img').forEach(img => { img.src = loadFrameSrc('none', _loadAnimState.noneFrame); });
+            document.querySelectorAll('.load-slot-card.empty img').forEach(img => { const u = loadFrameSrc('none', _loadAnimState.noneFrame); img.onerror = function(){ _wbImgRetryMark(u); }; img.src = u; });
             const selected = document.querySelector('.load-slot-card.selected.filled');
             if(selected){
                 const key = selected.dataset.key || 'prince';
@@ -1114,7 +1158,7 @@ function loadDeleteSelected(){
                     _loadAnimState.frame = _loadAnimState.frame >= range[1] ? range[0] : _loadAnimState.frame + 1;
                 }
                 const img = selected.querySelector('img');
-                if(img) img.src = loadFrameSrc(key, _loadAnimState.frame);
+                if(img){ const u = loadFrameSrc(key, _loadAnimState.frame); img.onerror = function(){ _wbImgRetryMark(u); }; img.src = u; }
             }
             _loadAnimState.lastAt = now;
         }
@@ -1200,10 +1244,12 @@ function setCreationClassAnimation(c){
     if(img){
         img.src = `assets/start/${key}/${range[0]}.png`;
         img.style.display = 'block';
+        img.onerror = function(){ _wbImgRetryMark(img.getAttribute('src')); };
     }
     if(typeof playCreationFrameSfx === 'function') playCreationFrameSfx(key, range[0]);
     for(let n = range[0]; n <= Math.min(range[1], range[0] + 10); n++){
-        const pre = new Image(); pre.src = `assets/start/${key}/${n}.png`;
+        const u = `assets/start/${key}/${n}.png`;
+        const pre = new Image(); pre.onerror = function(){ _wbImgRetryMark(u); }; pre.src = u;
     }
 }
 (function animateCreationClassPreview(){
@@ -1214,6 +1260,7 @@ function setCreationClassAnimation(c){
         if(panel && img && !panel.classList.contains('hidden') && (!gs || gs.classList.contains('hidden')) && !creationClassAnim.static && now - creationClassAnim.lastAt >= creationClassAnim.stepMs){
             creationClassAnim.frame = creationClassAnim.frame >= creationClassAnim.last ? creationClassAnim.first : creationClassAnim.frame + 1;
             img.src = `assets/start/${creationClassAnim.key}/${creationClassAnim.frame}.png`;
+            img.onerror = function(){ _wbImgRetryMark(img.getAttribute('src')); };
             if(creationClassAnim.frame === creationClassAnim.first && typeof playCreationFrameSfx === 'function') playCreationFrameSfx(creationClassAnim.key, creationClassAnim.frame);
             creationClassAnim.lastAt = now;
         }

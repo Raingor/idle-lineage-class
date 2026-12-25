@@ -830,7 +830,10 @@
   // instead of inventing/faking terrain art.
   var WB_SCENES = {
     2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
-            bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 } }
+            bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 },
+            // P1-03：場景圖固定錨定出生點（見下方 anchorPx 註釋：x0=32662..32742, y0=32813..32858），
+            // 不隨登入/存檔位置漂移，否則玩家在別處重登時鏡頭被 clamp、練習場 NPC 會被推出視口。
+            anchor: { x: 32689, y: 32842 } }
   };
   // 場景圖的「世界格」比例：1 格 = 24 art px，整張 1920x1080 按 16:9 等比例映射成 80x45 格。
   // 角色／人形 NPC 高 1.5 格；桌機與手機只差 --wb-ts（螢幕 px/格），背景不獨立拉伸 x/y。
@@ -1406,7 +1409,11 @@
     var m = WB.metrics || {};
     var ts = m.ts || 44;
     if (!WB._sceneAnchor || WB._sceneAnchor.mapId !== num(WB.mapId)) {
-      WB._sceneAnchor = { mapId: num(WB.mapId), x: num(WB.self.x), y: num(WB.self.y) };
+      var scDef = WB_SCENES[num(WB.mapId)];
+      var fixAnchor = scDef && scDef.anchor;
+      WB._sceneAnchor = { mapId: num(WB.mapId),
+        x: fixAnchor ? num(fixAnchor.x) : num(WB.self.x),
+        y: fixAnchor ? num(fixAnchor.y) : num(WB.self.y) };
     }
     var a = WB._sceneAnchor;
     var sr = sceneRectFor(a);

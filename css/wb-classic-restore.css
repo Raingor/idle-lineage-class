@@ -1559,3 +1559,11 @@ body.wb-mode #game-screen:has(#wb-world) #wb-right-autohunt { font-size: 12.5px 
     body.wb-mode #game-screen:has(#wb-world) #wb-right-strip .wb-rs-status { font-size: 9.5px !important; }
     body.wb-mode #game-screen:has(#wb-world) #wb-right-autohunt { font-size: 10px !important; }
 }
+
+/* 收合箭頭固定小方鈕靠右（手機隱藏模式 tag 時不拉寬） */
+body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-top { justify-content: flex-start !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold {
+    flex: 0 0 22px !important;
+    width: 22px !important;
+    margin-left: auto !important;
+}

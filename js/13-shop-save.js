@@ -895,7 +895,7 @@ const LOAD_CLASS_TO_START_KEY = {
 let _loadSelectedSlot = 1;
 let _loadPage = 0;
 let _loadSlotMeta = {};   // 🔋 存檔位徽章快取（renderLoadSelect 建立）：活刷計時器只重讀輕量 checkpoint／session 名單，不重解壓整份存檔
-let _loadAnimState = { key: null, frame: 0, noneFrame: LOAD_NONE_ANIM_FRAMES[0], lastAt: 0, stepMs: 92 };
+let _loadAnimState = { key: null, frame: 0, noneFrame: LOAD_NONE_ANIM_FRAMES[0], lastAt: 0, noneLastAt: 0, stepMs: 82 };
 let _loadLastClickSlot = 0;
 let _loadLastClickAt = 0;
 function loadEsc(v){
@@ -1020,8 +1020,6 @@ function returnToCharacterSelect(){
 function renderLoadSelect(){
     const grid = document.getElementById('load-slot-grid');
     if(!grid) return;
-    // 進入選角面板就開始暖機創角職業預覽（第一幀＋前 12 幀），讓進入創角/切職業時已快取
-    if(typeof creationPreloadWarmup === 'function') creationPreloadWarmup();
     let html = '';
     const start = _loadPage * 4 + 1;
     for(let n = start; n <= start + 3; n++){
@@ -1043,6 +1041,8 @@ function renderLoadSelect(){
     _loadAnimState.key = selectedKey;
     _loadAnimState.frame = loadFirstFrame(selectedKey);
     _loadAnimState.lastAt = 0;
+    _loadAnimState.noneLastAt = 0;
+    if(typeof preloadLoadSelectKey === 'function') preloadLoadSelectKey(selectedKey);
     const page1 = document.getElementById('load-page-1');
     const page2 = document.getElementById('load-page-2');
     if(page1) page1.classList.toggle('active', _loadPage === 0);
@@ -1146,9 +1146,32 @@ function loadDeleteSelected(){
 (function animateLoadSelectPreview(){
     function tick(now){
         const panel = document.getElementById('load-select-panel');
-        if(panel && !panel.classList.contains('hidden') && now - _loadAnimState.lastAt >= _loadAnimState.stepMs){
-            _loadAnimState.noneFrame = _loadAnimState.noneFrame >= LOAD_NONE_ANIM_FRAMES[1] ? LOAD_NONE_ANIM_FRAMES[0] : _loadAnimState.noneFrame + 1;
-            document.querySelectorAll('.load-slot-card.empty img').forEach(img => { const u = loadFrameSrc('none', _loadAnimState.noneFrame); img.onerror = function(){ _wbImgRetryMark(u); }; img.src = u; });
+        if(panel && !panel.classList.contains('hidden') && !document.hidden){
+            const step = _loadAnimState.stepMs || 82;
+            // 空存檔位（新角色）的 none 影格：只在前一幀已載入時才換圖，避免逐幀網路等待造成卡頓。
+            if(now - (_loadAnimState.noneLastAt || 0) >= step){
+                const emptyImgs = document.querySelectorAll('.load-slot-card.empty img');
+                if(emptyImgs.length){
+                    const range = LOAD_NONE_ANIM_FRAMES;
+                    const nextNone = _loadAnimState.noneFrame >= range[1] ? range[0] : _loadAnimState.noneFrame + 1;
+                    if(loadNoneFrameReady(nextNone)){
+                        _loadAnimState.noneFrame = nextNone;
+                        const u = loadFrameSrc('none', _loadAnimState.noneFrame);
+                        emptyImgs.forEach(img => {
+                            if((img.getAttribute('src') || '').split('?')[0] === u) return;
+                            img.onerror = function(){ _wbImgRetryMark(u); };
+                            img.src = u;
+                        });
+                        _loadAnimState.noneLastAt = now;
+                    } else {
+                        preloadLoadNoneFrames(1);
+                        _loadAnimState.noneLastAt = now - step + 24;
+                    }
+                } else {
+                    _loadAnimState.noneLastAt = now;
+                }
+            }
+            // 選中角色的職業動畫：先預載該職業全部影格，僅在下一幀就緒時切換；未就緒時停留在目前影格並提高預載優先度。
             const selected = document.querySelector('.load-slot-card.selected.filled');
             if(selected){
                 const key = selected.dataset.key || 'prince';
@@ -1156,13 +1179,30 @@ function loadDeleteSelected(){
                 if(_loadAnimState.key !== key){
                     _loadAnimState.key = key;
                     _loadAnimState.frame = range[0];
-                } else {
-                    _loadAnimState.frame = _loadAnimState.frame >= range[1] ? range[0] : _loadAnimState.frame + 1;
+                    _loadAnimState.lastAt = now;
+                    preloadLoadSelectKey(key);
+                } else if(now - _loadAnimState.lastAt >= step){
+                    const nextFrame = _loadAnimState.frame >= range[1] ? range[0] : _loadAnimState.frame + 1;
+                    if(creationPreloadFrameReady(key, nextFrame)){
+                        _loadAnimState.frame = nextFrame;
+                        const img = selected.querySelector('img');
+                        if(img){
+                            const u = loadFrameSrc(key, _loadAnimState.frame);
+                            img.onerror = function(){ _wbImgRetryMark(u); };
+                            img.src = u;
+                        }
+                        _loadAnimState.lastAt = now;
+                    } else {
+                        preloadCreationClassKey(key, 1);
+                        _creationPreloadPump();
+                        _loadAnimState.lastAt = now - step + 24;
+                    }
                 }
-                const img = selected.querySelector('img');
-                if(img){ const u = loadFrameSrc(key, _loadAnimState.frame); img.onerror = function(){ _wbImgRetryMark(u); }; img.src = u; }
+            } else if(_loadAnimState.key !== 'none'){
+                _loadAnimState.key = 'none';
+                _loadAnimState.frame = 0;
+                _loadAnimState.lastAt = now;
             }
-            _loadAnimState.lastAt = now;
         }
         requestAnimationFrame(tick);
     }
@@ -1352,7 +1392,36 @@ function creationPreloadWarmup(){
     }
     _creationPreloadPump();
 }
+function preloadLoadNoneFrames(prio){
+    if(typeof _creationPreload === 'undefined') return;
+    const range = LOAD_NONE_ANIM_FRAMES;
+    for(let n = range[0]; n <= range[1]; n++){
+        _creationPreloadEnqueue(loadFrameSrc('none', n), 'none', prio == null ? 2 : prio);
+    }
+    _creationPreloadPump();
+}
+function loadNoneFrameReady(n){
+    if(typeof _creationPreload === 'undefined') return true;
+    const url = loadFrameSrc('none', n);
+    if(!_creationPreload.queued[url] && !_creationPreload.imgs[url]) return true;
+    return _creationPreloadLoaded(url);
+}
+function preloadLoadSelectKey(key){
+    if(typeof _creationPreload === 'undefined') return;
+    // 選角畫面需要大量逐幀精靈圖；公網每張圖有 RTT，必須高並發一次預載，避免每幀等待 1–2 秒造成卡頓。
+    _creationPreload.max = 64;
+    const hasEmpty = !!document.querySelector('.load-slot-card.empty');
+    if(!key || key === 'none'){
+        if(hasEmpty) preloadLoadNoneFrames(1);
+        return;
+    }
+    // 焦點職業全部影格優先（含目前影格之後的下一幀）。
+    if(typeof _creationPreloadFocus === 'function') _creationPreloadFocus(key);
+    else { if(typeof preloadCreationClassKey === 'function') preloadCreationClassKey(key, 1); _creationPreloadPump(); }
+    if(hasEmpty) preloadLoadNoneFrames(2);
+}
 function setCreationClassAnimation(c){
+    if(typeof _creationPreload !== 'undefined') _creationPreload.max = 16;
     const key = creationAnimKey(c);
     if(key === 'none'){
         _creationPreload.focusKey = 'none';
@@ -1401,6 +1470,7 @@ function setCreationClassAnimation(c){
     requestAnimationFrame(tick);
 })();
 function showCreation() {
+    if(typeof _creationPreload !== 'undefined') _creationPreload.max = 16;
     const main = document.getElementById('main-menu');
     const creation = document.getElementById('creation-panel');
     const load = document.getElementById('load-select-panel');

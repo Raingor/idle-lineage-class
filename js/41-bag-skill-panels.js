@@ -42,7 +42,8 @@
     castFb: {},            // skillId -> { text, cls }
     skillLock: {},         // skillId -> true（RPC 進行中）
     using: {},             // objectId -> true（使用／穿脫 RPC 進行中）
-    itemFb: {}             // objectId -> { text, cls }
+    itemFb: {},            // objectId -> { text, cls }
+    quickJunk: false, quickSel: {}, itemSort: 'category', notice: null
   };
   window.__wbPanels = P;
 
@@ -194,6 +195,8 @@
     if (tabChanged) {
       P.pendingDrop = {};
       P.pendingGold = false;
+      P.notice = null;
+      P.quickJunk = false; P.quickSel = {};
     }
     if (t) render(true, tabChanged);
   }
@@ -273,22 +276,16 @@
     var scrollTop = !resetScroll && scroll ? scroll.scrollTop : 0;
     if (P.tab === 'items') renderItems(content);
     else renderSkills(content);
-    content.querySelector('.wbp-scroll').scrollTop = scrollTop;
+    var sc2 = content.querySelector('.wbp-scroll');
+    if (sc2) sc2.scrollTop = scrollTop;
   }
 
   function headHtml() {
-    // 關閉控制沿用 #tab-content-panel 既有的 #hud-drawer-close（×）：主線驗收腳本與
-    // closeHudDrawer 都用它，這裡不另外生第二顆按鈕，避免兩顆重疊或其中一顆失效。
-    return '<div class="wbp-head">'
-      + '<span class="wbp-title"></span><span class="wbp-count"></span>'
-      + '</div>';
+    // CLASSIC-FIRST：不再顯示 whale 自製標題列；面板外框與關閉鈕沿用 #tab-content-panel。
+    return '<div class="wbp-head" hidden></div>';
   }
 
-  function updateHeading(title, count) {
-    var panel = $('wb-panel');
-    panel.querySelector('.wbp-title').textContent = title;
-    panel.querySelector('.wbp-count').textContent = count;
-  }
+  function updateHeading(title, count) { /* no custom heading in classic UI */ }
 
   // ── 背包 ────────────────────────────────────────────────────────────────
   function ensureItemInfoStyle() {
@@ -451,118 +448,220 @@
     return html;
   }
 
+  function noticeHtml() {
+    if (!P.notice) return '';
+    return '<div class="wb-classic-notice ' + esc(P.notice.cls || '') + '">' + esc(P.notice.text || '') + '</div>';
+  }
+  function metaForItem(it) {
+    var m = itemMeta(it);
+    return m || {};
+  }
+  function cellIconHtml(it, nm, meta) {
+    var ic = metaIcon(meta, nm);
+    return ic ? '<img src="' + esc(ic) + '" alt="" draggable="false" loading="lazy">' : '';
+  }
+  function fillCells(html, count) {
+    var used = count || 0;
+    var empties = '';
+    for (var i = used; i < 24; i++) empties += '<div class="classic-grid-empty" aria-hidden="true"></div>';
+    return html + empties;
+  }
+
+  // ── CLASSIC 物品視窗（沿用 #item-modal 版面）─────────────────────────────
+  function closeItemModal() {
+    var modal = $('item-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+  function openClassicItemModal(oid) {
+    var W = wb(); var it = W && W.inventory && W.inventory[String(oid)];
+    if (!it) return;
+    var modal = $('item-modal'); if (!modal) return;
+    var nm = baseItemName(String(it.name || '未知物品'));
+    var meta = metaForItem(it);
+    var cnt = num(it.count);
+    var uses = num(it.chargeCount);
+    var icon = metaIcon(meta, nm);
+    var nameEl = $('modal-item-name');
+    if (nameEl) nameEl.innerHTML = '<div class="flex items-center">'
+      + (icon ? '<img src="' + esc(icon) + '" alt="" class="w-8 h-8 mr-2 object-contain pointer-events-none">' : '')
+      + '<span>' + esc(nm) + '</span></div><span class="text-base text-slate-400">×' + cnt + '</span>';
+    var desc = $('modal-item-desc');
+    var info = itemInfoHtml(it, meta, nm, cnt);
+    if (desc) desc.innerHTML = info;
+    var cmp = $('modal-compare'); if (cmp) { cmp.innerHTML = ''; cmp.classList.add('hidden'); }
+    var act = $('modal-actions'); if (!act) { modal.classList.remove('hidden'); return; }
+    var buttons = '';
+    var gear = meta ? !!meta.equip : [1,2,18,19,20,21,22,24,25,37,40,43,57].indexOf(it.useType) >= 0;
+    var usable = meta ? !!meta.usable : false;
+    var tele = usable && meta && meta.kind === 'scroll' && /^(象牙塔瞬間移動卷軸|瞬間移動卷軸|全體傳送術的卷軸|魔法卷軸 \(指定傳送\))/.test(nm);
+    if (gear && W.equipmentSync) {
+      buttons += '<button type="button" class="col-span-2 w-full btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-100 py-3 text-lg font-bold" id="wb-modal-use" data-kind="' + (it.equipped ? 'unequip' : 'equip') + '">' + (it.equipped ? '卸除' : '裝備') + '</button>';
+    } else if (usable) {
+      buttons += '<button type="button" class="col-span-2 w-full btn border-green-700 bg-emerald-800 hover:bg-emerald-700 text-green-100 py-3 text-lg font-bold" id="wb-modal-use" data-kind="' + (tele ? 'teleport' : 'use') + '">' + (tele ? '使用卷軸' : '使用') + '</button>';
+    }
+    buttons += '<button type="button" class="col-span-2 w-full btn border-orange-700 bg-orange-950 hover:bg-orange-900 text-orange-100 py-3 text-lg font-bold" id="wb-modal-drop">丟棄 1 個</button>';
+    if (it.equipped) buttons += '<div class="col-span-2 text-xs text-amber-200">目前裝備中</div>';
+    buttons += '<div class="col-span-2 text-xs text-slate-400">物品名稱、圖示、說明與屬性沿用 Classic 資料表；實際穿戴／使用／丟棄以 Whale 伺服器回包為準。</div>';
+    act.innerHTML = buttons;
+    var useBtn = act.querySelector('#wb-modal-use');
+    if (useBtn) useBtn.addEventListener('click', function () {
+      var kind = useBtn.getAttribute('data-kind');
+      if (kind === 'teleport') {
+        var marks = W.bookmarks || [];
+        if (!marks.length) { P.notice = { text: '目前沒有可傳送的目的地書籤。', cls: 'bad' }; closeItemModal(); render(true); return; }
+        var names = marks.map(function (m, idx) { return (idx + 1) + '. ' + m.name; }).join('\n');
+        var pick = window.prompt('選擇傳送目的地（輸入編號）：\n' + names);
+        if (!pick) return;
+        var idx = num(pick) - 1;
+        if (!marks[idx]) { P.notice = { text: '目的地無效。', cls: 'bad' }; render(true); return; }
+        performItemUse(oid, 'teleport', { itemId: num(oid), mapId: marks[idx].mapId, bookmarkId: marks[idx].id });
+        closeItemModal(); return;
+      }
+      performItemUse(oid, kind, { itemId: num(oid) });
+      closeItemModal();
+    });
+    var dropBtn = act.querySelector('#wb-modal-drop');
+    if (dropBtn) dropBtn.addEventListener('click', function () {
+      closeItemModal();
+      doDrop(String(oid));
+    });
+    var closeBtn = modal.querySelector('button[onclick="closeModal()"]');
+    if (closeBtn) closeBtn.onclick = function (e) { e.preventDefault(); closeItemModal(); };
+    modal.classList.remove('hidden');
+    modal.style.zIndex = '70';
+  }
+  window.__wbItemUI = { open: openClassicItemModal, close: closeItemModal };
+
+  function performItemUse(oid, kind, payload) {
+    var W = wb(); if (!W || P.using[oid] || !inWorld()) return;
+    var it = W.inventory && W.inventory[oid]; if (!it) return;
+    var beforeHp = num(W.self && W.self.hp), beforeMp = num(W.self && W.self.mp);
+    P.using[oid] = true;
+    delete P.itemFb[oid];
+    render(true);
+    function finish(text, cls) {
+      delete P.using[oid];
+      P.notice = { text: text, cls: cls };
+      render(true);
+    }
+    var p;
+    if (kind === 'equip') p = rpc('equipItem', { itemId: num(oid) });
+    else if (kind === 'unequip') p = rpc('unequipItem', { itemId: num(oid) });
+    else p = rpc('useItem', payload || { itemId: num(oid) });
+    Promise.resolve(p).then(function (res) {
+      if (res && res.ok) {
+        if (res.item && W.inventory && W.inventory[oid]) {
+          var cur = W.inventory[oid];
+          Object.keys(res.item).forEach(function (k) { if (k !== 'meta') cur[k] = res.item[k]; });
+        }
+        var text;
+        if (kind === 'equip') text = '已穿戴（Whale 確認）';
+        else if (kind === 'unequip') text = '已脫下（Whale 確認）';
+        else {
+          var ch = res.character || {};
+          var parts = [kind === 'teleport' ? '已傳送（Whale 確認）' : '已使用（Whale 確認）'];
+          if (kind !== 'teleport' && (ch.hp != null || ch.mp != null)) parts.push('HP ' + beforeHp + '→' + num(ch.hp) + ' · MP ' + beforeMp + '→' + num(ch.mp));
+          text = parts.join(' · ');
+        }
+        finish(text, 'good');
+      } else {
+        finish(itemErrorText(res, kind), 'bad');
+      }
+    }).catch(function () { finish('操作沒有成立，請稍後再試。', 'bad'); });
+  }
+
   function renderItems(host) {
     var all = inventoryList();
     var gold = goldTotal(all);
     var rows = all.filter(function (it) { return !isGold(it); });
-    updateHeading('背包', rows.length + ' 項');
-    var html = '';
-
-    var goldObj = null;
-    var knownWeight = 0, hasKnownWeight = false;
-    all.forEach(function (it) {
-      if (isGold(it)) { goldObj = it; return; }
-      var m = itemMeta(it);
-      if (m && m.weight != null) {
-        hasKnownWeight = true;
-        knownWeight += num(m.weight) * Math.max(1, num(it.count));
-      }
-    });
-    html += '<div class="wbp-sum">'
-      + '<span class="wbp-gold">' + (itemIcon('金幣') ? '<img src="' + esc(itemIcon('金幣')) + '" alt="" draggable="false">' : '')
-      + '金幣 <b>' + gold + '</b></span>';
-    if (goldObj && !P.droppingGold) {
-      if (P.pendingGold) {
-        html += '<span class="wbp-confirm"><span class="wbp-confirm-txt">丟棄 1 金幣？</span>'
-          + '<button type="button" class="wbp-btn wbp-btn-ok" data-wbp-gold="1" data-wbp-do="1">確認</button>'
-          + '<button type="button" class="wbp-btn wbp-btn-quiet" data-wbp-gold="1" data-wbp-cancel="1">取消</button></span>';
-      } else {
-        html += '<button type="button" class="wbp-btn" data-wbp-gold="1" data-wbp-ask="1">丟棄1</button>';
-      }
-    } else if (goldObj && P.droppingGold) {
-      html += '<button type="button" class="wbp-btn" disabled>丟棄中…</button>';
-    }
-    html += '<span class="wbp-sum-note">金幣不列入下方清單</span></div>';
-    var weightPct = wb().self && wb().self.weightPct != null ? num(wb().self.weightPct) : null;
-    html += '<div class="wbp-bag-stats">'
-      + '<span>負重 <b>' + (weightPct != null ? weightPct + '%' : '—') + '</b> <span class="wbp-src">Whale</span></span>'
-      + '<span>容量 <b>—</b> <span class="wbp-src">Whale 未提供</span></span>'
-      + '<span>靜態重量合計 <b>' + (hasKnownWeight ? knownWeight : '—') + '</b> <span class="wbp-src">Classic 表</span></span>'
-      + '</div>';
-
-    if (P.goldFb) html += '<div class="wbp-fb ' + esc(P.goldFb.cls) + '">' + esc(P.goldFb.text) + '</div>';
-
-    html += '<div class="wbp-scroll">';
-    if (!rows.length) {
-      html += '<div class="wbp-empty"><b>背包是空的</b>'
-        + '打怪掉落的物品會直接進背包，地面掉落要點擊後拾取。</div>';
-    }
+    var W = wb();
+    if (P.itemSort === 'name') rows.sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'zh-Hant');});
+    else if (P.itemSort === 'quality') rows.sort(function(a,b){return num(b.en)-num(a.en) || num(a.objectId)-num(b.objectId);});
+    var cells = '';
     rows.forEach(function (it) {
       var oid = String(it.objectId);
       var nm = baseItemName(String(it.name || '未知物品'));
+      var meta = metaForItem(it);
       var cnt = num(it.count);
-      var meta = itemMeta(it);
-      var open = !!P.openDetail[oid];
-      var tip = itemTipText(it, meta, nm, cnt);
-      var tags = (meta ? meta.category : '—') + ' · 重量 ' + (meta && meta.weight != null ? meta.weight : '—') + ' · 次數 ' + (num(it.chargeCount) > 0 ? num(it.chargeCount) : '—');
-      html += '<div class="wbp-row' + (P.pendingDrop[oid] ? ' wbp-pending' : '') + '" data-wbp-row="' + esc(oid) + '" title="' + esc(tip) + '">'
-        + '<div class="wbp-row-main">' + iconHtml(metaIcon(meta, nm))
-        + '<div class="wbp-main-txt"><span class="wbp-nm" title="' + esc(tip) + '">' + esc(nm) + '</span>'
-        + '<span class="wbp-tags">' + esc(tags) + '</span></div>'
-        + (it.equipped ? '<span class="wbp-eq">裝備中</span>' : '')
-        + '<span class="wbp-ct">×' + cnt + '</span></div>'
-        + '<div class="wbp-tip" role="tooltip">' + esc(tip) + '</div>'
-        + '<div class="wbp-row-act">'
-        + '<button type="button" class="wbp-btn" data-wbp-detail="' + esc(oid) + '" aria-expanded="' + (open ? 'true' : 'false') + '">詳情</button>';
-      if (!P.pendingDrop[oid] && !P.dropping[oid] && !P.using[oid]) {
-        var gear = meta ? !!meta.equip : [1,2,18,19,20,21,22,24,25,37,40,43,57].includes(it.useType);
-        var usable = meta ? !!meta.usable : false;
-        var tele = usable && meta && meta.kind === 'scroll' && /^(象牙塔瞬間移動卷軸|瞬間移動卷軸|全體傳送術的卷軸|魔法卷軸 \(指定傳送\))/.test(nm);
-        if (tele) {
-          html += '<select aria-label="傳送目的地" class="wbp-btn"><option value="">選擇目的地</option>';
-          (wb().bookmarks || []).forEach(function (m) { html += '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; });
-          html += '<option value="0">隨機傳送</option></select>';
-        }
-        if (gear && wb().equipmentSync) {
-          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="' + (it.equipped ? 'unequip' : 'equip') + '">' + (it.equipped ? '脫下' : '穿戴') + '</button>';
-        } else if (tele) {
-          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="teleport">傳送</button>';
-        } else if (usable) {
-          html += '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-use="' + esc(oid) + '" data-wbp-kind="use">使用</button>';
-        }
-      } else if (P.using[oid]) {
-        html += '<button type="button" class="wbp-btn" disabled>處理中…</button>';
-      }
-      if (P.dropping[oid]) {
-        html += '<button type="button" class="wbp-btn" disabled>丟棄中…</button>';
-      } else if (P.pendingDrop[oid]) {
-        html += '</div><div class="wbp-confirm" style="grid-area:act">'
-          + '<span class="wbp-confirm-txt">丟棄 1 個？</span>'
-          + '<button type="button" class="wbp-btn wbp-btn-ok" data-wbp-drop="' + esc(oid) + '">確認</button>'
-          + '<button type="button" class="wbp-btn wbp-btn-quiet" data-wbp-cancel="' + esc(oid) + '">取消</button>';
-      } else {
-        html += '<button type="button" class="wbp-btn" data-wbp-ask="' + esc(oid) + '">丟棄1</button>';
-      }
-      html += '</div>';
-      html += '<div class="wbp-detail' + (open ? ' wbp-open' : '') + '" data-wbp-detailbox="' + esc(oid) + '">'
-        + itemInfoHtml(it, meta, nm, cnt)
-        + '<span class="wbp-risk">技術細節 · 物品原始欄位（S_InvList / S_AddItem）</span>'
-        + '<b>objectId</b> ' + esc(oid) + ' · <b>descId</b> ' + num(it.descId)
-        + ' · <b>useType</b> ' + esc(it.useType != null ? it.useType : '—')
-        + '<br><b>invGfx</b> ' + esc(it.invGfx != null ? it.invGfx : '—')
-        + ' · <b>bless</b> ' + esc(it.bless != null ? it.bless : '—')
-        + ' · <b>chargeCount</b> ' + esc(it.chargeCount != null ? it.chargeCount : '—')
-        + ' · <b>statusX</b> ' + esc(it.statusX != null ? it.statusX : '—')
-        + ' · <b>count</b> ' + cnt
+      var en = num(it.en);
+      var corner = en > 0 ? ('+' + en) : (cnt > 1 ? cnt.toLocaleString() : '');
+      var badge = it.equipped ? '<span class="classic-equipped-badge" aria-hidden="true">E</span>' : '';
+      var checked = P.quickJunk && P.quickSel[oid] ? ' checked' : '';
+      cells += '<div class="list-item tip-host text-base bg-slate-800 rounded mb-1 wbp-row' + (it.equipped ? ' wbp-eqitem' : '') + '"'
+        + ' data-wbp-row="' + esc(oid) + '" data-object-id="' + esc(oid) + '" data-wbp-item="' + esc(oid) + '" tabindex="0" role="button"'
+        + ' title="' + esc(nm) + '">'
+        + '<div class="classic-icon-box">' + cellIconHtml(it, nm, meta)
+        + badge
+        + (corner ? '<span class="classic-icon-corner-value ' + (en > 0 ? 'is-enhance' : 'is-count') + '">' + esc(corner) + '</span>' : '')
+        + '</div>'
+        + '<div class="classic-name-box"><span class="classic-slot-name">' + esc(nm) + '</span></div>'
+        + (P.quickJunk ? '<input type="checkbox" class="wb-qj-check" data-wb-qj="' + esc(oid) + '"' + checked + '>' : '')
         + '</div>';
-      if (P.itemFb[oid]) html += '<div class="wbp-fb ' + esc(P.itemFb[oid].cls) + '" style="grid-area:detail">' + esc(P.itemFb[oid].text) + '</div>';
-      if (P.dropFb[oid]) html += '<div class="wbp-fb ' + esc(P.dropFb[oid].cls) + '" style="grid-area:detail">' + esc(P.dropFb[oid].text) + '</div>';
-      html += '</div>';
     });
-    html += '<div class="wbp-hint">操作結果由 Whale 伺服器確認；Classic 靜態表僅供名稱、圖示、說明與屬性對照。</div>';
-    html += '</div>';
+    var qjHeader;
+    if (P.quickJunk) {
+      qjHeader = '<div class="classic-list-toolbar sticky"><div class="wb-qj-bar">'
+        + '<button type="button" class="btn" data-wb-qj-cancel>取消</button>'
+        + '<button type="button" class="btn wb-qj-ok" data-wb-qj-confirm>確認</button>'
+        + '<label><input type="checkbox" data-wb-qj-all> 全選</label></div></div>';
+    } else {
+      qjHeader = '<div class="classic-list-toolbar sticky"><button type="button" class="btn wb-quick-btn wb-quick-junk" data-wb-qj-start>🗑️ 快速廢品</button></div>';
+    }
+    var html = '<div class="classic-inventory-tab wb-classic-items">'
+      + qjHeader
+      + noticeHtml()
+      + '<div class="classic-inventory-shell">'
+      + '<div class="classic-inventory-viewport">' + fillCells(cells, rows.length) + '</div>'
+      + '<button type="button" class="classic-inventory-scroll classic-inventory-scroll-up" aria-label="向上捲動"></button>'
+      + '<button type="button" class="classic-inventory-scroll classic-inventory-scroll-down" aria-label="向下捲動"></button>'
+      + '<div class="classic-sort-wrap"><button type="button" class="classic-sort-button" title="整理背包" aria-label="整理背包">↕</button>'
+      + '<div class="classic-sort-menu"><button type="button" data-wb-sort="category">分類整理</button><button type="button" data-wb-sort="name">名稱整理</button><button type="button" data-wb-sort="quality">品質整理</button></div></div>'
+      + '</div>'
+      + '</div>';
     host.innerHTML = html;
-    bindItems(host);
+    bindClassicItems(host);
+  }
+
+  function bindClassicItems(host) {
+    var view = host.querySelector('.classic-inventory-viewport');
+    var shell = host.querySelector('.classic-inventory-shell');
+    var up = host.querySelector('.classic-inventory-scroll-up');
+    var down = host.querySelector('.classic-inventory-scroll-down');
+    if (view && up) up.addEventListener('click', function () { view.scrollBy({ top: -Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    if (view && down) down.addEventListener('click', function () { view.scrollBy({ top: Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    var sortBtn = host.querySelector('.classic-sort-button');
+    var sortMenu = host.querySelector('.classic-sort-menu');
+    if (sortBtn && sortMenu) {
+      sortBtn.addEventListener('click', function (e) { e.stopPropagation(); sortMenu.classList.toggle('open'); });
+    }
+    Array.prototype.slice.call(host.querySelectorAll('[data-wb-sort]')).forEach(function (b) {
+      b.addEventListener('click', function () { P.itemSort = b.getAttribute('data-wb-sort') || 'category'; P.quickJunk = false; P.quickSel = {}; render(true); });
+    });
+    Array.prototype.slice.call(host.querySelectorAll('.classic-inventory-viewport > .list-item')).forEach(function (cell) {
+      cell.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.wb-qj-check')) return;
+        if (P.quickJunk) {
+          var oid = cell.getAttribute('data-object-id');
+          if (P.quickSel[oid]) delete P.quickSel[oid]; else P.quickSel[oid] = true;
+          render(true);
+          return;
+        }
+        openClassicItemModal(cell.getAttribute('data-object-id'));
+      });
+    });
+    var qs = host.querySelector('[data-wb-qj-start]'); if (qs) qs.addEventListener('click', function () { P.quickJunk = true; P.quickSel = {}; P.notice = null; render(true); });
+    var qc = host.querySelector('[data-wb-qj-cancel]'); if (qc) qc.addEventListener('click', function () { P.quickJunk = false; P.quickSel = {}; render(true); });
+    var qa = host.querySelector('[data-wb-qj-all]'); if (qa) qa.addEventListener('change', function () {
+      P.quickSel = {};
+      if (qa.checked) Array.prototype.slice.call(host.querySelectorAll('.classic-inventory-viewport > .list-item')).forEach(function (c) { P.quickSel[c.getAttribute('data-object-id')] = true; });
+      render(true);
+    });
+    var qok = host.querySelector('[data-wb-qj-confirm]'); if (qok) qok.addEventListener('click', function () {
+      var n = Object.keys(P.quickSel).length;
+      P.quickJunk = false; P.quickSel = {};
+      P.notice = { text: n ? ('已選取 ' + n + ' 件；Whale 目前未提供「快速廢品」標記 API（CHECK），物品未被丟棄或出售。') : '未選取物品。', cls: n ? 'warn' : 'info' };
+      render(true);
+    });
   }
 
   function itemErrorText(res, kind) {
@@ -689,10 +788,12 @@
       delete P.dropping[oid];
       if (!res.ok) {
         P.dropFb[oid] = { text: '丟棄沒有成功，請稍後再試。', cls: 'wbp-fb-bad' };
+        P.notice = { text: '丟棄沒有成功，請稍後再試。', cls: 'bad' };
         render(true);
         return;
       }
       P.dropFb[oid] = { text: '已送出丟棄，等待伺服器回應。', cls: 'wbp-fb-good' };
+      P.notice = { text: '已送出丟棄，等待伺服器回應。', cls: 'good' };
       render(true);
     });
   }
@@ -745,41 +846,87 @@
     return { ok: true, why: '' };
   }
 
+  function openClassicSkillModal(id) {
+    var W = wb(); if (!W) return;
+    var sk = null;
+    (W.skills || []).forEach(function (x) { if (num(x.id) === num(id)) sk = x; });
+    if (!sk) return;
+    var modal = $('item-modal'); if (!modal) return;
+    var nm = String(sk.name || '未知技能');
+    var tgt = TARGET_LABEL[sk.target] || null;
+    var gate = skillGate(sk);
+    var need = mpNeed(sk);
+    var nameEl = $('modal-item-name');
+    var icon = skillIcon(nm);
+    if (nameEl) nameEl.innerHTML = '<div class="flex items-center">'
+      + (icon ? '<img src="' + esc(icon) + '" alt="" class="w-8 h-8 mr-2 object-contain pointer-events-none">' : '')
+      + '<span>' + esc(nm) + '</span></div><span class="text-base text-slate-400">MP ' + (sk.mpConsume != null ? num(sk.mpConsume) : '?') + '</span>';
+    var desc = $('modal-item-desc');
+    if (desc) desc.innerHTML = '<div class="wbp-info">'
+      + '<div class="wbp-info-grid">'
+      + '<span>類型 <b>' + esc(sk.type || '—') + '</b></span>'
+      + '<span>對象 <b>' + esc(tgt ? tgt.obj : '未對應') + '</b></span>'
+      + '<span>用途 <b>' + esc(tgt ? tgt.use : '未定，不臆測') + '</b></span>'
+      + '<span>MP 消耗 <b>' + esc(sk.mpConsume != null ? num(sk.mpConsume) : '?') + '</b></span>'
+      + '</div>'
+      + (gate.ok ? '' : '<div class="text-amber-300 font-bold">' + esc(gate.why) + '</div>')
+      + '</div>';
+    var cmp = $('modal-compare'); if (cmp) { cmp.innerHTML = ''; cmp.classList.add('hidden'); }
+    var act = $('modal-actions');
+    if (act) {
+      act.innerHTML = '<button type="button" class="col-span-2 w-full btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-100 py-3 text-lg font-bold" id="wb-modal-cast"' + (gate.ok ? '' : ' disabled') + '>施放</button>'
+        + '<div class="col-span-2 text-xs text-slate-400">魔力消耗與施放對象由 Whale 伺服器判定；送出後鎖定直到伺服器回應。</div>';
+      var cb = act.querySelector('#wb-modal-cast');
+      if (cb) cb.addEventListener('click', function () {
+        closeItemModal();
+        doCast(num(id));
+      });
+    }
+    var closeBtn = modal.querySelector('button[onclick="closeModal()"]');
+    if (closeBtn) closeBtn.onclick = function (e) { e.preventDefault(); closeItemModal(); };
+    modal.classList.remove('hidden');
+    modal.style.zIndex = '70';
+  }
+
   function renderSkills(host) {
     var list = skillRows();
-    updateHeading('技能', list.length + ' 個');
-    var html = '<div class="wbp-scroll">';
-    if (!list.length) {
-      html += '<div class="wbp-empty"><b>這個角色還沒有學到技能</b>'
-        + '技能清單由伺服器提供；沒有資料時不顯示任何推測技能。</div>';
-    }
+    var W = wb();
+    var cells = '';
     list.forEach(function (sk) {
-      var id = num(sk.id);
-      var nm = String(sk.name || '未知技能');
-      var tgt = TARGET_LABEL[sk.target] || null;
+      var id = num(sk.id), nm = String(sk.name || '未知技能');
+      var icon = skillIcon(nm);
       var gate = skillGate(sk);
-      var need = mpNeed(sk);
-      var fb = P.castFb[id];
-      html += '<div class="wbp-srow" data-wbp-skill="' + esc(id) + '">'
-        + iconHtml(skillIcon(nm))
-        + '<div class="wbp-smain">'
-        +   '<span class="wbp-nm" title="' + esc(nm) + '">' + esc(nm) + '</span>'
-        +   '<span class="wbp-smeta"><span class="wbp-mp">MP ' + (sk.mpConsume != null ? num(sk.mpConsume) : '?') + '</span>'
-        +   ' · ' + (tgt ? ('對象：' + esc(tgt.obj) + ' · 用途：' + esc(tgt.use)) : ('對象：未對應 target=' + esc(String(sk.target || '')) + ' · 用途：未定，不臆測'))
-        +   '</span>'
-        + '</div>'
-        + '<div class="wbp-row-act">'
-        +   '<button type="button" class="wbp-btn wbp-btn-gold" data-wbp-cast="' + esc(id) + '"'
-        +     (gate.ok ? '' : ' disabled') + '>' + (P.skillLock[id] ? '施放中…' : '施放') + '</button>'
-        + '</div>'
-        + (gate.ok ? '' : '<div class="wbp-why">' + esc(gate.why) + '</div>')
-        + (fb ? '<div class="wbp-fb ' + esc(fb.cls) + '">' + esc(fb.text) + (fb.detail ? '<details class="wb-details"><summary>施放詳情</summary>' + esc(fb.detail) + '</details>' : '') + '</div>' : '')
+      var dim = gate.ok ? '' : ' classic-skill-unavailable';
+      cells += '<div class="classic-skill-cell tip-host' + dim + '" data-wbp-skill="' + esc(id) + '" data-wbp-skill-id="' + esc(id) + '" title="' + esc(nm) + '（MP ' + (sk.mpConsume != null ? num(sk.mpConsume) : '?') + '）" role="button" tabindex="0">'
+        + (icon ? '<img src="' + esc(icon) + '" alt="' + esc(nm) + '" draggable="false">' : '<span class="wb-skill-initial">' + esc(nm.charAt(0)) + '</span>')
         + '</div>';
     });
-    html += '<div class="wbp-hint">魔力消耗與施放對象由伺服器判定；送出後按鈕會鎖定，直到伺服器回應為止。</div>';
-    html += '</div>';
+    for (var i = list.length; i < 24; i++) cells += '<div class="classic-skill-cell classic-skill-empty"></div>';
+    var sp = W.self && W.self.sp != null ? num(W.self.sp) : '—';
+    var mr = W.self && W.self.mr != null ? num(W.self.mr) : '—';
+    var html = '<div class="classic-skill-window wb-classic-skill">'
+      + '<div class="classic-skill-heading">已習得技能（' + list.length + '）</div>'
+      + '<div class="classic-skill-tier-strip" style="background-image:url(\'assets/ui/skill-level/539.png\')"></div>'
+      + '<div class="classic-skill-grid-scroll"><div class="classic-skill-grid">' + cells + '</div></div>'
+      + '<button type="button" class="classic-skill-scroll classic-skill-scroll-up" aria-label="技能向上捲動"></button>'
+      + '<button type="button" class="classic-skill-scroll classic-skill-scroll-down" aria-label="技能向下捲動"></button>'
+      + '<div class="classic-skill-stat classic-skill-stat-sp">' + esc(sp) + '</div>'
+      + '<div class="classic-skill-stat classic-skill-stat-mr">' + esc(mr) + '</div>'
+      + '</div>'
+      + noticeHtml();
     host.innerHTML = html;
-    bindSkills(host);
+    bindClassicSkills(host);
+  }
+
+  function bindClassicSkills(host) {
+    var view = host.querySelector('.classic-skill-grid-scroll');
+    var up = host.querySelector('.classic-skill-scroll-up');
+    var down = host.querySelector('.classic-skill-scroll-down');
+    if (view && up) up.addEventListener('click', function () { view.scrollBy({ top: -Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    if (view && down) down.addEventListener('click', function () { view.scrollBy({ top: Math.max(32, view.clientHeight / 6), behavior: 'smooth' }); });
+    Array.prototype.slice.call(host.querySelectorAll('.classic-skill-cell[data-wbp-skill-id]')).forEach(function (cell) {
+      cell.addEventListener('click', function () { openClassicSkillModal(cell.getAttribute('data-wbp-skill-id')); });
+    });
   }
 
   function bindSkills(host) {
@@ -803,7 +950,7 @@
     (W.skills || []).forEach(function (s) { if (num(s.id) === id) sk = s; });
     if (!sk) return;
     var gate = skillGate(sk);
-    if (!gate.ok) { P.castFb[id] = { text: gate.why, cls: 'wbp-fb-warn' }; render(true); return; }
+    if (!gate.ok) { P.castFb[id] = { text: gate.why, cls: 'wbp-fb-warn' }; P.notice = { text: gate.why, cls: 'warn' }; render(true); return; }
 
     var payload = { skillId: id };
     var t = validTarget();
@@ -834,6 +981,7 @@
           text: '技能沒有成立，請稍後再試。', detail: uniq.join(' / '),
           cls: 'wbp-fb-bad'
         };
+        P.notice = { text: '技能沒有成立，請稍後再試。' + (uniq.length ? '（' + uniq.join(' / ') + '）' : ''), cls: 'bad' };
         render(true);
         return;
       }
@@ -851,6 +999,7 @@
       var uniq2 = msgs.filter(function (v, i) { return msgs.indexOf(v) === i; });
 
       P.castFb[id] = { text: parts.join(' · '), detail: 'Whale 回報：' + evKeys.join('、') + ' ' + uniq2.join(' / '), cls: 'wbp-fb-good' };
+      P.notice = { text: parts.join(' · ') + (uniq2.length ? ' · ' + uniq2.join(' / ') : ''), cls: 'good' };
       render(true);
     });
   }

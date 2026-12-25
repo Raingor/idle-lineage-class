@@ -1,0 +1,504 @@
+/*
+ * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 3 試點（只作用 maps 53/63/72）。
+ *
+ * 資料來源：
+ *   1) 綁定（js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）
+ *   2) 本機 untracked 素材（assetBase，預設 research/pipi-native-terrain-v341/）：
+ *        maps/<pipiMapId>/map.json、maps/<pipiMapId>/<blockKey>.json、tiles/<atlasId>.webp
+ *      授權：圖集原著作為 NCSoft；皮皮站方僅個人研究/教學、禁商業 → 只在本機研究環境，
+ *      不進 Git、不上架、不部署（license=research_only_no_commercial_no_git）。
+ *
+ * 投影（依據 A3 work/A/round2/PILOT-RENDER-NOTES.md）：
+ *   世界格 (col,row) → 螢幕 ((col+row)*tilePx, (row-col)*tilePx/2)，tilePx=24
+ *   1 世界格 = 48x24 px 菱形 = 2 個 24x24 sprite；block = 64x64 格
+ *   block 內 (x,y)（floor 是 128x64 sprite 格線，index = y*128+x）：
+ *     sprite 螢幕位置 = project(col,row) + ((x&1)-1, -0.5) * tilePx
+ *   atlas id = floor(code/256)，src rect = 24x24（atlas 384x384 = 16x16）
+ *   imageSmoothingEnabled=false（nearest neighbor，不拉伸：dest 恆為正方形 tilePx*scale）
+ *
+ * 只負責「呈現」：碰撞/走路預測仍讀 Whale 通行位元（js/43-wb-map-fallback.js 的 WB_MAP_TILES），
+ * 傳送/存檔/權威座標全部還是 Whale。這一層壞了或關掉，只是回到「此區域尚未提供地圖」。
+ */
+(function () {
+  'use strict';
+  if (window.WB_PIPI_TERRAIN) return;
+
+  var REG = window.WB_PIPI_TERRAIN_CONFIG || null;
+  var CFG = (REG && REG.maps) || {};
+  var SPRITE_PX = 24;          // 皮皮 sprite 格線（= 綁定 tile_size）
+  var BLOCK_CELLS = 64;        // 綁定 block_cells
+  var SPRITES_PER_BLOCK_ROW = 128;
+
+  var states = {};             // mapId(string) -> state
+  var mirrors = {};            // mapId(string) -> minimap offscreen canvas
+
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function cfgOf(mapId) { return CFG[String(mapId)] || null; }
+  function disabled() { return window.WB_PIPI_TERRAIN_DISABLED === true; }
+  function handles(mapId) { return !disabled() && !!cfgOf(mapId); }
+
+  function blockKey(bx, by) {
+    // A2 COLLECT2-REPORT §4.1：pad4hex(bx+0x7e00) + pad4hex(by+0x7e00)
+    var hx = (bx + 0x7e00).toString(16), hy = (by + 0x7e00).toString(16);
+    while (hx.length < 4) hx = '0' + hx;
+    while (hy.length < 4) hy = '0' + hy;
+    return hx + hy;
+  }
+
+  // block 內 sprite (x,y) → block-local 螢幕像素（art px，未乘 scale）
+  function spriteLocalX(x, y) { return ((x >> 1) + y) * SPRITE_PX - SPRITE_PX + (x & 1) * SPRITE_PX; }
+  function spriteLocalY(x, y) { return (y - (x >> 1)) * (SPRITE_PX / 2) - SPRITE_PX / 2; }
+
+  // 最大的「全部 block 都存在」矩形（世界格）。鏡頭夾在這裡 → 視口不會露出沒有 block 的洞。
+  function largestSolidRect(blocks, blockCells, bounds) {
+    var have = {};
+    blocks.forEach(function (b) { have[b[0] + ',' + b[1]] = true; });
+    var xs = {}, ys = {};
+    blocks.forEach(function (b) { xs[b[0]] = true; ys[b[1]] = true; });
+    var xl = Object.keys(xs).map(Number).sort(function (a, b) { return a - b; });
+    var yl = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
+    var best = null;
+    for (var i = 0; i < xl.length; i++) {
+      for (var j = i; j < xl.length; j++) {
+        for (var k = 0; k < yl.length; k++) {
+          for (var l = k; l < yl.length; l++) {
+            var ok = true;
+            for (var xi = xl[i]; xi <= xl[j] && ok; xi++) {
+              for (var yi = yl[k]; yi <= yl[l]; yi++) { if (!have[xi + ',' + yi]) { ok = false; break; } }
+            }
+            if (!ok) continue;
+            var area = (xl[j] - xl[i] + 1) * (yl[l] - yl[k] + 1);
+            if (!best || area > best.area) {
+              best = { area: area, bx0: xl[i], bx1: xl[j], by0: yl[k], by1: yl[l] };
+            }
+          }
+        }
+      }
+    }
+    if (!best) return { x0: bounds.x0, x1: bounds.x1, y0: bounds.y0, y1: bounds.y1 };
+    return {
+      x0: best.bx0 * blockCells, x1: (best.bx1 + 1) * blockCells - 1,
+      y0: best.by0 * blockCells, y1: (best.by1 + 1) * blockCells - 1
+    };
+  }
+
+  // ── 載入 ────────────────────────────────────────────────────────────────
+  function stateOf(mapId) {
+    var k = String(mapId);
+    if (states[k]) return states[k];
+    var cfg = cfgOf(mapId);
+    if (!cfg) return null;
+    var st = {
+      mapId: num(mapId), cfg: cfg, loading: true, ready: false, error: null, problems: [],
+      mapJson: null, blocks: {}, blockCount: 0, atlases: {}, atlasIds: [], atlasesLoaded: 0,
+      solid: null, paint: null, lastPaintMs: 0, spriteDraws: 0, cellsDrawn: 0
+    };
+    states[k] = st;
+    load(st);
+    return st;
+  }
+
+  function load(st) {
+    var cfg = st.cfg, base = cfg.assetBase, pid = cfg.pipiMapId;
+    fetch(base + 'maps/' + pid + '/map.json').then(function (r) {
+      if (!r.ok) throw new Error('map.json HTTP ' + r.status);
+      return r.json();
+    }).then(function (mj) {
+      st.mapJson = mj;
+      verifyManifest(st, mj);
+      var jobs = cfg.blocks.map(function (b) {
+        var key = blockKey(num(b[0]), num(b[1]));
+        return fetch(base + 'maps/' + pid + '/' + key + '.json').then(function (r) {
+          if (!r.ok) throw new Error('block ' + key + ' HTTP ' + r.status);
+          return r.json();
+        }).then(function (d) { indexBlock(st, d); });
+      });
+      return Promise.all(jobs);
+    }).then(function () {
+      st.blockCount = Object.keys(st.blocks).length;
+      openAtlases(st);
+    }).catch(function (e) {
+      st.loading = false;
+      st.ready = false;
+      st.error = String((e && e.message) || e);
+    });
+  }
+
+  // map.json 必須與綁定逐值相同（manifest binding）：bounds / blocks / id 不符就不畫。
+  function verifyManifest(st, mj) {
+    var cfg = st.cfg, b = cfg.bounds;
+    if (num(mj.id) !== num(cfg.pipiMapId)) st.problems.push('map_json_id_' + mj.id);
+    if (num(mj.x0) !== num(b.x0) || num(mj.x1) !== num(b.x1) ||
+        num(mj.y0) !== num(b.y0) || num(mj.y1) !== num(b.y1)) st.problems.push('map_json_bounds_mismatch');
+    var got = (mj.blocks || []).map(function (p) { return num(p[0]) + ',' + num(p[1]); }).sort();
+    var want = cfg.blocks.map(function (p) { return num(p[0]) + ',' + num(p[1]); }).sort();
+    if (got.join('|') !== want.join('|')) st.problems.push('map_json_blocks_mismatch');
+  }
+
+  function indexBlock(st, d) {
+    var bx = num(d.bx), by = num(d.by);
+    var key = blockKey(bx, by);
+    var floorSrc = d.floor || [];
+    var floor = new Uint32Array(SPRITES_PER_BLOCK_ROW * BLOCK_CELLS);
+    for (var i = 0; i < floor.length; i++) floor[i] = floorSrc[i] | 0;
+    var decor = (d.decor || []).map(function (rec) {
+      var x = num(rec[0]), y = num(rec[1]), code = num(rec[2]);
+      return { lx: spriteLocalX(x, y), ly: spriteLocalY(x, y), code: code };
+    });
+    // 物件：一次排序（depth = tilePoint.y + layer*3，再 layer/y/x），之後每帧只做可見範圍過濾。
+    var src = d.objects || [], n = src.length;
+    var tlx = new Int16Array(n), tly = new Int16Array(n), tly2 = new Int16Array(n), tcode = new Uint32Array(n);
+    for (i = 0; i < n; i++) {
+      var o = src[i], x = num(o[0]), y = num(o[1]), layer = num(o[2]);
+      tlx[i] = spriteLocalX(x, y);
+      tly[i] = spriteLocalY(x, y);
+      tly2[i] = layer;
+      tcode[i] = num(o[3]);
+    }
+    var order = new Array(n);
+    for (i = 0; i < n; i++) order[i] = i;
+    order.sort(function (a, b) {
+      var da = tly[a] + tly2[a] * 3, db = tly[b] + tly2[b] * 3;
+      if (da !== db) return da - db;
+      if (tly2[a] !== tly2[b]) return tly2[a] - tly2[b];
+      if (tly[a] !== tly[b]) return tly[a] - tly[b];
+      return tlx[a] - tlx[b];
+    });
+    var ox = new Int16Array(n), oy = new Int16Array(n), oc = new Uint32Array(n);
+    for (i = 0; i < n; i++) { var j = order[i]; ox[i] = tlx[j]; oy[i] = tly[j]; oc[i] = tcode[j]; }
+    st.blocks[key] = {
+      bx: bx, by: by,
+      // block 左上角在等距螢幕座標（art px）
+      baseX: (bx + by) * BLOCK_CELLS * SPRITE_PX,
+      baseY: (by - bx) * BLOCK_CELLS * (SPRITE_PX / 2),
+      floor: floor, decor: decor, ox: ox, oy: oy, oc: oc, objCount: n
+    };
+    for (i = 0; i < floor.length; i++) if (floor[i]) st.atlases[floor[i] >>> 8] = true;
+    decor.forEach(function (r) { if (r.code) st.atlases[r.code >>> 8] = true; });
+    for (i = 0; i < n; i++) if (oc[i]) st.atlases[oc[i] >>> 8] = true;
+  }
+
+  function openAtlases(st) {
+    st.atlasIds = Object.keys(st.atlases).map(Number);
+    var total = st.atlasIds.length;
+    var done = 0;
+    function tick() {
+      done++;
+      st.atlasesLoaded = done;
+      if (done >= total) {
+        st.loading = false;
+        st.ready = true;
+        if (window.__whaleMode && window.__whaleMode.iso && String(window.__whaleMode.mapId) === String(st.mapId)) {
+          if (typeof window.__whaleMode.onTerrainReady === 'function') window.__whaleMode.onTerrainReady();
+        }
+      }
+    }
+    if (!total) { st.loading = false; st.ready = true; return; }
+    st.atlasIds.forEach(function (id) {
+      var img = new Image();
+      img.onload = tick;
+      img.onerror = function () { st.problems.push('atlas_' + id + '_load_failed'); tick(); };
+      img.src = st.cfg.assetBase + 'tiles/' + id + '.webp';
+      st.atlases[id] = img;
+    });
+  }
+
+  // ── 畫布與繪製 ──────────────────────────────────────────────────────────
+  function ensureCanvas() {
+    var scene = document.getElementById('wb-scene');
+    if (!scene) return null;
+    var cv = document.getElementById('wb-terrain-canvas');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.id = 'wb-terrain-canvas';
+      cv.style.position = 'absolute';
+      cv.style.left = '0';
+      cv.style.top = '0';
+      cv.style.display = 'none';
+      cv.style.pointerEvents = 'none';
+      cv.style.willChange = 'transform';
+      // 與 .wb-tok 相同的滑動節奏，讓地形與 token 一起移動（走路時不會一個跳一個滑）。
+      cv.style.transition = 'transform .21s linear';
+      scene.appendChild(cv);
+    }
+    return cv;
+  }
+
+  function paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr) {
+    var cfg = st.cfg, b = cfg.bounds;
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    var cssW = W + 2 * Mpx, cssH = H + 2 * Mpx;
+    var devW = Math.round(cssW * dpr), devH = Math.round(cssH * dpr);
+    if (cv.width !== devW || cv.height !== devH) { cv.width = devW; cv.height = devH; }
+    cv.style.width = cssW + 'px';
+    cv.style.height = cssH + 'px';
+    cv.style.left = (-Mpx) + 'px';
+    cv.style.top = (-Mpx) + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.mozImageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b1118';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    var centerX = Mpx + W / 2, centerY = Mpx + H / 2;
+    // 畫布（含預留邊）在格網空間的範圍：|u+v| <= P、|v-u| <= Q
+    var P = cssW / (2 * ts), Q = cssH / ts;
+    var camPxX = (camCol + camRow) * ts;
+    var camPxY = (camRow - camCol) * (ts / 2);
+    var scale = ts / SPRITE_PX;
+
+    var draws = 0, cells = 0, missingAtlas = 0, spanX = cssW / 2, spanY = cssH / 2;
+
+    // 圖集 → 每個可見 sprite 一次 drawImage（nearest neighbor；dest 恆為正方形 ts x ts，不拉伸）
+    function drawSprite(code, px, py) {
+      if (!code) return;
+      var img = st.atlases[code >>> 8];
+      if (!img || !img.complete || !img.naturalWidth) { missingAtlas++; return; }
+      var idx = code & 0xff;
+      ctx.drawImage(img, (idx & 15) * SPRITE_PX, (idx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, px, py, ts, ts);
+      draws++;
+    }
+
+    // ── 1) 地面層：row-major（y 外圈、x 內圈），與皮皮客戶端同順序 ──
+    var vLo = Math.ceil(-(P + Q) / 2) - 1, vHi = Math.floor((P + Q) / 2) + 1;
+    for (var v = vLo; v <= vHi; v++) {
+      var row = camRow + v;
+      if (row < b.y0 || row > b.y1) continue;
+      var uLo = Math.ceil(Math.max(-P - v, v - Q)) - 1;
+      var uHi = Math.floor(Math.min(P - v, v + Q)) + 1;
+      for (var u = uLo; u <= uHi; u++) {
+        var col = camCol + u;
+        if (col < b.x0 || col > b.x1) continue;
+        var blk = st.blocks[blockKey(col >> 6, row >> 6)];
+        if (!blk) continue;                              // 沒有 block 就沒有地形（不偽造）
+        var lx2 = (col - (col >> 6) * 64) << 1;
+        var ly = row - (row >> 6) * 64;
+        var base = ly * SPRITES_PER_BLOCK_ROW + lx2;
+        var sxp = Math.round(centerX + (col + row) * ts - camPxX);
+        var syp = Math.round(centerY + (row - col) * (ts / 2) - ts / 2 - camPxY);
+        drawSprite(blk.floor[base], sxp - ts, syp);       // x 偶数（格左半）
+        drawSprite(blk.floor[base + 1], sxp, syp);        // x 奇數（格右半）
+        cells++;
+      }
+    }
+
+    // 可見範圍内有哪些 block（依格網範圍取，不重複）
+    var R = (P + Q) / 2 + 2;
+    var bMinX = Math.floor((camCol - R) / BLOCK_CELLS), bMaxX = Math.floor((camCol + R) / BLOCK_CELLS);
+    var bMinY = Math.floor((camRow - R) / BLOCK_CELLS), bMaxY = Math.floor((camRow + R) / BLOCK_CELLS);
+    var visibleBlocks = [];
+    for (var by = bMinY; by <= bMaxY; by++) {
+      for (var bx = bMinX; bx <= bMaxX; bx++) {
+        var vb = st.blocks[blockKey(bx, by)];
+        if (vb) visibleBlocks.push(vb);
+      }
+    }
+    function blockOrigin(blk) {
+      return { x: Math.round(centerX + blk.baseX * scale - camPxX), y: Math.round(centerY + blk.baseY * scale - camPxY) };
+    }
+
+    // ── 2) decor：全部 floor 之後才貼（同一條 sprite 格線）──
+    visibleBlocks.forEach(function (blk) {
+      var o = blockOrigin(blk), dec = blk.decor;
+      for (var i = 0; i < dec.length; i++) {
+        var px = o.x + Math.round(dec[i].lx * scale), py = o.y + Math.round(dec[i].ly * scale);
+        if (px < centerX - spanX - ts || px > centerX + spanX || py < centerY - spanY - ts || py > centerY + spanY) continue;
+        drawSprite(dec[i].code, px, py);
+      }
+    });
+
+    // ── 3) objects：整個地面層之後，依 (depth, layer, y, x) 排序逐筆畫 ──
+    visibleBlocks.forEach(function (blk) {
+      var ox = blk.ox, oy = blk.oy, oc = blk.oc;
+      for (var i = 0; i < oc.length; i++) {
+        var code = oc[i];
+        if (!code) continue;
+        var px = Math.round(centerX + blk.baseX * scale - camPxX) + Math.round(ox[i] * scale);
+        var py = Math.round(centerY + blk.baseY * scale - camPxY) + Math.round(oy[i] * scale);
+        if (px < centerX - spanX - ts || px > centerX + spanX || py < centerY - spanY - ts || py > centerY + spanY) continue;
+        drawSprite(code, px, py);
+      }
+    });
+
+    st.spriteDraws = draws;
+    st.cellsDrawn = cells;
+    st.missingAtlasDraws = missingAtlas;
+    st.lastPaintMs = ((window.performance && performance.now) ? performance.now() : Date.now()) - t0;
+    st.paint = { camPxX: camPxX, camPxY: camPxY, ts: ts, Mpx: Mpx, dpr: dpr, W: W, H: H };
+    return true;
+  }
+
+  // ── 對外：鏡頭/夾緊/繪製（由 js/38 updateScenePan 呼叫）─────────────────
+  function pan(WB, mapId) {
+    var st = stateOf(mapId);
+    if (!st) return false;
+    var m = WB.metrics || {};
+    var W = num(m.w), H = num(m.h);
+    if (!W || !H) return false;
+    var ts = num(m.ts) || 44;
+    var cfg = st.cfg, b = cfg.bounds;
+    var self = WB.self || {};
+    var sx = num(self.x), sy = num(self.y);
+    if (!st.solid) st.solid = largestSolidRect(cfg.blocks, cfg.blockCells, b);
+    var solid = st.solid;
+
+    // 視口在格網空間的半徑：|u+v| <= P0、|v-u| <= Q0 → 每軸半徑 A0
+    var A0 = W / (4 * ts) + H / (2 * ts);
+    var loX = solid.x0 - 0.5 + A0, hiX = solid.x1 + 0.5 - A0;
+    var loY = solid.y0 - 0.5 + A0, hiY = solid.y1 + 0.5 - A0;
+    var feasible = loX <= hiX && loY <= hiY;
+    var camCol, camRow;
+    if (!feasible) {
+      camCol = (solid.x0 + solid.x1 + 1) / 2;
+      camRow = (solid.y0 + solid.y1 + 1) / 2;
+    } else {
+      camCol = Math.max(loX, Math.min(hiX, sx));
+      camRow = Math.max(loY, Math.min(hiY, sy));
+    }
+    var camPxX = (camCol + camRow) * ts;
+    var camPxY = (camRow - camCol) * (ts / 2);
+    var Mpx = 2 * ts;
+
+    WB.iso = {
+      mapId: st.mapId, ts: ts, scale: ts / SPRITE_PX, tilePx: SPRITE_PX,
+      cellPx: [2 * ts, ts],
+      camTile: { x: camCol, y: camRow }, camPx: { x: camPxX, y: camPxY },
+      clamp: { minCol: loX, maxCol: hiX, minRow: loY, maxRow: hiY, feasible: feasible },
+      solid: solid, bounds: b, coverage: coverageOf(st)
+    };
+    // 讓舊的鏡頭/邊界診斷欄位在等距模式也有意義（值為格網坐標）。
+    WB.cam = { x: camCol, y: camRow, ts: ts };
+    WB.cameraClamp = { minX: loX, maxX: hiX, minY: loY, maxY: hiY };
+    WB.sceneRect = { x0: solid.x0, x1: solid.x1, y0: solid.y0, y1: solid.y1,
+      w: solid.x1 - solid.x0 + 1, h: solid.y1 - solid.y0 + 1 };
+    WB.sceneImage = null;
+    WB.terrain = {
+      mapId: st.mapId, bindingId: cfg.bindingId, bindingVersion: cfg.bindingVersion,
+      status: cfg.status, sourceType: cfg.sourceType, pipiMapId: cfg.pipiMapId,
+      zone: cfg.zone, zoneSpawn: cfg.zoneSpawn, license: cfg.license, revision: cfg.revision,
+      assetBase: cfg.assetBase, projection: cfg.projection, tileSize: cfg.tileSize,
+      cellPx: cfg.cellPx, blocks: cfg.blocks.length, tilesets: cfg.tilesets,
+      edgesCheck: cfg.edgesCheck, portalsSource: cfg.portalsSource, npcPosSource: cfg.npcPosSource,
+      rollbackRef: cfg.rollbackRef,
+      ready: st.ready, loading: st.loading, error: st.error, problems: st.problems.slice(0),
+      atlases: { needed: st.atlasIds.length, loaded: st.atlasesLoaded },
+      blocksLoaded: st.blockCount, canvas: false,
+      sprites: 0, cells: 0, lastPaintMs: 0, paintCam: null
+    };
+
+    var cv = ensureCanvas();
+    var miss = document.getElementById('wb-scene-missing');
+    var gap = document.getElementById('wb-scene-gap');
+    if (miss) { miss.style.display = 'none'; }
+    if (!cv) return true;
+    cv.style.display = 'block';
+
+    if (!st.ready) {
+      if (gap) {
+        gap.style.display = 'block';
+        gap.textContent = st.error
+          ? ('皮皮地形載入失敗（' + st.error + '）；碰撞/移動仍由 Whale 權威')
+          : ('皮皮地形載入中… 圖集 ' + st.atlasesLoaded + '/' + (st.atlasIds.length || cfg.tilesets) +
+             ' · block ' + st.blockCount + '/' + cfg.blocks.length +
+             (st.problems.length ? ' · ' + st.problems.join(',') : ''));
+      }
+      return true;
+    }
+
+    // 需要重畫：第一次 / 尺寸或比例變 / 鏡頭偏離已畫範圍 / 有問題要標
+    var need = !st.paint || st.paint.ts !== ts || st.paint.W !== W || st.paint.H !== H ||
+      Math.abs(camPxX - st.paint.camPxX) > Mpx || Math.abs(camPxY - st.paint.camPxY) > Mpx;
+    if (need) {
+      var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr);
+      cv.style.transform = 'translate(0px,0px)';
+    } else {
+      // 已畫好的地形依鏡頭位移滑動（≤ 2 格，仍在預留範圍內）
+      var dx = st.paint.camPxX - camPxX, dy = st.paint.camPxY - camPxY;
+      cv.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+    }
+    WB.terrain.canvas = true;
+    WB.terrain.sprites = st.spriteDraws;
+    WB.terrain.cells = st.cellsDrawn;
+    WB.terrain.lastPaintMs = Math.round(st.lastPaintMs * 10) / 10;
+    WB.terrain.paintCam = { x: st.paint.camPxX, y: st.paint.camPxY };
+    WB.terrain.missingAtlasDraws = st.missingAtlasDraws || 0;
+    WB.terrain.problems = st.problems.slice(0);
+
+    // 玩家走出有 block 的範圍時明說沒地形（不偽造）
+    if (gap) {
+      var outside = !(sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1) ||
+        !blockAt(st, sx, sy);
+      gap.style.display = (outside || st.problems.length) ? 'block' : 'none';
+      gap.textContent = outside
+        ? ('此處沒有皮皮地形（block 覆蓋 ' + WB.iso.coverage.percent + '%）')
+        : (st.problems.length ? ('皮皮地形警告：' + st.problems.join(',')) : '');
+    }
+    return true;
+  }
+
+  function blockAt(st, x, y) {
+    return !!st.blocks[blockKey(x >> 6, y >> 6)];
+  }
+
+  function coverageOf(st) {
+    var b = st.cfg.bounds, cell = st.cfg.blockCells;
+    var total = (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
+    return { blocks: st.cfg.blocks.length, cells: st.cfg.blocks.length * cell * cell,
+             percent: Math.round(st.cfg.blocks.length * cell * cell / total * 10000) / 100 };
+  }
+
+  // 不是皮皮地形圖時清掉殘留（回 2005 / fallback / 未提供地圖）
+  function release() {
+    var cv = document.getElementById('wb-terrain-canvas');
+    if (cv) { cv.style.display = 'none'; cv.style.transform = 'translate(0px,0px)'; }
+    var WB = window.__whaleMode;
+    if (WB) { WB.iso = null; WB.terrain = null; }
+  }
+
+  // 小地圖：只畫 Whale 通行位元（不是皮皮地形圖），避免為小地圖再解一次地形
+  function minimap(WB, ctx, cw, ch, wm) {
+    if (!wm || !wm.tiles) return null;
+    var key = String(WB.mapId);
+    var off = mirrors[key];
+    if (!off) {
+      off = document.createElement('canvas');
+      off.width = wm.w;
+      off.height = wm.h;
+      var octx = off.getContext('2d');
+      if (!octx) return null;
+      var img = octx.createImageData(wm.w, wm.h);
+      for (var x = 0; x < wm.w; x++) {
+        for (var y = 0; y < wm.h; y++) {
+          var t = wm.tiles[x * wm.h + y];
+          var o = (y * wm.w + x) * 4;
+          img.data[o] = t ? 104 : 30;
+          img.data[o + 1] = t ? 84 : 24;
+          img.data[o + 2] = t ? 56 : 18;
+          img.data[o + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      mirrors[key] = off;
+    }
+    var scale = Math.min(cw / wm.w, ch / wm.h);
+    var ox = (cw - wm.w * scale) / 2, oy = (ch - wm.h * scale) / 2;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, wm.w, wm.h, ox, oy, wm.w * scale, wm.h * scale);
+    return function mapPt(x, y) {
+      return { x: ox + (num(x) - num(wm.bounds.x0)) * scale, y: oy + (num(y) - num(wm.bounds.y0)) * scale };
+    };
+  }
+
+  window.WB_PIPI_TERRAIN = {
+    handles: handles,
+    config: cfgOf,
+    state: stateOf,
+    pan: pan,
+    release: release,
+    minimap: minimap,
+    blockKey: blockKey
+  };
+})();

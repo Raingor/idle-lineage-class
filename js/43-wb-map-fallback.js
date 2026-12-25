@@ -1,6 +1,7 @@
 /* Auto-generated read-only fallback map mirror + binding registry. 勿手改。
  * Generator: L1JGO-Whale/tools/gen_wb_map_fallback.py（--check 可驗證是否同步）。
- * Source of truth: L1JGO-Whale/data/yaml/map_bindings.yaml mapping_version 2（fallback 綁定 3 筆）+ map/<id>.txt 通行位元。
+ * Source of truth: L1JGO-Whale/data/yaml/map_bindings.yaml（mapping_version 3；本檔只鏡射 status=fallback_candidate 的 3 筆 v2 fallback 綁定 = mapping_version 3 的回退點）+ map/<id>.txt 通行位元。
+ * 皮皮公開原生地形（mapping_version 3）由 js/46-wb-pipi-terrain-config.js + js/47-wb-pipi-terrain.js 負責；停用那兩個檔就回到本檔的 v2 Classic fallback 呈現。
  * 這些圖面是既有合法本機 Classic 逐區圖，不是皮皮原圖：
  *   source_type=legacy_local_classic_whale_fallback、status=fallback_candidate、pipi_map_id 空（CHECK）。
  * 場景圖只覆蓋地圖的一部分：bounds 是 Whale 權威邊界，coverage 是圖面真實覆蓋範圍，
@@ -33,7 +34,7 @@ window.WB_MAP_TILES[72] = {
 
 // js/38-whale-bridge-mode.js 會把 scenes 併進 WB_SCENES（已存在的 2005 基準不覆蓋）。
 window.WB_MAP_BINDINGS = {
-  mapping_version: 2,
+  mapping_version: 3,
   scenes: {
     53: {"key": "fallback-53", "name": "奇岩地監 1樓", "bg": "assets/area/1920x1080/奇岩地監1樓.jpg", "bounds": {"x0": 32640, "x1": 32895, "y0": 32640, "y1": 32895}, "anchor": {"x": 32737, "y": 32725}, "art": {"pxPerTile": 24, "anchorPx": {"x": 0, "y": 0}}, "cameraClamp": "map_bounds", "coverage": {"x0": 32737, "x1": 32816, "y0": 32725, "y1": 32769, "percent": 5.49}, "spawn": {"x": 32810, "y": 32731, "heading": 6}, "portals": [{"kind": "exit", "x": 32811, "y": 32730, "dstMapId": 4, "dstX": 33312, "dstY": 33061}, {"kind": "exit", "x": 32811, "y": 32731, "dstMapId": 4, "dstX": 33312, "dstY": 33061}, {"kind": "cross_map", "x": 32732, "y": 32787, "dstMapId": 54, "dstX": 32810, "dstY": 32794}], "status": "fallback_candidate", "sourceType": "legacy_local_classic_whale_fallback", "pipiMapId": "", "rollbackRef": "whale_native_tiles", "bindingId": "b-53-legacy-fallback-0002", "bindingVersion": 2, "artPx": [1920, 1080], "artTiles": [80, 45]},
     63: {"key": "fallback-63", "name": "伊娃王國", "bg": "assets/area/1920x1080/伊娃王國.jpg", "bounds": {"x0": 32576, "x1": 32895, "y0": 32640, "y1": 32959}, "anchor": {"x": 32733, "y": 32863}, "art": {"pxPerTile": 24, "anchorPx": {"x": 0, "y": 0}}, "cameraClamp": "map_bounds", "coverage": {"x0": 32733, "x1": 32812, "y0": 32863, "y1": 32907, "percent": 3.52}, "spawn": {"x": 32806, "y": 32869, "heading": 6}, "portals": [{"kind": "cross_map", "x": 32807, "y": 32868, "dstMapId": 61, "dstX": 32694, "dstY": 32826}, {"kind": "cross_map", "x": 32738, "y": 32674, "dstMapId": 65, "dstX": 32750, "dstY": 32870}], "status": "fallback_candidate", "sourceType": "legacy_local_classic_whale_fallback", "pipiMapId": "", "rollbackRef": "whale_native_tiles", "bindingId": "b-63-legacy-fallback-0002", "bindingVersion": 2, "artPx": [1920, 1080], "artTiles": [80, 45]},

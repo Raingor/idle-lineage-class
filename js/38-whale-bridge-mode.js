@@ -243,6 +243,7 @@
       '.wb-row button.wb-gold{border-color:#b89243;background:#4a3c1a;color:#fff3c7;}',
       '.wb-row button.wb-red{border-color:#b8452f;background:linear-gradient(180deg,#7a2e20,#3d1710);color:#ffe7dc;min-height:32px;padding:0 12px;}',
       '.wb-section-title{padding:2px 2px 4px;font-size:12px;font-weight:700;color:#fde68a;letter-spacing:.02em;}',
+      '#wb-vfx-slot .btn{width:100%!important;box-sizing:border-box;margin-top:6px;text-align:center;}',
       // 斷線／重連引導（P2-02）：新的 WS 連線是獨立 Whale session，需重新登入；存檔由伺服器保留。
       '#wb-reconnect-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,6,4,.78);}',
       '#wb-reconnect-overlay[hidden]{display:none!important;}',
@@ -308,19 +309,15 @@
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 8 位（限英文字母、數字、_、?）">'
       +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<label for="wb-reg-password2">確認密碼</label>'
-      +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'
+      +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64" placeholder="請再次輸入密碼">'
       +     '<button type="button" class="wb-eye" id="wb-eye-reg2" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<div id="wb-reg-err"></div>'
       +   '<button type="button" id="wb-reg-submit" class="wb-primary">建立帳號</button>'
       +   '<button type="button" id="wb-reg-cancel" class="wb-secondary">返回登入</button>'
       + '</div>'
       + '<p class="wb-auth-note">首次註冊後即可建立角色</p>'
-      + '<details id="wb-effects"><summary>特效設定</summary></details>'
       + '</div>';
     menu.appendChild(el.firstElementChild);
-    ['btn-vfx-toggle', 'btn-vfxnum-toggle'].forEach(function (id) {
-      $('wb-effects').appendChild($(id));
-    });
     $('wb-login-submit').addEventListener('click', doLogin);
     $('wb-login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
     $('wb-login-account').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('wb-login-password').focus(); } });
@@ -392,7 +389,6 @@
   function showLoginCard() {
     mountLoginCard();
     $('main-menu').classList.remove('hidden');
-    $('wb-effects').open = false;
     setText('wb-login-err', '');
     setText('wb-reg-err', '');
     setAuthTab('login');
@@ -1956,19 +1952,30 @@
     var el = $('tab-automation');
     if (!el) return;
     var ah = WB.autoHunt || {};
+    // 特效設定（戰鬥特效／傷害數字）改在遊戲內「設定」分頁；保留原按鈕節點與偏好狀態。
+    var vfxBtn = $('btn-vfx-toggle'), vfxNumBtn = $('btn-vfxnum-toggle');
+    [vfxBtn, vfxNumBtn].forEach(function (btn) {
+      if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+    });
     el.innerHTML = '<div class="wb-section-title">設定</div>'
       + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">自動狩獵</span>'
       + '<span class="wb-row-sub" id="wb-autohunt-status">' + esc(autoHuntStatusText()) + '</span></div>'
       + '<button type="button" id="wb-btn-autohunt" class="' + (ah.on ? 'wb-red' : 'wb-gold') + '">' + (ah.on ? '停止掛機' : '開始掛機') + '</button></div>'
+      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">目前位置</span>'
+      + '<span class="wb-row-sub">' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</span></div></div>'
+      + '<div class="wb-section-title">特效設定</div>'
+      + '<div id="wb-vfx-slot"></div>'
       + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">登出</span>'
       + '<span class="wb-row-sub">離開世界回到登入畫面（伺服器會存檔）</span></div>'
-      + '<button type="button" id="wb-btn-logout" class="wb-red">登出</button></div>'
-      + '<div class="wb-row"><div class="wb-row-main"><span class="wb-row-name">目前位置</span>'
-      + '<span class="wb-row-sub">' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</span></div></div>';
+      + '<button type="button" id="wb-btn-logout" class="wb-red">登出</button></div>';
     var a = $('wb-btn-autohunt');
     if (a) a.addEventListener('click', function () { toggleAutoHunt(); });
     var b = $('wb-btn-logout');
     if (b) b.addEventListener('click', function () { leaveToLogin(); });
+    var slot = $('wb-vfx-slot');
+    [vfxBtn, vfxNumBtn].forEach(function (btn) {
+      if (btn && slot) slot.appendChild(btn);
+    });
   }
   // 自動狩獵：只做「選最近的怪 → 呼叫既有 doAttack（含走近相鄰格）」的排程；
   // 傷害/死亡/經驗一律以 Whale 回包與推送為準，前端不自行結算。

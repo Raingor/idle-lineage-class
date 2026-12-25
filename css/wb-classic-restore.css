@@ -1567,3 +1567,108 @@ body.wb-mode #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold {
     width: 22px !important;
     margin-left: auto !important;
 }
+
+/* v4：手機底部觸控目標與小地圖還原（QA 候選回歸建議）
+   手機：右側改 4×3 格（每格約 33px 高）並隱藏掛機列（設定分頁仍可掛機）；小地圖改為與日誌並排 104px */
+@media (max-width: 768px) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-minimap-w: 104px;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        left: 0 !important;
+        right: 0 !important;
+        width: auto !important;
+        grid-template-columns: minmax(0, 1fr) 104px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+        display: flex !important;
+        width: 104px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-head {
+        padding: 2px 3px 2px 5px !important;
+        font-size: 9.5px !important;
+        gap: 2px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-title {
+        font-size: 9.5px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) .wb-minimap-tools { gap: 2px !important; }
+    body.wb-mode #game-screen:has(#wb-world) .wb-minimap-tools button {
+        width: 20px !important; height: 20px !important;
+        font-size: 13px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #wb-right-strip { display: none !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+        gap: 2px !important;
+        padding: 2px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        min-height: 30px !important;
+        font-size: 10px !important;
+        padding: 1px 0 !important;
+        gap: 1px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+        width: 14px !important; height: 14px !important;
+        max-width: 14px !important; max-height: 14px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel .logtab-btn { font-size: 11.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #combat-filter-pills .cf-pill { font-size: 10px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
+        font-size: 12.5px !important;
+        padding: 4px 5px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #world-input { font-size: 11.5px !important; padding: 0 5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #world-send { padding: 0 7px !important; font-size: 10.5px !important; }
+}
+
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: max(25dvh, 112px) !important;
+        --wb-dock-left: clamp(180px, 22vw, 240px) !important;
+        --wb-dock-right: clamp(200px, 25vw, 270px) !important;
+        --wb-minimap-w: 112px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        left: var(--wb-dock-left) !important;
+        right: var(--wb-dock-right) !important;
+        bottom: 0 !important;
+        height: var(--wb-dock-h) !important;
+        grid-template-columns: minmax(0, 1fr) 112px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+        display: flex !important;
+        width: 112px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-head { padding: 2px 3px 2px 5px !important; font-size: 9.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-title { font-size: 9.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) .wb-minimap-tools button { width: 20px !important; height: 20px !important; font-size: 13px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #wb-right-strip { display: none !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+        gap: 1px !important;
+        padding: 2px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        min-height: 30px !important;
+        font-size: 9.5px !important;
+        padding: 0 0 !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+        width: 14px !important; height: 14px !important;
+        max-width: 14px !important; max-height: 14px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel .logtab-btn { font-size: 10.5px !important; padding: 2px 5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #combat-filter-pills .cf-pill { font-size: 9.5px !important; padding: 1px 3px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
+        font-size: 12px !important;
+        padding: 3px 5px !important;
+    }
+}
+
+/* 合併日誌後不再顯示舊世界頻道釘選列，避免橫屏佔高把輸入列推出視口 */
+body.wb-mode #game-screen:has(#wb-world) #combat-log-panel #sys-log-pins { display: none !important; }

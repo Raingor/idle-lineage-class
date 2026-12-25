@@ -1226,9 +1226,104 @@ function resetCreationSelection(){
     setCreationClassAnimation('none');
     updateCreateUI();
 }
+// ── 創角職業預覽預載：避免切換職業/性別時逐幀抓圖造成停頓 ───────────────
+// 進入創角面板才啟動：先抓各職業第一幀（很快），目前選中職業全部影格優先，
+// 其餘職業/性別背景預載（併發 6）；hover/focus/點擊中的職業立即插隊，動畫只在前景影格就緒時前進。
+var _creationPreload = {
+    imgs: Object.create(null), queued: Object.create(null), pending: [],
+    failed: Object.create(null), active: 0, max: 6, seq: 0,
+    focusKey: 'none', warmStarted: false, eventsBound: false
+};
+function creationFrameUrl(key, n){ return `assets/start/${key}/${n}.png`; }
+function _creationPreloadLoaded(url){
+    const im = _creationPreload.imgs[url];
+    return !!(im && im._wbDone && im.naturalWidth > 0);
+}
+function _creationPreloadPump(){
+    while(_creationPreload.active < _creationPreload.max && _creationPreload.pending.length){
+        let bestIdx = 0, bestGroup = 9;
+        for(let i = 0; i < _creationPreload.pending.length; i++){
+            const j = _creationPreload.pending[i];
+            const g = j.prio === 0 ? 0 : (j.key === _creationPreload.focusKey ? 1 : (j.prio === 1 ? 2 : 3));
+            if(g < bestGroup || (g === bestGroup && j.seq < _creationPreload.pending[bestIdx].seq)){ bestGroup = g; bestIdx = i; }
+        }
+        const job = _creationPreload.pending.splice(bestIdx, 1)[0];
+        if(_creationPreload.imgs[job.url]) continue;
+        const im = new Image();
+        _creationPreload.imgs[job.url] = im;
+        _creationPreload.active++;
+        im.fetchPriority = (job.prio === 0 || job.key === _creationPreload.focusKey) ? 'high' : 'low';
+        im.onload = function(){ im._wbDone = true; _creationPreload.active--; _creationPreloadPump(); };
+        im.onerror = function(){
+            im._wbError = true; im._wbDone = true;
+            delete _creationPreload.imgs[job.url];
+            delete _creationPreload.queued[job.url];
+            _creationPreload.failed[job.url] = true;
+            _creationPreload.active--;
+            try { _wbImgRetryMark(job.url); } catch(e) {}
+            _creationPreloadPump();
+        };
+        im.src = job.url;
+    }
+}
+function _creationPreloadEnqueue(url, key, prio){
+    if(!url || _creationPreload.queued[url]) return;
+    _creationPreload.queued[url] = true;
+    _creationPreload.pending.push({ url: url, key: key, prio: prio, seq: ++_creationPreload.seq });
+}
+function preloadCreationClassKey(key, prio){
+    if(!key || key === 'none') return;
+    const range = CREATION_CLASS_ANIM_FRAMES[key];
+    if(!range) return;
+    for(let n = range[0]; n <= range[1]; n++) _creationPreloadEnqueue(creationFrameUrl(key, n), key, prio == null ? 2 : prio);
+    _creationPreloadPump();
+}
+function creationPreloadFrameReady(key, n){
+    if(!key || key === 'none') return true;
+    const url = creationFrameUrl(key, n);
+    if(!_creationPreload.queued[url] && !_creationPreload.imgs[url]) return true;
+    return _creationPreloadLoaded(url);
+}
+function creationPreloadWarmup(){
+    if(_creationPreload.warmStarted){ _creationPreloadPump(); return; }
+    _creationPreload.warmStarted = true;
+    // 1) 所有職業第一幀（小量）先載入，切換職業可立即看到畫面
+    Object.keys(CREATION_CLASS_ANIM_FRAMES).forEach(function(key){
+        const range = CREATION_CLASS_ANIM_FRAMES[key];
+        _creationPreloadEnqueue(creationFrameUrl(key, range[0]), key, 0);
+    });
+    // 2) 全部影格排入背景預載（focus 職業會自動插隊）
+    Object.keys(CREATION_CLASS_ANIM_FRAMES).forEach(function(key){ preloadCreationClassKey(key, 2); });
+    if(!_creationPreload.eventsBound){
+        _creationPreload.eventsBound = true;
+        document.querySelectorAll('#creation-class-list .creation-class-btn').forEach(function(btn){
+            const base = (btn.id || '').replace('btn-class-base-', '');
+            function warm(){
+                const key = creationAnimKey(rawClassFromBaseAndGender(base, creationSelectedGender));
+                if(key !== 'none'){ preloadCreationClassKey(key, 1); _creationPreloadPump(); }
+            }
+            btn.addEventListener('pointerenter', warm);
+            btn.addEventListener('focus', warm);
+            btn.addEventListener('touchstart', warm, { passive: true });
+        });
+        window.addEventListener('online', function(){
+            const urls = Object.keys(_creationPreload.failed);
+            if(!urls.length) return;
+            _creationPreload.failed = Object.create(null);
+            urls.forEach(function(u){
+                delete _creationPreload.queued[u];
+                const m = u.match(/assets\/start\/([^/]+)\/(\d+)\.png/);
+                if(m) _creationPreloadEnqueue(u, m[1], 0);
+            });
+            _creationPreloadPump();
+        });
+    }
+    _creationPreloadPump();
+}
 function setCreationClassAnimation(c){
     const key = creationAnimKey(c);
     if(key === 'none'){
+        _creationPreload.focusKey = 'none';
         if(typeof stopCreationFrameSfx === 'function') stopCreationFrameSfx();
         creationClassAnim = { key: 'none', frame: 0, first: 0, last: 0, lastAt: 0, stepMs: 82, static: true };
         const img = document.getElementById('class-preview-img');
@@ -1238,6 +1333,9 @@ function setCreationClassAnimation(c){
         }
         return;
     }
+    creationPreloadWarmup();
+    _creationPreload.focusKey = key;
+    preloadCreationClassKey(key, 1);
     const range = CREATION_CLASS_ANIM_FRAMES[key] || CREATION_CLASS_ANIM_FRAMES.prince;
     creationClassAnim = { key, frame: range[0], first: range[0], last: range[1], lastAt: 0, stepMs: 82, static: false };
     const img = document.getElementById('class-preview-img');
@@ -1247,10 +1345,6 @@ function setCreationClassAnimation(c){
         img.onerror = function(){ _wbImgRetryMark(img.getAttribute('src')); };
     }
     if(typeof playCreationFrameSfx === 'function') playCreationFrameSfx(key, range[0]);
-    for(let n = range[0]; n <= Math.min(range[1], range[0] + 10); n++){
-        const u = `assets/start/${key}/${n}.png`;
-        const pre = new Image(); pre.onerror = function(){ _wbImgRetryMark(u); }; pre.src = u;
-    }
 }
 (function animateCreationClassPreview(){
     function tick(now){
@@ -1258,11 +1352,18 @@ function setCreationClassAnimation(c){
         const img = document.getElementById('class-preview-img');
         const gs = document.getElementById('game-screen');   // 🔊 v3.4.17 已進遊戲→停創角動畫（防 creation-panel classList 殘留→動畫續跑並每 loop 重觸發創角音效）
         if(panel && img && !panel.classList.contains('hidden') && (!gs || gs.classList.contains('hidden')) && !creationClassAnim.static && now - creationClassAnim.lastAt >= creationClassAnim.stepMs){
-            creationClassAnim.frame = creationClassAnim.frame >= creationClassAnim.last ? creationClassAnim.first : creationClassAnim.frame + 1;
-            img.src = `assets/start/${creationClassAnim.key}/${creationClassAnim.frame}.png`;
-            img.onerror = function(){ _wbImgRetryMark(img.getAttribute('src')); };
-            if(creationClassAnim.frame === creationClassAnim.first && typeof playCreationFrameSfx === 'function') playCreationFrameSfx(creationClassAnim.key, creationClassAnim.frame);
-            creationClassAnim.lastAt = now;
+            const nextFrame = creationClassAnim.frame >= creationClassAnim.last ? creationClassAnim.first : creationClassAnim.frame + 1;
+            if(creationPreloadFrameReady(creationClassAnim.key, nextFrame)){
+                creationClassAnim.frame = nextFrame;
+                img.src = `assets/start/${creationClassAnim.key}/${creationClassAnim.frame}.png`;
+                img.onerror = function(){ _wbImgRetryMark(img.getAttribute('src')); };
+                if(creationClassAnim.frame === creationClassAnim.first && typeof playCreationFrameSfx === 'function') playCreationFrameSfx(creationClassAnim.key, creationClassAnim.frame);
+                creationClassAnim.lastAt = now;
+            } else {
+                // 預載未完成就先停在目前影格，避免整個預覽變成空白/破圖；稍後再試。
+                preloadCreationClassKey(creationClassAnim.key, 1);
+                creationClassAnim.lastAt = now - creationClassAnim.stepMs + 30;
+            }
         }
         requestAnimationFrame(tick);
     }
@@ -1280,6 +1381,7 @@ function showCreation() {
 
     creationSelectedClassBase = 'royal';
     creationSelectedGender = 'm';
+    creationPreloadWarmup();
     selectClass('m_royal');
 }
 

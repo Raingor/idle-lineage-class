@@ -339,6 +339,23 @@
     return s;
   }
 
+  // 背包/物品視窗的強化值：經典模式用 it.en；Whale 模式的強化值在伺服器傳來的物品名稱前綴
+  // （如「+4 修練者皮頭盔 ($117)」／「+6 象牙塔魔杖 ($9)」），這裡在 it.en 缺省時由名稱解析，
+  // 讓背包格角標與物品視窗能顯示實際強化值。
+  function itemEnchant(it) {
+    if (!it) return 0;
+    if (it.en != null && it.en !== '') return num(it.en);
+    var m = /^\s*([+-]\d+)\s+/.exec(String(it.name || ''));
+    return m ? num(m[1]) : 0;
+  }
+  function displayItemName(it) {
+    var nm = baseItemName(String((it && it.name) || '未知物品'));
+    var en = itemEnchant(it);
+    if (en > 0) return '+' + en + ' ' + nm;
+    if (en < 0) return en + ' ' + nm;
+    return nm;
+  }
+
   function itemMeta(it) {
     if (!it) return null;
     if (it.meta && typeof it.meta === 'object') return it.meta;
@@ -431,6 +448,7 @@
       + '<span>重量 <b>' + esc(weight) + '</b> <span class="wbp-src">Classic 表</span></span>'
       + '<span>使用次數 <b>' + (uses > 0 ? esc(uses) : '—') + '</b>' + (uses > 0 ? ' <span class="wbp-src">Whale</span>' : '') + '</span>'
       + '<span>裝備狀態 <b>' + (it.equipped ? '裝備中' : '未裝備') + '</b></span>'
+      + '<span>強化 <b>' + (itemEnchant(it) !== 0 ? esc((itemEnchant(it) > 0 ? '+' : '') + itemEnchant(it)) : '—') + '</b></span>'
       + '<span>堆疊數量 <b>×' + esc(cnt) + '</b></span>'
       + '</div>'
       + '<div class="wbp-info-sec"><b>說明</b><br>'
@@ -477,6 +495,7 @@
     if (!it) return;
     var modal = $('item-modal'); if (!modal) return;
     var nm = baseItemName(String(it.name || '未知物品'));
+    var shownName = displayItemName(it);
     var meta = metaForItem(it);
     var cnt = num(it.count);
     var uses = num(it.chargeCount);
@@ -484,14 +503,16 @@
     var nameEl = $('modal-item-name');
     if (nameEl) nameEl.innerHTML = '<div class="flex items-center">'
       + (icon ? '<img src="' + esc(icon) + '" alt="" class="w-8 h-8 mr-2 object-contain pointer-events-none">' : '')
-      + '<span>' + esc(nm) + '</span></div><span class="text-base text-slate-400">×' + cnt + '</span>';
+      + '<span>' + esc(shownName) + '</span></div><span class="text-base text-slate-400">×' + cnt + '</span>';
     var desc = $('modal-item-desc');
     var info = itemInfoHtml(it, meta, nm, cnt);
     if (desc) desc.innerHTML = info;
     var cmp = $('modal-compare'); if (cmp) { cmp.innerHTML = ''; cmp.classList.add('hidden'); }
     var act = $('modal-actions'); if (!act) { modal.classList.remove('hidden'); return; }
     var buttons = '';
-    var gear = meta ? !!meta.equip : [1,2,18,19,20,21,22,24,25,37,40,43,57].indexOf(it.useType) >= 0;
+    // metaForItem() 對未收錄於 Classic 靜態目錄的 Whale 物品會回傳空物件；
+    // 此時改以伺服器 useType（武器/防具類型）判斷是否可裝備，避免真裝備被誤判成不可穿脫。
+    var gear = (meta && typeof meta.equip === 'boolean') ? meta.equip : [1,2,18,19,20,21,22,24,25,37,40,43,57].indexOf(it.useType) >= 0;
     var usable = meta ? !!meta.usable : false;
     var tele = usable && meta && meta.kind === 'scroll' && /^(象牙塔瞬間移動卷軸|瞬間移動卷軸|全體傳送術的卷軸|魔法卷軸 \(指定傳送\))/.test(nm);
     if (gear && W.equipmentSync) {
@@ -576,20 +597,20 @@
     var rows = all.filter(function (it) { return !isGold(it); });
     var W = wb();
     if (P.itemSort === 'name') rows.sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'zh-Hant');});
-    else if (P.itemSort === 'quality') rows.sort(function(a,b){return num(b.en)-num(a.en) || num(a.objectId)-num(b.objectId);});
+    else if (P.itemSort === 'quality') rows.sort(function(a,b){return itemEnchant(b)-itemEnchant(a) || num(a.objectId)-num(b.objectId);});
     var cells = '';
     rows.forEach(function (it) {
       var oid = String(it.objectId);
       var nm = baseItemName(String(it.name || '未知物品'));
       var meta = metaForItem(it);
       var cnt = num(it.count);
-      var en = num(it.en);
+      var en = itemEnchant(it);
       var corner = en > 0 ? ('+' + en) : (cnt > 1 ? cnt.toLocaleString() : '');
       var badge = it.equipped ? '<span class="classic-equipped-badge" aria-hidden="true">E</span>' : '';
       var checked = P.quickJunk && P.quickSel[oid] ? ' checked' : '';
       cells += '<div class="list-item tip-host text-base bg-slate-800 rounded mb-1 wbp-row' + (it.equipped ? ' wbp-eqitem' : '') + '"'
         + ' data-wbp-row="' + esc(oid) + '" data-object-id="' + esc(oid) + '" data-wbp-item="' + esc(oid) + '" tabindex="0" role="button"'
-        + ' title="' + esc(nm) + '">'
+        + ' title="' + esc(displayItemName(it)) + '">'
         + '<div class="classic-icon-box">' + cellIconHtml(it, nm, meta)
         + badge
         + (corner ? '<span class="classic-icon-corner-value ' + (en > 0 ? 'is-enhance' : 'is-count') + '">' + esc(corner) + '</span>' : '')

@@ -1672,3 +1672,58 @@ body.wb-mode #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold {
 
 /* 合併日誌後不再顯示舊世界頻道釘選列，避免橫屏佔高把輸入列推出視口 */
 body.wb-mode #game-screen:has(#wb-world) #combat-log-panel #sys-log-pins { display: none !important; }
+
+/* v4.1：手機橫屏狀態卡壓縮（避免 112px dock 裁切 Lv/金幣/名字）＋輔助字級微調 */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status {
+        padding: 4px 5px !important;
+        gap: 5px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-portrait-wrap {
+        flex: 0 0 42px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-main {
+        gap: 2px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls { font-size: 10px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-name { font-size: 12px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-gold { font-size: 10px !important; gap: 2px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-gold img { width: 12px !important; height: 12px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status .wbs-stats {
+        flex-wrap: wrap !important;
+        gap: 1px 3px !important;
+        max-height: 28px !important;
+        font-size: 9px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status .wbs-stat {
+        padding: 0 3px !important;
+        font-size: 9px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status .wbs-stat strong { font-size: 9.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status #wb-health,
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status #wb-weight { font-size: 9px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status :is(#wb-food, #wb-law) { display: none !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row {
+        flex-direction: row !important;
+        gap: 3px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row > .compact-vital-bar {
+        height: 17px !important;
+        flex: 1 1 0 !important;
+        width: auto !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text {
+        font-size: 8.5px !important;
+        line-height: 17px !important;
+        letter-spacing: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar { height: 12px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text {
+        font-size: 8.5px !important;
+        line-height: 12px !important;
+        padding-left: 4px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel .logtab-btn { font-size: 10px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #combat-filter-pills .cf-pill { font-size: 10px !important; padding: 1px 4px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn { font-size: 10px !important; }
+}

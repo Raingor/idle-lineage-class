@@ -1957,25 +1957,32 @@ function logSys(msg, rare) {
 // 🗂️ v3.6.50 戰鬥／系統日誌合併於同一視窗：標題列分頁鈕切換（過濾 pill 只在戰鬥分頁顯示）。
 let _logTab = 'combat';
 function switchLogTab(tab) {
-    _logTab = (tab === 'sys') ? 'sys' : 'combat';
-    let onSys = (_logTab === 'sys');
+    const unifiedWorld = !!document.getElementById('logtab-btn-world');
+    _logTab = (tab === 'sys') ? 'sys' : ((tab === 'world' && unifiedWorld) ? 'world' : 'combat');
+    let onSys = (_logTab === 'sys'), onWorld = (_logTab === 'world'), onCombat = (_logTab === 'combat');
     let cl = document.getElementById('combat-log'), sl = document.getElementById('sys-log');
-    if (cl) cl.classList.toggle('hidden', onSys);
+    let wl = document.getElementById('world-log');
+    if (cl) cl.classList.toggle('hidden', !onCombat);
     if (sl) sl.classList.toggle('hidden', !onSys);
-    let bc = document.getElementById('logtab-btn-combat'), bs = document.getElementById('logtab-btn-sys');
-    if (bc) bc.classList.toggle('logtab-on', !onSys);
+    if (unifiedWorld && wl) wl.classList.toggle('hidden', !onWorld);
+    let bc = document.getElementById('logtab-btn-combat'), bs = document.getElementById('logtab-btn-sys'), bw = document.getElementById('logtab-btn-world');
+    if (bc) bc.classList.toggle('logtab-on', onCombat);
     if (bs) bs.classList.toggle('logtab-on', onSys);
-    let pills = document.getElementById('combat-filter-pills'); if (pills) pills.classList.toggle('hidden', onSys);
+    if (bw) bw.classList.toggle('logtab-on', onWorld);
+    let pills = document.getElementById('combat-filter-pills'); if (pills) pills.classList.toggle('hidden', !onCombat);
     // 兩顆捲動鎖定提示各自只在自己的分頁出現（切走時先收起，避免浮在另一個日誌上）
-    let cu = document.getElementById('combat-log-unlock'); if (cu && onSys) cu.classList.add('hidden');
+    let cu = document.getElementById('combat-log-unlock'); if (cu && !onCombat) cu.classList.add('hidden');
     let su = document.getElementById('sys-log-unlock'); if (su && !onSys) su.classList.add('hidden');
+    let wu = document.getElementById('world-log-unlock'); if (wu && !onWorld) wu.classList.add('hidden');
     if (onSys) {
-        let d = document.getElementById('logtab-dot-sys'); if (d) { d.classList.add('hidden'); d.classList.remove('logtab-dot-legend', 'logtab-dot-relic'); }   // 進系統分頁＝已讀（連稀有度顏色一併清掉，下次才不會沿用舊色）
+        let d = document.getElementById('logtab-dot-sys'); if (d) { d.classList.add('hidden'); d.classList.remove('logtab-dot-legend', 'logtab-dot-relic'); }
         if (sl && !_sysLogLocked) sl.scrollTop = sl.scrollHeight;
         initSysLogLock();
+    } else if (onWorld) {
+        if (typeof initWorldLogLock === 'function') initWorldLogLock();
+        if (wl && !_worldLogLocked) wl.scrollTop = wl.scrollHeight;
     } else if (cl && !_combatLogLocked) cl.scrollTop = cl.scrollHeight;
 }
-
 // 🌐 v3.6.50 世界頻道：只放 NPC 對話（叫賣廣播／嗆聲／提問回覆），與系統日誌完全分流。
 let _worldLogLocked = false;
 const WORLD_LOG_MAX = 60;
@@ -1985,6 +1992,7 @@ function worldLogToBottom() {
     if (!el) return;
     _worldLogLocked = false;
     el.scrollTop = el.scrollHeight;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { el.scrollTop = el.scrollHeight; });
     let btn = document.getElementById('world-log-unlock'); if (btn) btn.classList.add('hidden');
 }
 function initWorldLogLock() {
@@ -2009,7 +2017,12 @@ function logWorld(msg, cls) {
     el.insertAdjacentHTML('beforeend', `<div class="log-entry ${cls || ''}">${msg}</div>`);
     let _max = _worldLogLocked ? WORLD_LOG_MAX_LOCKED : WORLD_LOG_MAX;
     while (el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
-    if (!_worldLogLocked) el.scrollTop = el.scrollHeight;
+    if (!_worldLogLocked) {
+        el.scrollTop = el.scrollHeight;
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () {
+            if (!_worldLogLocked) el.scrollTop = el.scrollHeight;
+        });
+    }
 }
 
 // 🔧 架構#4：calcStats 職責拆分 ——

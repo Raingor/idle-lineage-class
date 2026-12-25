@@ -1757,3 +1757,26 @@ body.wb-mode #game-screen:has(#wb-world) #combat-log-panel #sys-log-pins { displ
         line-height: 1.15 !important;
     }
 }
+
+/* v4.3：手機直向狀態卡名字獨占第二行，10–12 字長名不省略 */
+@media (max-width: 768px) and (orientation: portrait) {
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top {
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-ident { display: contents !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls { order: 1; flex: 0 0 auto; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-gold { order: 2; margin-left: auto; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-name {
+        order: 3;
+        flex: 1 0 100% !important;
+        width: 100% !important;
+        margin-top: 0 !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        white-space: nowrap !important;
+        font-size: 12px !important;
+        line-height: 1.15 !important;
+    }
+}

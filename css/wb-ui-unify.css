@@ -285,6 +285,25 @@ body.wb-mode #wb-name-row input {
     font-size: var(--wb-fs-m);
     letter-spacing: .04em;
 }
+body.wb-mode #wb-name-row #wb-name-random {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    background: var(--wb-field-bg);
+    border: 1px solid var(--wb-gold-line);
+    border-radius: var(--wb-radius);
+    color: var(--wb-ink-strong);
+    cursor: pointer;
+}
+body.wb-mode #wb-name-row #wb-name-random:hover,
+body.wb-mode #wb-name-row #wb-name-random:focus-visible { border-color: var(--wb-gold-bright); outline: none; }
+body.wb-mode #wb-name-row #wb-name-random svg { width: 18px; height: 18px; display: block; pointer-events: none; }
 body.wb-mode #wb-name-row.is-invalid {
     border-color: rgba(190, 92, 78, .9);
 }
@@ -680,7 +699,7 @@ body.wb-mode input[type=checkbox] {
         height: 42px;
     }
     body.wb-mode #wb-name-row input { height: 30px; }
-    body.wb-mode #creation-panel #wb-name-random { height: 30px; }
+    body.wb-mode #creation-panel #wb-name-random { height: 30px; width: 32px; }
 }
 body.wb-mode #load-action-panel button.hidden { display:none !important; }
 body.wb-mode #load-info-panel {
@@ -1226,8 +1245,9 @@ body.wb-mode #creation-panel #wb-name-row input {
 }
 body.wb-mode #creation-panel #wb-name-random {
     flex: 0 0 auto;
+    width: 40px;
     height: 40px;
-    padding: 0 10px;
+    padding: 0;
     background: var(--wb-field-bg);
     border: 1px solid var(--wb-gold-line);
     border-radius: var(--wb-radius);
@@ -1238,6 +1258,7 @@ body.wb-mode #creation-panel #wb-name-random {
     cursor: pointer;
 }
 body.wb-mode #creation-panel #wb-name-random:hover { border-color: var(--wb-gold-bright); }
+body.wb-mode #creation-panel #wb-name-random svg { width: 20px; height: 20px; display: block; pointer-events: none; }
 body.wb-mode #wb-rule,
 body.wb-mode #wb-name-msg {
     position: absolute;

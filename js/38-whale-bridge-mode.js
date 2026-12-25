@@ -305,7 +305,7 @@
       + '<div id="wb-pane-register" class="wb-auth-pane" hidden>'
       +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
       +   '<label for="wb-reg-password">密碼</label>'
-      +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 8 位（英數；符號限 _ 或 ? 等合規）">'
+      +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 8 位（限英文字母、數字、_、?）">'
       +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<label for="wb-reg-password2">確認密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'

@@ -1234,7 +1234,7 @@ function resetCreationSelection(){
 // 動畫只在前景影格就緒時前進，切換職業可立即看到畫面且不中斷。
 var _creationPreload = {
     imgs: Object.create(null), queued: Object.create(null), pending: [],
-    failed: Object.create(null), active: 0, max: 16, seq: 0,
+    activeJobs: Object.create(null), failed: Object.create(null), active: 0, max: 16, seq: 0,
     focusKey: 'none', warmStarted: false, eventsBound: false
 };
 function creationFrameUrl(key, n){ return `assets/start/${key}/${n}.png`; }
@@ -1253,14 +1253,17 @@ function _creationPreloadPump(){
         const job = _creationPreload.pending.splice(bestIdx, 1)[0];
         if(_creationPreload.imgs[job.url]) continue;
         const im = new Image();
+        job.im = im;
         _creationPreload.imgs[job.url] = im;
+        _creationPreload.activeJobs[job.url] = job;
         _creationPreload.active++;
         im.fetchPriority = (job.prio === 0 || job.key === _creationPreload.focusKey) ? 'high' : 'low';
-        im.onload = function(){ im._wbDone = true; _creationPreload.active--; _creationPreloadPump(); };
+        im.onload = function(){ im._wbDone = true; delete _creationPreload.activeJobs[job.url]; _creationPreload.active--; _creationPreloadPump(); };
         im.onerror = function(){
             im._wbError = true; im._wbDone = true;
             delete _creationPreload.imgs[job.url];
             delete _creationPreload.queued[job.url];
+            delete _creationPreload.activeJobs[job.url];
             _creationPreload.failed[job.url] = true;
             _creationPreload.active--;
             try { _wbImgRetryMark(job.url); } catch(e) {}
@@ -1273,6 +1276,25 @@ function _creationPreloadEnqueue(url, key, prio){
     if(!url || _creationPreload.queued[url]) return;
     _creationPreload.queued[url] = true;
     _creationPreload.pending.push({ url: url, key: key, prio: prio, seq: ++_creationPreload.seq });
+}
+function _creationPreloadFocus(key){
+    if(!key || key === 'none') return;
+    _creationPreload.focusKey = key;
+    // 切換職業時取消仍在飛的背景/舊職業預載（保留 prio 0 第一幀），立即釋放 HTTP/2 串流給新職業。
+    Object.keys(_creationPreload.activeJobs).forEach(function(url){
+        const job = _creationPreload.activeJobs[url];
+        if(!job || job.key === key || job.prio === 0) return;
+        const im = job.im;
+        delete _creationPreload.activeJobs[url];
+        delete _creationPreload.imgs[url];
+        delete _creationPreload.queued[url];
+        im.onload = im.onerror = null;
+        try { im.src = ''; } catch(e) {}
+        _creationPreload.active = Math.max(0, _creationPreload.active - 1);
+        _creationPreloadEnqueue(url, job.key, 2); // 之後仍可在背景補載
+    });
+    preloadCreationClassKey(key, 1);
+    _creationPreloadPump();
 }
 function preloadCreationClassKey(key, prio){
     if(!key || key === 'none') return;
@@ -1341,8 +1363,7 @@ function setCreationClassAnimation(c){
         return;
     }
     creationPreloadWarmup();
-    _creationPreload.focusKey = key;
-    preloadCreationClassKey(key, 1);
+    _creationPreloadFocus(key);
     const range = CREATION_CLASS_ANIM_FRAMES[key] || CREATION_CLASS_ANIM_FRAMES.prince;
     creationClassAnim = { key, frame: range[0], first: range[0], last: range[1], lastAt: 0, stepMs: 82, static: false };
     const img = document.getElementById('class-preview-img');

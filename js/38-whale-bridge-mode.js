@@ -949,6 +949,34 @@
   //   7868 (81256 修練場管理員)      = list.spr #7868 → 64=1222 → assets/npc/1222
   var WB_NPC_GFX_ALIAS = { 148: '51', 986: '727', 7868: '1222' };
 
+  // ── pilot 缺圖 NPC 外觀 fallback 白名單（C 提案 P1-b；資料在 js/45-wb-npc-fallback.js）──
+  // 只作用在 window.WB_NPC_FALLBACK.scope.internal_maps 列出的內部地圖，且只換外觀：
+  // 名牌/身份/對話/功能仍用 Whale 原名，該 gfx 依舊計入 WB.missingAssets（fallbackId）。
+  // 回退：enabled=false、刪條目，或移除 js/45-wb-npc-fallback.js 的載入。
+  function wbNpcFallbackFor(gfx, mapId) {
+    var fb = window.WB_NPC_FALLBACK;
+    if (!fb || fb.enabled !== true || !fb.entries || !fb.entries.length) return null;
+    var maps = (fb.scope && fb.scope.internal_maps) || [];
+    if (maps.indexOf(num(mapId)) < 0) return null;
+    for (var i = 0; i < fb.entries.length; i++) {
+      var en = fb.entries[i];
+      if (!en || num(en.gfx) !== num(gfx) || num(en.internal_map_id) !== num(mapId)) continue;
+      if (!en.fallbackKey) continue;
+      // collision_guard：同圖已有人用這個 fallback 外觀就不替（寧可顯示缺素材，不撞臉）。
+      var ents = WB.entities || {};
+      var taken = false;
+      Object.keys(ents).forEach(function (k) {
+        var o = ents[k];
+        if (!o || o.kind !== 'npc' || num(o.id) === num(en.npc_id)) return;
+        var og = num(o.templateGfx || o.gfx);
+        if (og === num(en.fallbackKey) || WB_NPC_GFX_ALIAS[og] === String(en.fallbackKey)) taken = true;
+      });
+      if (taken) continue;
+      return en;
+    }
+    return null;
+  }
+
   function layoutWorld() {
     var world = $('wb-world');
     if (!world) return;
@@ -1018,6 +1046,8 @@
       reason: desc.reason || 'missing_asset',
       path: desc.path || null
     };
+    if (desc.fallbackId) rec.fallbackId = desc.fallbackId;
+    if (desc.fallbackSource) rec.fallbackSource = desc.fallbackSource;
     var key = [rec.kind, rec.name, rec.gfx, rec.path].join('|');
     for (var i = 0; i < WB.missingAssets.length; i++) { if (WB.missingAssets[i]._key === key) return; }
     rec._key = key;
@@ -1066,6 +1096,14 @@
       var key = alias || String(gfx);
       var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
       if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
+      // 缺圖時才查 pilot 白名單（外觀暂代；仍計入 missingAssets，不會冒充原圖）。
+      var fbEnt = wbNpcFallbackFor(gfx, WB.mapId);
+      var fbSpr = fbEnt ? ((typeof NPC_SPR !== 'undefined' && NPC_SPR[String(fbEnt.fallbackKey)]) || null) : null;
+      if (fbEnt && fbSpr) {
+        return { type: 'npc', gfx: gfx, key: String(fbEnt.fallbackKey), alias: alias, fallback: true,
+          fallbackId: fbEnt.fallbackId, fallbackSource: fbEnt.source || '', name: entityLabel(e),
+          short: 'fallback→' + fbEnt.fallbackKey + '（缺原圖）' };
+      }
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: '素材未提供' };
     }
     if (e.kind === 'player') {
@@ -1237,6 +1275,11 @@
     // Remote tokens have their classes rebuilt on world updates below.
     el.classList.toggle('wb-class-sized', !!size);
     if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
+    // fallback 只是外觀暂代：原圖仍缺，所以要留 missing 記錄（帶 fallbackId）。
+    if (desc.type === 'npc' && desc.fallback) {
+      recordMissing(e, { reason: 'missing_npc_sprite', path: 'assets/npc/' + desc.gfx + '/idle_0.png',
+        fallbackId: desc.fallbackId, fallbackSource: desc.fallbackSource });
+    }
     if (desc.type === 'item') {
       if (body) {
         if (!desc.iconUrl) {
@@ -1903,6 +1946,7 @@
       if (nameEl) nameEl.textContent = entityLabel(e);
       var sub = '';
       if (desc.type === 'missing') sub = desc.short || '素材未提供';
+      else if (desc.type === 'npc' && desc.fallback) sub = desc.short || ('fallback→' + desc.key + '（缺原圖）');
       else if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
       else if (e.kind === 'item') sub = '×' + num(e.count);
       else if (e.kind === 'player') sub = '玩家';

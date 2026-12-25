@@ -917,9 +917,10 @@
       if (!WB_SCENES[k] && reg.scenes[k] && reg.scenes[k].bg) WB_SCENES[k] = reg.scenes[k];
     });
   })();
-  // 皮皮公開原生地形試點（mapping_version 3，js/46-wb-pipi-terrain-config.js，由
-  // L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）：這裡只註冊「這張圖有皮皮地形」
-  // 與名稱/bounds/鏡頭夾法；真正的繪製在 js/47-wb-pipi-terrain.js（讀本機 untracked 素材）。
+  // 皮皮公開原生地形（mapping_version 4：3 張 v3 試點 + 17 張 v4 batch1 小圖，
+  // js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）：
+  // 這裡只註冊「這張圖有皮皮地形」與名稱/bounds/鏡頭夾法；真正的繪製在 js/47-wb-pipi-terrain.js
+  // （讀本機 untracked 素材）。圖數完全由 config.maps 決定，不寫死任何 map id。
   // 回退：window.WB_PIPI_TERRAIN_DISABLED=true 或移除 index.html 的 47 那行 → 回到 v2 Classic
   // fallback 呈現（再移除 js/43-wb-map-fallback.js 就是 Whale 原生「尚未提供地圖」）。
   (function () {
@@ -930,7 +931,7 @@
       var e = reg.maps[k];
       if (!e) return;
       var cur = WB_SCENES[k];
-      // 版本規則：皮皮原生地形（binding_version 3）取代同圖的 v2 Classic fallback；
+      // 版本規則：皮皮原生地形（binding_version 3/4）取代同圖較低版的 fallback；
       // 2005 基準沒有 bindingVersion → 不動。
       if (cur && !(cur.bindingVersion && num(e.bindingVersion) > num(cur.bindingVersion))) return;
       var cell = num(e.blockCells), b = e.bounds;

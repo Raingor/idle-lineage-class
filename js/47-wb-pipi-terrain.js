@@ -1,5 +1,6 @@
 /*
- * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 3 試點（只作用 maps 53/63/72）。
+ * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 4（3 張 v3 試點 + 17 張 v4 batch1 小圖；
+ * 完全由 js/46 的設定驅動，新增圖只需要重跑 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py）。
  *
  * 資料來源：
  *   1) 綁定（js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）

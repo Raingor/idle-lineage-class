@@ -540,6 +540,8 @@
     if (main) main.classList.add('hidden');
     if (create) create.classList.add('hidden');
     if (load) load.classList.remove('hidden');
+    var enterBtn = $('load-btn-enter');
+    if (enterBtn) enterBtn.textContent = '開始遊戲';
     localizeLoadInfoLabels();
     _loadLastClickSlot = 0; _loadLastClickAt = 0;
     _loadPage = 0;
@@ -610,6 +612,8 @@
     if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '3.80C 伺服器尚未支援戰士角色（缺戰士職業資料）'; }
     var classicCtl = $('classic-mode-control');
     if (classicCtl) classicCtl.style.display = 'none';
+    var startBtn = $('btn-start');
+    if (startBtn) startBtn.textContent = '保存';
     ensureNameInput();
     updateCreateUI();
   }
@@ -659,26 +663,31 @@
     if (m) { m.textContent = text; m.classList.add('is-shown'); }
     if (row) row.classList.add('is-invalid');
   }
-  // 隨機名稱：2-8 字繁中或英文可讀名，不用外部庫、不與現有角色重名、不生成純數字。
+  // 隨機名稱：2-12 字繁中或英文可讀名，搭配安全 ASCII 特殊符號；不用外部庫、不與現有角色重名、不生成純數字。
   var WB_RAND_SURNAMES = '趙錢孫李周吳鄭王馮陳褚衛蔣沈韓楊朱秦尤許何呂施張孔曹嚴華金魏陶姜戚謝鄒喻柏水竇章雲蘇潘葛奚范彭郎魯韋昌馬苗鳳花方俞任袁柳酆鮑史唐費廉岑薛雷賀倪湯滕殷羅畢郝鄔安常樂于時傅皮卞齊';
   var WB_RAND_GIVEN = '子軒雨澤宇辰欣怡梓涵詩琪夢瑤思遠嘉豪俊傑浩然子墨一諾依婷語嫣若曦清歌星辰月影風行雲深雪落花開葉舞劍心';
   var WB_RAND_EN_ONSET = ['Ar', 'Bel', 'Cal', 'Dor', 'El', 'Fen', 'Gar', 'Hal', 'Il', 'Jor', 'Kel', 'Lor', 'Mar', 'Nor', 'Or', 'Per', 'Quil', 'Rin', 'Sel', 'Tor', 'Val', 'Wil', 'Zan'];
   var WB_RAND_EN_BODY = ['a', 'e', 'i', 'o', 'ia', 'io', 'ae', 'ea'];
   var WB_RAND_EN_END = ['dor', 'las', 'mir', 'neth', 'ric', 'son', 'thas', 'wen', 'ra', 'lo', 'na', 'vik', 'gar', 'moor', 'fell'];
+  var WB_RAND_SYMBOLS = ['_', '-', '~', '!', '@', '#', '.', '+', '*'];
   function randomCharName() {
     function pick(s) { return s.charAt(Math.floor(Math.random() * s.length)); }
     function pickA(a) { return a[Math.floor(Math.random() * a.length)]; }
     var taken = {};
     (WB.characters || []).forEach(function (c) { if (c && c.name) taken[String(c.name)] = true; });
-    for (var t = 0; t < 60; t++) {
+    for (var t = 0; t < 80; t++) {
       var name;
+      var sym = pickA(WB_RAND_SYMBOLS);
       if (Math.random() < 0.6) {
         name = pick(WB_RAND_SURNAMES) + pick(WB_RAND_GIVEN);
         if (Math.random() < 0.5) name += pick(WB_RAND_GIVEN);
+        if (Math.random() < 0.5) name = name.charAt(0) + sym + name.slice(1);
+        else name += sym;
       } else {
         name = pickA(WB_RAND_EN_ONSET) + pickA(WB_RAND_EN_BODY) + pickA(WB_RAND_EN_END);
+        name = (Math.random() < 0.5) ? sym + name : name + sym;
       }
-      if (name.length >= 2 && name.length <= 8 && !taken[name] && !/^\d+$/.test(name)) return name;
+      if (name.length >= 2 && name.length <= 12 && !taken[name] && !/^[0-9]+$/.test(name)) return name;
     }
     return '無名冒險者';
   }
@@ -757,7 +766,13 @@
         }
         var slot = WB.characters[idx].slot != null ? WB.characters[idx].slot : idx;
         currentSlot = slot + 1;
-        return enterWorld(slot, name).then(function () { creating = false; });
+        creating = false;
+        if (btn) btn.disabled = false;
+        // 建立角色即「保存」：回到角色列表並選取新角色，由玩家再點「開始遊戲」進入世界。
+        showWhaleLoadSelect();
+        _loadSelectedSlot = currentSlot;
+        renderLoadSelect();
+        return null;
       });
     });
   }

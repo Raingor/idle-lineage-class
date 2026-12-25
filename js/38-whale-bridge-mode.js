@@ -1183,7 +1183,7 @@
         var ce0 = WB_MANIFEST['assets/classanim/' + folder];
         if (!ce0) continue;
         var cbase0 = 'assets/classanim/' + encodeURIComponent(folder) + '/';
-        ['idle', 'walk'].forEach(function (a) {
+        ['walk'].forEach(function (a) {
           var p0 = desc.wpn + '_' + a + '_';
           var n0 = ce0[p0] || 0;
           if (n0) seqUrls(cbase0 + p0, n0).forEach(preloadUrl);
@@ -1475,6 +1475,7 @@
         }
       };
       img.onerror = function () { if (WB.scene) { WB.scene.loaded = false; WB.scene.error = 'scene_bg_load_failed'; } };
+      try { img.fetchPriority = 'high'; } catch (e) {}
       img.src = sc.bg;
     } else if (img.complete && img.naturalWidth > 0) {
       WB.scene.loaded = true;
@@ -1887,6 +1888,16 @@
         if (rt) delete WB_RT[id];
       }
     });
+    if (!WB_PORTRAIT_DRAWN) {
+      var simgP = document.querySelector('.wb-tok.wb-self img.wb-body');
+      if (simgP) {
+        if (simgP.complete && simgP.naturalWidth) drawStatusPortraitSource(simgP);
+        else if (!simgP._wbPortraitHooked) {
+          simgP._wbPortraitHooked = true;
+          simgP.addEventListener('load', function () { if (!WB_PORTRAIT_DRAWN) drawStatusPortraitSource(simgP); });
+        }
+      }
+    }
     renderMinimap();
   }
   function tokenPos(id) {
@@ -2005,41 +2016,53 @@
   }
   var WB_PORTRAIT_SEQ = 0;
   var WB_PORTRAIT_IMG = null;
+  var WB_PORTRAIT_DRAWN = false;
+  function drawStatusPortraitSource(im) {
+    var cv = $('wb-status-portrait-canvas');
+    if (!cv || !cv.getContext || !im || !im.naturalWidth) return false;
+    try {
+      var tmp = document.createElement('canvas');
+      tmp.width = im.naturalWidth; tmp.height = im.naturalHeight;
+      var tg = tmp.getContext('2d', { willReadFrequently: true });
+      tg.drawImage(im, 0, 0);
+      var d = tg.getImageData(0, 0, tmp.width, tmp.height).data;
+      var x0 = tmp.width, y0 = tmp.height, x1 = -1, y1 = -1;
+      for (var y = 0; y < tmp.height; y++) {
+        for (var x = 0; x < tmp.width; x++) {
+          if (d[(y * tmp.width + x) * 4 + 3] > 12) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      if (x1 < x0 || y1 < y0) return false;
+      var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      var g = cv.getContext('2d');
+      g.clearRect(0, 0, cv.width, cv.height);
+      var pad = 12;
+      var scale = Math.min((cv.width - pad * 2) / bw, (cv.height - pad * 2) / bh);
+      var dw = bw * scale, dh = bh * scale;
+      var dx = (cv.width - dw) / 2, dy = cv.height - pad - dh;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(im, x0, y0, bw, bh, dx, dy, dw, dh);
+      WB_PORTRAIT_DRAWN = true;
+      return true;
+    } catch (e) { return false; }
+  }
   function paintStatusPortrait(src) {
     var cv = $('wb-status-portrait-canvas');
     if (!cv || !cv.getContext) return;
     var mySeq = ++WB_PORTRAIT_SEQ;
-    // 保留 Image 參考：公網 RTT 較慢時若只存區域變數，未載完的 Image 可能被 GC，onload 永遠不觸發。
+    // 先用世界已載入的主角 idle 幀頂著，公網慢載時頭像不空白。
+    var simg = document.querySelector('.wb-tok.wb-self img.wb-body');
+    if (simg && simg.complete && simg.naturalWidth) drawStatusPortraitSource(simg);
+    // 保留 Image 參考並提高優先度：公網 RTT 較慢時若只存區域變數，未載完的 Image 可能被 GC。
     var im = new Image();
     WB_PORTRAIT_IMG = im;
+    try { im.fetchPriority = 'high'; } catch (e) {}
     im.onload = function () {
       if (mySeq !== WB_PORTRAIT_SEQ) return;
-      try {
-        var tmp = document.createElement('canvas');
-        tmp.width = im.naturalWidth; tmp.height = im.naturalHeight;
-        var tg = tmp.getContext('2d', { willReadFrequently: true });
-        tg.drawImage(im, 0, 0);
-        var d = tg.getImageData(0, 0, tmp.width, tmp.height).data;
-        var x0 = tmp.width, y0 = tmp.height, x1 = -1, y1 = -1;
-        for (var y = 0; y < tmp.height; y++) {
-          for (var x = 0; x < tmp.width; x++) {
-            if (d[(y * tmp.width + x) * 4 + 3] > 12) {
-              if (x < x0) x0 = x; if (x > x1) x1 = x;
-              if (y < y0) y0 = y; if (y > y1) y1 = y;
-            }
-          }
-        }
-        if (x1 < x0 || y1 < y0) { x0 = 0; y0 = 0; x1 = tmp.width - 1; y1 = tmp.height - 1; }
-        var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-        var g = cv.getContext('2d');
-        g.clearRect(0, 0, cv.width, cv.height);
-        var pad = 12;
-        var scale = Math.min((cv.width - pad * 2) / bw, (cv.height - pad * 2) / bh);
-        var dw = bw * scale, dh = bh * scale;
-        var dx = (cv.width - dw) / 2, dy = cv.height - pad - dh;
-        g.imageSmoothingEnabled = false;
-        g.drawImage(im, x0, y0, bw, bh, dx, dy, dw, dh);
-      } catch (e) {}
+      drawStatusPortraitSource(im);
     };
     im.src = src;
   }

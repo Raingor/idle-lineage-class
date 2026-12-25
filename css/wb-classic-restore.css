@@ -1727,3 +1727,33 @@ body.wb-mode #game-screen:has(#wb-world) #combat-log-panel #sys-log-pins { displ
     body.wb-mode #game-screen:has(#wb-world) #combat-filter-pills .cf-pill { font-size: 10px !important; padding: 1px 4px !important; }
     body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn { font-size: 10px !important; }
 }
+
+/* v4.2：橫屏狀態卡輔助字級 ≥10px、長名字完整顯示（名字獨占第二行） */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status .wbs-stat strong { font-size: 10px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status #wb-health,
+    body.wb-mode #game-screen:has(#wb-world) #wb-classic-status #wb-weight { font-size: 10px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text {
+        font-size: 10px !important;
+        line-height: 12px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top {
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-ident { display: contents !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls { order: 1; flex: 0 0 auto; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-gold { order: 2; margin-left: auto; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-name {
+        order: 3;
+        flex: 1 0 100% !important;
+        width: 100% !important;
+        margin-top: 0 !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        white-space: nowrap !important;
+        font-size: 12px !important;
+        line-height: 1.15 !important;
+    }
+}

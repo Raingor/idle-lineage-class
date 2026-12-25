@@ -824,23 +824,20 @@
     if ($('wb-world')) return;
     var header = document.querySelector('#map-view-panel > .panel-header');
     if (header) {
-      // Hide single-player-only header controls (they would drive local state).
-      ['btn-pandora-shortcut', 'btn-teleport', 'btn-return-town', 'btn-revive', 'btn-revive-inplace', 'map-category', 'map-select', 'pride-floor-indicator', 'merc-role-hint', 'siege-timer']
-        .forEach(function (id) { var e = $(id); if (e) e.style.display = 'none'; });
-      var title = header.querySelector('span');
-      if (title && !$('wb-title-tag')) {
-        var tag = document.createElement('span');
-        tag.id = 'wb-title-tag';
-        tag.className = 'text-sm font-normal';
-        tag.style.color = 'var(--wb-gold)';
-        tag.style.fontSize = '12px';
-        tag.style.whiteSpace = 'nowrap';
-        tag.textContent = '連線模式';
-        title.appendChild(tag);
-      }
-      // Hide the now-empty control cluster so the header stays compact on 390px.
-      var ctl = header.querySelector(':scope > div');
-      if (ctl) ctl.style.display = 'none';
+      // 冒險地圖條統一收成左上角資訊卡（對齊 Classic 左上角地圖卡布局）：地圖名＋座標＋模式＋可收合。
+      header.innerHTML = '<div id="wb-loc-card">'
+        + '<div class="wb-loc-top"><span class="wb-loc-eyebrow">冒險地圖</span><span id="wb-title-tag">連線模式</span>'
+        + '<button type="button" id="wb-loc-fold" aria-label="收合地圖資訊" aria-expanded="true">◀</button></div>'
+        + '<div class="wb-loc-name" id="status-alerts"></div>'
+        + '<div class="wb-loc-meta"><span id="wb-loc-coord">—</span><span id="siege-timer" class="hidden"></span></div>'
+        + '</div>';
+      var foldBtn = $('wb-loc-fold');
+      if (foldBtn) foldBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var collapsed = header.classList.toggle('wb-loc-collapsed');
+        foldBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        foldBtn.textContent = collapsed ? '▶' : '◀';
+      });
     }
     var town = $('town-view'); if (town) town.classList.add('hidden');
     var battle = $('battle-view');
@@ -861,6 +858,7 @@
     (battle || $('map-view-panel')).appendChild(world);
     world.addEventListener('click', onWorldClick);
     world.addEventListener('dblclick', onWorldDblClick);
+    setupUnifiedLog();
     if (typeof ResizeObserver !== 'undefined') {
       var ro = new ResizeObserver(function () { if (WB.inWorld) layoutWorld(); });
       var hdr = document.querySelector('#map-view-panel > .panel-header');
@@ -926,6 +924,8 @@
   var WB_PRELOAD = {};     // url -> 1
   var WB_NPC_META = {};    // npc sprite key -> { frames, shadowFrames, ready }
   var WB_ANIM_TIMER = null;
+  var WB_MINIMAP_ZOOM = 1;
+  var WB_PREDICTION = null;
   // Whale NPC gfx → existing class-3 sprite key. Only gfx whose Whale sprite
   // definition is byte-equal (or differs solely in 102.type) to the listed base
   // is aliased, and every alias points at art already in this repo — no new
@@ -1177,6 +1177,21 @@
         var f = framesFor(desc, a);
         if (f) { f.body.forEach(preloadUrl); if (f.shadow) f.shadow.forEach(preloadUrl); }
       });
+      // 預載全部 8 方向的 idle＋walk 幀，避免點擊轉向時才抓新方向影格而出現原地滑動／停格。
+      for (var di = 0; di < 8; di++) {
+        var folder = desc.avatar + CLASS_DIR_SUFFIX[di];
+        var ce0 = WB_MANIFEST['assets/classanim/' + folder];
+        if (!ce0) continue;
+        var cbase0 = 'assets/classanim/' + encodeURIComponent(folder) + '/';
+        ['idle', 'walk'].forEach(function (a) {
+          var p0 = desc.wpn + '_' + a + '_';
+          var n0 = ce0[p0] || 0;
+          if (n0) seqUrls(cbase0 + p0, n0).forEach(preloadUrl);
+          var s0 = desc.wpn + '_' + a + '_s_';
+          var sn0 = ce0[s0] || 0;
+          if (sn0) seqUrls(cbase0 + s0, sn0).forEach(preloadUrl);
+        });
+      }
     } else if (desc.type === 'npc') {
       var npcKey2 = desc.key || String(desc.gfx);
       var rec = ensureNpcMeta(npcKey2);
@@ -1334,7 +1349,7 @@
     // sequence through, then returns to the walk layer if the player is still moving. A walk
     // request from a movement event must not cut the action mid-sequence.
     if (action === 'walk' && !opts.force && rt.running && !rt.loop && (rt.action === 'attack' || rt.action === 'skill' || rt.action === 'hurt')) {
-      rt.walkUntil = Date.now() + 340;
+      rt.walkUntil = Date.now() + 520;
       return true;
     }
     // Continuous walking: same facing/walk sequence → just extend the walk window.
@@ -1352,7 +1367,7 @@
     rt.fps = WB_ANIM_FPS[action] || 8;
     rt.loop = (action === 'idle' || action === 'walk');
     rt.holdLast = (action === 'death');
-    rt.walkUntil = (action === 'walk') ? Date.now() + 340 : 0;
+    rt.walkUntil = (action === 'walk') ? Date.now() + 520 : 0;
     applyFrame(rt, 0);
     return true;
   }
@@ -1378,7 +1393,10 @@
       var dur = n / rt.fps * 1000;
       var elapsed = now - rt.started;
       if (rt.loop) {
-        if (rt.action === 'walk' && rt.walkUntil && now > rt.walkUntil) { startAnim(k, 'idle', { force: true }); return; }
+        if (rt.action === 'walk' && rt.walkUntil && now > rt.walkUntil) {
+          if (k === '__self__' && WB.moving) { rt.walkUntil = now + 360; }
+          else { startAnim(k, 'idle', { force: true }); return; }
+        }
         applyFrame(rt, Math.floor(elapsed / 1000 * rt.fps) % n);
       } else if (elapsed >= dur) {
         if (rt.holdLast) { applyFrame(rt, n - 1); rt.running = false; onDeathAnimDone(k, rt); }
@@ -1524,6 +1542,7 @@
     img.style.width = drawW.toFixed(2) + 'px';
     img.style.height = drawH.toFixed(2) + 'px';
     img.style.transform = 'translate(' + imgLeft.toFixed(2) + 'px,' + imgTop.toFixed(2) + 'px)';
+    renderMinimap();
   }
 
   // ── Whale walkability mirror (same data/semantics as L1JGO-Whale) ────────
@@ -1714,6 +1733,58 @@
     step();
   }
 
+  function renderMinimap() {
+    var cv = $('wb-minimap-canvas');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var cw = cv.width, ch = cv.height;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#18120c';
+    ctx.fillRect(0, 0, cw, ch);
+    var mt = $('wb-minimap-title'); if (mt) mt.textContent = sceneName(WB.mapId) || '小地圖';
+    var img = $('wb-scene-img');
+    var sr = WB.sceneRect || (WB._sceneAnchor ? sceneRectFor(WB._sceneAnchor) : null);
+    if (!img || !img.complete || !img.naturalWidth || !sr) {
+      ctx.fillStyle = '#cbb58c'; ctx.font = '18px sans-serif'; ctx.fillText('地圖載入中…', 18, ch / 2); return;
+    }
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var zoom = Math.max(1, Math.min(4, WB_MINIMAP_ZOOM || 1));
+    var viewW = sr.w / zoom;
+    var viewH = viewW * ch / cw;
+    if (viewH > sr.h) { viewH = sr.h; viewW = viewH * cw / ch; }
+    var px = num(WB.self.x), py = num(WB.self.y);
+    var vx0 = Math.max(sr.x0, Math.min(sr.x0 + sr.w - viewW, px - viewW / 2));
+    var vy0 = Math.max(sr.y0, Math.min(sr.y0 + sr.h - viewH, py - viewH / 2));
+    var sx0 = (vx0 - sr.x0) / sr.w * iw;
+    var sy0 = (vy0 - sr.y0) / sr.h * ih;
+    var sw = viewW / sr.w * iw, sh = viewH / sr.h * ih;
+    try {
+      ctx.drawImage(img, Math.max(0, sx0), Math.max(0, sy0), Math.min(iw - sx0, sw), Math.min(ih - sy0, sh), 0, 0, cw, ch);
+    } catch (e) {}
+    ctx.fillStyle = 'rgba(20,14,8,.14)'; ctx.fillRect(0, 0, cw, ch);
+    function mapPt(x, y) { return { x: (num(x) - vx0) / viewW * cw, y: (num(y) - vy0) / viewH * ch }; }
+    Object.keys(WB.entities).forEach(function (k) {
+      var e = WB.entities[k];
+      if (!e || e.x == null || e.y == null || String(e.id) === String(WB.self.id)) return;
+      var p = mapPt(e.x, e.y);
+      if (p.x < 0 || p.y < 0 || p.x > cw || p.y > ch) return;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, e.kind === 'item' ? 3 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = e.kind === 'item' ? '#8ee08e' : (e.kind === 'player' ? '#7cc4ff' : (e.isMonster ? '#ff8a6a' : '#ffd76a'));
+      ctx.fill();
+    });
+    var sp = mapPt(px, py);
+    var hh = num(WB.self.heading);
+    var dx = WB_WALK_DX[hh] || 0, dy = WB_WALK_DY[hh] || -1;
+    var ang = Math.atan2(dy, dx) + Math.PI / 2;
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(8, 10); ctx.lineTo(0, 6); ctx.lineTo(-8, 10); ctx.closePath();
+    ctx.fillStyle = '#e63946'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.restore();
+  }
   function renderWorld() {
     var host = $('wb-tokens');
     if (!host) return;
@@ -1816,6 +1887,7 @@
         if (rt) delete WB_RT[id];
       }
     });
+    renderMinimap();
   }
   function tokenPos(id) {
     if (String(id) === String(WB.self.id)) return posOf(WB.self);
@@ -1883,37 +1955,150 @@
     var f = $(fillId); if (f) f.style.width = pct + '%';
     setText(textId, cur + '/' + max + (unit || ''));
   }
+  function buildClassicStatusDom() {
+    var sp = $('status-panel'); if (!sp || $('wb-classic-status')) return;
+    sp.innerHTML = '<div id="wb-classic-status">'
+      + '<div id="wb-status-portrait-wrap"><canvas id="wb-status-portrait-canvas" width="180" height="240"></canvas><img id="wb-status-portrait" alt="" draggable="false" hidden></div>'
+      + '<div id="wb-status-main">'
+      +   '<div id="wb-status-top">'
+      +     '<div class="wbs-ident"><div class="wbs-lvcls"><span class="wbs-lv">Lv.<span id="st-lv">1</span></span> <span id="st-classname">職業</span></div>'
+      +       '<div class="wbs-name"><span id="st-class">—</span></div></div>'
+      +     '<div class="wbs-gold"><img src="assets/icons/items/%E9%87%91%E5%B9%A3.png" alt="" draggable="false"><span id="st-gold">0</span></div>'
+      +     '<span id="classic-badge" class="hidden"></span><span id="victory-badge" class="hidden"></span>'
+      +   '</div>'
+      +   '<div class="wbs-stats"><span class="wbs-stat"><span class="wbs-stat-label">AC</span><strong id="st-ac">10</strong></span>'
+      +     '<span class="wbs-stat"><span class="wbs-stat-label">MR</span><strong id="st-mr">0</strong></span>'
+      +     '<span id="wb-health"></span><span id="wb-food"></span><span id="wb-law"></span><span id="wb-weight"></span></div>'
+      +   '<div class="status-vitals-row">'
+      +     '<div class="bar-bg compact-vital-bar wbs-bar-hp" title="HP"><div id="bar-hp" class="bar-fill bg-red-600" style="width:100%"></div><div id="txt-hp" class="bar-text text-white">—</div></div>'
+      +     '<div class="bar-bg compact-vital-bar wbs-bar-mp" title="MP"><div id="bar-mp" class="bar-fill bg-blue-600" style="width:100%"></div><div id="txt-mp" class="bar-text text-white">—</div></div>'
+      +   '</div>'
+      +   '<div class="bar-bg status-exp-bar wbs-bar-exp" title="EXP"><div id="bar-exp" class="bar-fill bg-yellow-500" style="width:0%"></div><div id="txt-exp" class="bar-text font-normal">EXP —</div></div>'
+      + '</div></div>';
+    sp.classList.add('wb-classic-status-panel');
+    var pi = $('wb-status-portrait');
+    if (pi) pi.addEventListener('error', function () { pi.style.visibility = 'hidden'; });
+  }
+  function syncStatusPortrait(s) {
+    var sp = $('status-panel'); if (!sp) return;
+    var ct = num(s.classType);
+    var pair = CLASS_AVATAR[ct] || CLASS_AVATAR[1];
+    var sex = 0;
+    if (s.sex != null) sex = num(s.sex);
+    else {
+      for (var ci = 0; ci < (WB.characters || []).length; ci++) {
+        var c = WB.characters[ci];
+        if (c && c.name === s.name && c.sex != null) { sex = num(c.sex); break; }
+      }
+    }
+    var avatar = pair[sex ? 1 : 0] || pair[0];
+    var img = $('wb-status-portrait');
+    if (img && avatar) {
+      var wpn = CLASS_WPN[ct] || 'sword1';
+      var src = 'assets/classanim/' + encodeURIComponent(avatar + CLASS_DIR_SUFFIX[4]) + '/' + wpn + '_idle_0.png';
+      if (img.getAttribute('data-src') !== src) {
+        img.setAttribute('data-src', src);
+        paintStatusPortrait(src);
+      }
+    }
+    sp.style.backgroundImage = 'none';
+  }
+  var WB_PORTRAIT_SEQ = 0;
+  function paintStatusPortrait(src) {
+    var cv = $('wb-status-portrait-canvas');
+    if (!cv || !cv.getContext) return;
+    var mySeq = ++WB_PORTRAIT_SEQ;
+    var im = new Image();
+    im.onload = function () {
+      if (mySeq !== WB_PORTRAIT_SEQ) return;
+      try {
+        var tmp = document.createElement('canvas');
+        tmp.width = im.naturalWidth; tmp.height = im.naturalHeight;
+        var tg = tmp.getContext('2d', { willReadFrequently: true });
+        tg.drawImage(im, 0, 0);
+        var d = tg.getImageData(0, 0, tmp.width, tmp.height).data;
+        var x0 = tmp.width, y0 = tmp.height, x1 = -1, y1 = -1;
+        for (var y = 0; y < tmp.height; y++) {
+          for (var x = 0; x < tmp.width; x++) {
+            if (d[(y * tmp.width + x) * 4 + 3] > 12) {
+              if (x < x0) x0 = x; if (x > x1) x1 = x;
+              if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 < x0 || y1 < y0) { x0 = 0; y0 = 0; x1 = tmp.width - 1; y1 = tmp.height - 1; }
+        var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        var g = cv.getContext('2d');
+        g.clearRect(0, 0, cv.width, cv.height);
+        var pad = 12;
+        var scale = Math.min((cv.width - pad * 2) / bw, (cv.height - pad * 2) / bh);
+        var dw = bw * scale, dh = bh * scale;
+        var dx = (cv.width - dw) / 2, dy = cv.height - pad - dh;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(im, x0, y0, bw, bh, dx, dy, dw, dh);
+      } catch (e) {}
+    };
+    im.src = src;
+  }
+  function setupUnifiedLog() {
+    var logPanel = $('combat-log-panel'), sysPanel = $('syslog-panel');
+    if (!logPanel || !sysPanel) return;
+    if (!logPanel._wbUnified) {
+      logPanel._wbUnified = true;
+      var cl = $('combat-log');
+      var pins = $('sys-log-pins');
+      if (pins && cl) logPanel.insertBefore(pins, cl);
+      var wl = $('world-log'), wi = $('world-input-row'), wu = $('world-log-unlock');
+      if (wl) { logPanel.appendChild(wl); wl.classList.add('hidden'); }
+      if (wi) logPanel.appendChild(wi);
+      if (wu) logPanel.appendChild(wu);
+      sysPanel.style.display = 'none';
+      sysPanel.setAttribute('aria-hidden', 'true');
+      var bc = $('logtab-btn-combat'), bs = $('logtab-btn-sys');
+      if (bc) bc.textContent = '戰鬥';
+      if (bs) bs.innerHTML = '系統<span id="logtab-dot-sys" class="logtab-dot hidden"></span>';
+      if (!$('logtab-btn-world')) {
+        var bw = document.createElement('button');
+        bw.id = 'logtab-btn-world'; bw.type = 'button'; bw.className = 'logtab-btn'; bw.textContent = '世界';
+        bw.addEventListener('click', function () { switchLogTab('world'); });
+        if (bs && bs.parentNode) bs.parentNode.insertBefore(bw, bs.nextSibling);
+      }
+      if (typeof initWorldLogLock === 'function') initWorldLogLock();
+      if (typeof switchLogTab === 'function') switchLogTab('combat');
+    }
+    ensureMinimapPanel();
+    setupRightPanelExtras();
+  }
+  function setupRightPanelExtras() {
+    var cr = $('col-right'); if (!cr || $('wb-right-strip')) return;
+    var strip = document.createElement('div');
+    strip.id = 'wb-right-strip';
+    strip.innerHTML = '<div class="wb-rs-status"><span class="wb-rs-dot"></span><span id="wb-right-hunt-text">停止中</span></div>'
+      + '<button type="button" id="wb-right-autohunt">開始掛機</button>';
+    var bar = cr.querySelector(':scope > .tab-bar');
+    cr.insertBefore(strip, bar);
+    var b = $('wb-right-autohunt');
+    if (b) b.addEventListener('click', function () { toggleAutoHunt(); refreshAutoHuntUi(); });
+  }
+  function ensureMinimapPanel() {
+    var logRow = $('log-row'); if (!logRow || $('wb-minimap-panel')) return;
+    var d = document.createElement('div');
+    d.id = 'wb-minimap-panel';
+    d.className = 'panel';
+    d.innerHTML = '<div id="wb-minimap-head"><span id="wb-minimap-title">小地圖</span><span class="wb-minimap-tools">'
+      + '<button type="button" id="wb-minimap-out" aria-label="縮小地圖">−</button>'
+      + '<button type="button" id="wb-minimap-in" aria-label="放大地圖">＋</button></span></div>'
+      + '<div id="wb-minimap-stage"><canvas id="wb-minimap-canvas" width="360" height="280"></canvas></div>';
+    logRow.appendChild(d);
+    var zin = $('wb-minimap-in'), zout = $('wb-minimap-out');
+    if (zin) zin.addEventListener('click', function () { WB_MINIMAP_ZOOM = Math.max(1, Math.min(4, WB_MINIMAP_ZOOM * 1.35)); renderMinimap(); });
+    if (zout) zout.addEventListener('click', function () { WB_MINIMAP_ZOOM = Math.max(1, Math.min(4, WB_MINIMAP_ZOOM / 1.35)); renderMinimap(); });
+  }
   function renderHud() {
     var s = WB.self;
     // 保留原節點和事件，僅在聯機世界重新排列 HUD。
-    if ($('wb-world') && !$('wb-condition')) {
-      var wml = $('wb-map-label');
-      if (wml) { wml.style.display = ''; $('col-left').prepend(wml); }
-      // 經典版面：HP/MP 條保留在左下角色狀態框內（不搬到日誌列），背景圖依職業／性別還原。
-      var condition = document.createElement('div');
-      condition.id = 'wb-condition';
-      condition.innerHTML = '<span id="wb-health"></span><span id="wb-food"></span><span id="wb-law"></span><span id="wb-weight"></span>';
-      $('status-panel').querySelector('.status-compact-body').appendChild(condition);
-    }
-    (function syncStatusBg() {
-      var sp = $('status-panel'); if (!sp) return;
-      var ct = num(s.classType);
-      var pair = CLASS_AVATAR[ct] || CLASS_AVATAR[1];
-      var sex = 0;
-      if (s.sex != null) sex = num(s.sex);
-      else {
-        for (var ci = 0; ci < (WB.characters || []).length; ci++) {
-          var c = WB.characters[ci];
-          if (c && c.name === s.name && c.sex != null) { sex = num(c.sex); break; }
-        }
-      }
-      var avatar = pair[sex ? 1 : 0] || pair[0];
-      if (avatar) {
-        var bg = "url('assets/character/" + encodeURIComponent(avatar) + ".png')";
-        if (sp.style.backgroundImage.indexOf(encodeURIComponent(avatar)) < 0) sp.style.backgroundImage = bg;
-        sp.classList.add('bg-top');
-      }
-    })();
+    if ($('wb-world') && !$('wb-classic-status')) buildClassicStatusDom();
+    syncStatusPortrait(s);
     setText('wb-health', '體力 ' + (s.maxHp > 0 && s.hp != null ? Math.round(s.hp * 100 / s.maxHp) + '%' : '—'));
     setText('wb-food', '飽食 ' + (s.food != null ? s.food : '—'));
     setText('wb-law', '善惡 ' + (s.lawful != null ? s.lawful : '—'));
@@ -1944,6 +2129,8 @@
       ml.textContent = _place;
       ml.title = 'mapId ' + WB.mapId + ' · 座標 ' + _pos;
     }
+    var locCoord = $('wb-loc-coord');
+    if (locCoord) locCoord.textContent = (s.x != null ? s.x : '?') + ', ' + (s.y != null ? s.y : '?');
     var _pl = $('wb-pos-label'); if (_pl) _pl.style.display = 'none';
     var cb = $('classic-badge'); if (cb) cb.classList.add('hidden');
     var vb = $('victory-badge'); if (vb) vb.classList.add('hidden');
@@ -2026,14 +2213,18 @@
     return '狩獵中 · 出手 ' + (ah.hits || 0) + ' 次 · 擊殺 ' + (ah.kills || 0) + ' · 目標 ' + (WB.targetUid != null ? nameOf(WB.targetUid) : '搜尋中');
   }
   function refreshAutoHuntUi() {
+    var on = !!(WB.autoHunt && WB.autoHunt.on);
     var st = $('wb-autohunt-status');
     if (st) st.textContent = autoHuntStatusText();
     var btn = $('wb-btn-autohunt');
     if (btn) {
-      var on = !!(WB.autoHunt && WB.autoHunt.on);
       btn.textContent = on ? '停止掛機' : '開始掛機';
       btn.className = on ? 'wb-red' : 'wb-gold';
     }
+    var rb = $('wb-right-autohunt'), rt = $('wb-right-hunt-text'), rs = $('wb-right-strip');
+    if (rb) rb.textContent = on ? '停止掛機' : '開始掛機';
+    if (rt) rt.textContent = on ? ('掛機中 · 擊殺 ' + ((WB.autoHunt && WB.autoHunt.kills) || 0)) : '安全區休息中';
+    if (rs) rs.classList.toggle('is-hunting', on);
   }
   function stopAutoHunt(reason) {
     var ah = WB.autoHunt;
@@ -2203,6 +2394,60 @@
     renderTargetBar();
     if (changed) logSysSafe('已選取目標：' + esc(nameOf(id)));
   }
+  function expandWalkWaypoints(sx, sy, waypoints) {
+    var pts = [], cx = sx, cy = sy;
+    for (var wi = 0; wi < waypoints.length; wi++) {
+      var wp = waypoints[wi], guard = 0;
+      while ((cx !== wp.x || cy !== wp.y) && guard++ < 200) {
+        var dx = wp.x > cx ? 1 : (wp.x < cx ? -1 : 0);
+        var dy = wp.y > cy ? 1 : (wp.y < cy ? -1 : 0);
+        var nx = cx + dx, ny = cy + dy;
+        var h = walkDirBetween(cx, cy, nx, ny);
+        cx = nx; cy = ny;
+        pts.push({ x: nx, y: ny, heading: h });
+      }
+    }
+    return pts;
+  }
+  // 點擊後立即顯示走路位移：用同一條已以 Whale 通行位元驗證的路徑、每格 200ms（貼近 bridge
+  // C_MOVE 210ms 節奏）推進本地預測；真正封包仍由 movePathStep → whale-bridge → Whale 發送，
+  // 任何一步被 Whale 拒絕（rejected）或校正時立刻停預測並貼回權威座標；RPC 完成時一律採用
+  // res.character 最終權威座標。此為即時回饋，不替代 Whale 權威結果。
+  function stopMovePrediction() {
+    var p = WB_PREDICTION;
+    if (!p) return;
+    if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+    p.finished = true;
+    WB_PREDICTION = null;
+  }
+  function startMovePrediction(waypoints) {
+    stopMovePrediction();
+    var wm = getWalkMap(WB.mapId);
+    if (!wm) return;
+    var pts = expandWalkWaypoints(num(WB.self.x), num(WB.self.y), waypoints);
+    if (!pts.length) return;
+    var pred = { pts: pts, i: 0, timer: null, finished: false };
+    WB_PREDICTION = pred;
+    function stepPrediction() {
+      if (WB_PREDICTION !== pred || pred.finished) return;
+      if (pred.i >= pred.pts.length) { pred.finished = true; pred.timer = null; return; }
+      var st = pred.pts[pred.i++];
+      WB.self.x = st.x; WB.self.y = st.y;
+      if (st.heading != null) WB.self.heading = st.heading;
+      if (WB.inWorld) {
+        var rt = WB_RT['__self__'];
+        if (rt) {
+          startAnim('__self__', 'walk', { force: false });
+          if (rt.action === 'walk') rt.walkUntil = Date.now() + 900;
+        }
+        updateScenePan(); renderHud(); renderWorld();
+      }
+      if (pred.i < pred.pts.length) pred.timer = setTimeout(stepPrediction, 200);
+      else { pred.finished = true; pred.timer = null; }
+    }
+    // 第一個預測步 30ms 內開始，消除 400ms+ 公網 RTT 造成的「點了不動」感。
+    pred.timer = setTimeout(stepPrediction, 30);
+  }
   function doMoveTo(tx, ty) {
     if (WB.moving) { logSysSafe('移動中，請稍候…'); return; }
     var wm = getWalkMap(WB.mapId);
@@ -2222,6 +2467,19 @@
     }
     WB.moving = true;
     WB._moveSteps = 0;
+    // 立即面向第一段並開始走路影格，不必等 Whale/網路的第一次 selfMove 回包才看到反應；
+    // 實際位移仍以 selfMove／Whale 權威回包為準，若被拒絕會由 stopSelfWalk 校正回 idle。
+    var firstWp = waypoints[0];
+    var startH = walkDirBetween(num(WB.self.x), num(WB.self.y), firstWp.x, firstWp.y);
+    if (startH >= 0) {
+      WB.self.heading = startH;
+      var srt = WB_RT['__self__'];
+      if (srt) {
+        startAnim('__self__', 'walk', { force: true });
+        if (srt.action === 'walk') srt.walkUntil = Math.max(srt.walkUntil || 0, Date.now() + 900);
+      }
+    }
+    startMovePrediction(waypoints);
     movePathStep(waypoints, 0);
   }
   function movePathStep(waypoints, idx) {
@@ -2232,23 +2490,32 @@
     if (getWalkMap(WB.mapId) && steps > 0) opts.maxSteps = Math.min(120, steps + 2);
     rpc('moveTo', opts).then(function (res) {
       if (!res.ok) {
+        stopMovePrediction();
         WB.moving = false; trimSelfWalk(125);
         logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試</span>');
         return;
       }
+      WB._moveSteps = (WB._moveSteps || 0) + num(res.steps);
+      if (res.rejected || res.teleported) {
+        stopMovePrediction();
+        if (res.character) {
+          WB.self.x = res.character.x; WB.self.y = res.character.y;
+          if (res.character.heading != null) WB.self.heading = res.character.heading;
+        }
+        WB.moving = false; trimSelfWalk(125);
+        updateScenePan(); renderHud(); renderWorld();
+        logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.rejected ? ' · 伺服器校正了位置' : '') + (res.teleported ? ' · 已傳送' : ''));
+        return;
+      }
+      // 預測進行中或已到預測終點：先不把畫面貼回落後的權威中途座標，等最後一段 RPC 完成才對齊最終座標。
+      if (idx + 1 < waypoints.length) { movePathStep(waypoints, idx + 1); return; }
+      stopMovePrediction();
       if (res.character) {
         WB.self.x = res.character.x; WB.self.y = res.character.y;
         if (res.character.heading != null) WB.self.heading = res.character.heading;
       }
-      WB._moveSteps = (WB._moveSteps || 0) + num(res.steps);
-      updateScenePan(); renderHud(); renderWorld();
-      if (res.rejected || res.teleported) {
-        WB.moving = false; trimSelfWalk(125);
-        logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.rejected ? ' · 伺服器校正了位置' : '') + (res.teleported ? ' · 已傳送' : ''));
-        return;
-      }
-      if (idx + 1 < waypoints.length) { movePathStep(waypoints, idx + 1); return; }
       WB.moving = false; trimSelfWalk(125);
+      updateScenePan(); renderHud(); renderWorld();
       logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.reached ? ' · 已到達' : ''));
     });
   }
@@ -2465,6 +2732,7 @@
   }
 
   function leaveToLogin() {
+    stopMovePrediction();
     stopAutoHunt('登出');
     rpc('logout', {}).then(function (res) {
       WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
@@ -2536,6 +2804,11 @@
         var prevEntHeading = existed ? WB.entities[k].heading : null;
         WB.entities[k] = Object.assign(WB.entities[k] || {}, d);
         if (String(d.id) === String(WB.self.id)) {
+          if (WB_PREDICTION && d.x != null && d.y != null) {
+            // 橋接層只在 Whale 拒絕/校正當步時送 self entity；立刻放弃預測並貼回權威座標。
+            stopMovePrediction();
+            stopSelfWalk(true);
+          }
           if (d.x != null) WB.self.x = d.x;
           if (d.y != null) WB.self.y = d.y;
           if (d.heading != null) WB.self.heading = d.heading;
@@ -2585,6 +2858,11 @@
       }
       case 'selfMove': {
         if (!WB.inWorld) break;
+        if (WB_PREDICTION && !d.rejected && !d.teleported) {
+          // 本地預測已在前方帶隊；保留預測畫面，等 RPC 完成以最終權威座標對齊。
+          break;
+        }
+        if (WB_PREDICTION) stopMovePrediction();
         WB.self.x = d.x; WB.self.y = d.y;
         if (d.rejected || d.teleported) {
           // Whale rejected the step (S_OwnCharPack correction) or teleported us: the position and
@@ -2838,6 +3116,13 @@
     // 介面統一樣式（css/wb-ui-unify.css）全部掛在 body.wb-mode 下，單機模式不受影響。
     document.body.classList.add('wb-mode');
     installStyles();
+    var whClose = $('warehouse-window-close');
+    if (whClose && whClose.textContent.trim() === 'Close') {
+      whClose.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      whClose.setAttribute('aria-label', '關閉');
+      whClose.title = '關閉';
+      whClose.classList.add('wb-icon-close');
+    }
     installHooks();
     window.loadBackToMenu = leaveToLogin;
     mountLoginCard();

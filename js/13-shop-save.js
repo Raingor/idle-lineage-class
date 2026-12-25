@@ -1317,12 +1317,15 @@ function creationPreloadWarmup(){
         const range = CREATION_CLASS_ANIM_FRAMES[key];
         _creationPreloadEnqueue(creationFrameUrl(key, range[0]), key, 0);
     });
-    // 2) 各職業預載前 12 幀暖機緩衝（背景）；選中/hover 的職業會由 focus 優先補齊全部影格
-    Object.keys(CREATION_CLASS_ANIM_FRAMES).forEach(function(key){
-        const range = CREATION_CLASS_ANIM_FRAMES[key];
-        const end = Math.min(range[1], range[0] + 11);
-        for(let n = range[0]; n <= end; n++) _creationPreloadEnqueue(creationFrameUrl(key, n), key, 2);
-    });
+    // 2) 各職業前 12 幀暖機緩衝（背景）；以輪流方式排隊，確保每個職業都先拿到開頭幾幀
+    const preloadKeys = Object.keys(CREATION_CLASS_ANIM_FRAMES);
+    for(let off = 0; off < 12; off++){
+        preloadKeys.forEach(function(key){
+            const range = CREATION_CLASS_ANIM_FRAMES[key];
+            const n = range[0] + off;
+            if(n <= range[1]) _creationPreloadEnqueue(creationFrameUrl(key, n), key, 2);
+        });
+    }
     if(!_creationPreload.eventsBound){
         _creationPreload.eventsBound = true;
         document.querySelectorAll('#creation-class-list .creation-class-btn').forEach(function(btn){

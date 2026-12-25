@@ -305,7 +305,7 @@
       + '<div id="wb-pane-register" class="wb-auth-pane" hidden>'
       +   '<label for="wb-reg-account">帳號</label><input id="wb-reg-account" type="text" autocomplete="username" maxlength="32" placeholder="3–32 字，英數">'
       +   '<label for="wb-reg-password">密碼</label>'
-      +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 4 字">'
+      +   '<div class="wb-pw-wrap"><input id="wb-reg-password" type="password" autocomplete="new-password" maxlength="64" placeholder="至少 8 位（英數；符號限 _ 或 ? 等合規）">'
       +     '<button type="button" class="wb-eye" id="wb-eye-reg" aria-label="顯示密碼" aria-pressed="false"></button></div>'
       +   '<label for="wb-reg-password2">確認密碼</label>'
       +   '<div class="wb-pw-wrap"><input id="wb-reg-password2" type="password" autocomplete="new-password" maxlength="64">'
@@ -445,6 +445,14 @@
     });
   }
 
+  // 密碼規則（P 批）：最少 8 位；特殊符號只允許底線 _ 或問號 ?（其餘英數）
+  var PASSWORD_SAFE_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_?';
+  function isAllowedPassword(pw) {
+    if (typeof pw !== 'string' || pw.length < 8 || pw.length > 64) return false;
+    for (var i = 0; i < pw.length; i++) if (PASSWORD_SAFE_CHARS.indexOf(pw.charAt(i)) < 0) return false;
+    return true;
+  }
+
   // ── Register ────────────────────────────────────────────────────────────
   // L1JGO-Whale 沒有獨立註冊封包：只有 C_OPCODE_LOGIN(119)，且 config
   // auto_create_accounts = true → 帳號不存在時 Whale 自己 INSERT。因此註冊分頁
@@ -462,8 +470,9 @@
     if (account.length > 32) { setText('wb-reg-err', '帳號最多 32 個字'); $('wb-reg-account').focus(); return; }
     if (!/^[A-Za-z0-9_]+$/.test(account)) { setText('wb-reg-err', '帳號只能使用英文字母、數字與底線'); $('wb-reg-account').focus(); return; }
     if (!password) { setText('wb-reg-err', '請輸入密碼'); $('wb-reg-password').focus(); return; }
-    if (password.length < 4) { setText('wb-reg-err', '密碼至少 4 個字'); $('wb-reg-password').focus(); return; }
+    if (password.length < 8) { setText('wb-reg-err', '密碼最少 8 位'); $('wb-reg-password').focus(); return; }
     if (password.length > 64) { setText('wb-reg-err', '密碼最多 64 個字'); $('wb-reg-password').focus(); return; }
+    if (!isAllowedPassword(password)) { setText('wb-reg-err', '密碼只能使用大小寫英文字母、數字、底線 _ 或問號 ?'); $('wb-reg-password').focus(); return; }
     if (password !== password2) { setText('wb-reg-err', '兩次輸入的密碼不一致'); $('wb-reg-password2').focus(); return; }
 
     registering = true;
@@ -477,6 +486,9 @@
         else if (res.error === 'account_already_online') msg = '此帳號正在線上，請先登出再試。';
         else if (res.error === 'account_required') msg = '請輸入帳號';
         else if (res.error === 'password_required') msg = '請輸入密碼';
+        else if (res.error === 'password_too_short') msg = '密碼最少 8 位';
+        else if (res.error === 'password_too_long') msg = '密碼最多 64 個字';
+        else if (res.error === 'password_invalid_chars') msg = '密碼只能使用大小寫英文字母、數字、底線 _ 或問號 ?';
         else if (res.error === 'whale_unreachable') msg = '無法連線到 伺服器，請稍後再試。';
         else msg = '註冊失敗，請稍後再試。';
         setText('wb-reg-err', msg);

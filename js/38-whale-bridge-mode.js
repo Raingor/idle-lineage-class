@@ -2004,11 +2004,14 @@
     sp.style.backgroundImage = 'none';
   }
   var WB_PORTRAIT_SEQ = 0;
+  var WB_PORTRAIT_IMG = null;
   function paintStatusPortrait(src) {
     var cv = $('wb-status-portrait-canvas');
     if (!cv || !cv.getContext) return;
     var mySeq = ++WB_PORTRAIT_SEQ;
+    // 保留 Image 參考：公網 RTT 較慢時若只存區域變數，未載完的 Image 可能被 GC，onload 永遠不觸發。
     var im = new Image();
+    WB_PORTRAIT_IMG = im;
     im.onload = function () {
       if (mySeq !== WB_PORTRAIT_SEQ) return;
       try {

@@ -192,6 +192,14 @@
       '.wb-tok.wb-item{color:#bbf7d0;}',
       '.wb-tok.wb-player{color:#93c5fd;}',
       '.wb-tok.wb-object{color:#94a3b8;}',
+      // Monster packs for the map-2005 monsters ship no walk frames, so a step's visible motion
+      // is the token crossing one tile: --wb-mob-step is that entity's Whale step cadence
+      // (set from noteMobStep) and falls back to the 210 ms the token has always used.
+      '.wb-tok.wb-mob{transition:left var(--wb-mob-step,210ms) linear,top var(--wb-mob-step,210ms) linear;}',
+      // removeEntity / entity pair (return-to-spawn): fade out, then fade back in.
+      '.wb-tok.wb-tok-leave{opacity:0!important;transition:opacity .18s linear,left var(--wb-mob-step,210ms) linear,top var(--wb-mob-step,210ms) linear;pointer-events:none;}',
+      '.wb-tok.wb-tok-enter{animation:wbTokEnter .22s ease-out;}',
+      '@keyframes wbTokEnter{from{opacity:0}to{opacity:1}}',
       '.wb-tok.wb-target .wb-spr img.wb-body{filter:drop-shadow(0 0 5px #fbbf24) drop-shadow(0 2px 2px rgba(0,0,0,.5));}',
       '.wb-tok.wb-dead{opacity:.32;filter:grayscale(1);}',
       '.wb-tok.wb-dying{opacity:1;filter:none;pointer-events:none;}',
@@ -921,6 +929,18 @@
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
   var WB_RT = {};          // entity key -> animation runtime
+  // Monster step cadence learned from Whale's own `move` events: Whale sends exactly one `move`
+  // per grid step and the step is tick-quantised (V1 measured 600 / 800 / 1200 ms for the
+  // map-2005 monsters). Presentation only — the number is never predicted, only the gap between
+  // two moves that already arrived, and a gap that looks like a pause is not adopted.
+  var WB_MOB_STEP = {};    // entity key -> { at: time of the last move, gaps: recent gaps, stepMs: median }
+  var WB_STEP_MIN_MS = 300, WB_STEP_MAX_MS = 1500;
+  var WB_STEP_SAMPLES = 5; // a single missed beat (one 1200 ms pause on a 600 ms monster) must not retune it
+  // One 60 ms animTick plus Whale event jitter: keeps the walk window from closing a frame
+  // before the next `move` of the same run arrives.
+  var WB_STEP_GRACE_MS = 80;
+  // V1: npcTeleportHome sends removeEntity and then entity at the spawn tile ~200 ms later.
+  var WB_TOK_LEAVE_MS = 200, WB_TOK_ENTER_MS = 240;
   var WB_PRELOAD = {};     // url -> 1
   var WB_NPC_META = {};    // npc sprite key -> { frames, shadowFrames, ready }
   var WB_ANIM_TIMER = null;
@@ -1201,6 +1221,41 @@
 
   // ── Sprite animation runtime ─────────────────────────────────────────────
   function rtKey(id) { return String(id) === String(WB.self.id) ? '__self__' : String(id); }
+  // Record the gap since this entity's previous `move` and return the adopted step cadence
+  // (median of the last few gaps that look like steps). 0 = not known yet.
+  function noteMobStep(id) {
+    var key = String(id), now = Date.now();
+    var c = WB_MOB_STEP[key];
+    if (!c) { WB_MOB_STEP[key] = { at: now, gaps: [], stepMs: 0 }; return 0; }
+    var dt = now - c.at;
+    c.at = now;
+    if (dt >= WB_STEP_MIN_MS && dt <= WB_STEP_MAX_MS) {
+      c.gaps.push(dt);
+      if (c.gaps.length > WB_STEP_SAMPLES) c.gaps.shift();
+      var sorted = c.gaps.slice().sort(function (a, b) { return a - b; });
+      c.stepMs = sorted[sorted.length >> 1];
+    }
+    return c.stepMs;
+  }
+  function mobStepMs(id) {
+    var c = WB_MOB_STEP[String(id)];
+    return (c && c.stepMs) ? c.stepMs : 0;
+  }
+  // Fade a token in when it (re)appears: Whale's return-to-spawn is removeEntity followed by
+  // entity at the spawn tile, so without this the monster blinks back. Presentation only —
+  // the tile is Whale's and no respawn delay is invented here.
+  function markTokenEnter(el) {
+    if (!el) return;
+    el._wbEnterUntil = Date.now() + WB_TOK_ENTER_MS;
+    el.classList.remove('wb-tok-enter');
+    void el.offsetWidth;                     // restart the fade-in on a reused token
+    el.classList.add('wb-tok-enter');
+  }
+  function dropToken(el) {
+    var id = el.getAttribute('data-entity-id');
+    if (el.parentNode) el.parentNode.removeChild(el);
+    if (id) { delete WB_RT[id]; delete WB_MOB_STEP[id]; }
+  }
   function initTokenInner(el, desc) {
     if (desc.type === 'item') {
       el.innerHTML = '<span class="wb-spr"><img class="wb-body wb-item-icon" alt="" draggable="false"></span><span class="wb-name"></span><span class="wb-sub"></span>';
@@ -1345,16 +1400,19 @@
       if (!f) return false;
     }
     if (!f.body || !f.body.length) return false;
+    // Monster walk window follows the cadence Whale reported for this entity (see noteMobStep);
+    // without a cadence the historical fixed window stays. Players never pass opts.walkMs.
+    var walkHold = opts.walkMs || 520;
     // A running one-shot action (attack / skill / hurt) keeps its frames: Classic plays the action
     // sequence through, then returns to the walk layer if the player is still moving. A walk
     // request from a movement event must not cut the action mid-sequence.
     if (action === 'walk' && !opts.force && rt.running && !rt.loop && (rt.action === 'attack' || rt.action === 'skill' || rt.action === 'hurt')) {
-      rt.walkUntil = Date.now() + 520;
+      rt.walkUntil = Date.now() + walkHold;
       return true;
     }
     // Continuous walking: same facing/walk sequence → just extend the walk window.
     if (action === 'walk' && rt.action === 'walk' && rt.running && rt.frames && rt.frames[0] === f.body[0]) {
-      rt.walkUntil = Date.now() + 340;
+      rt.walkUntil = Date.now() + (opts.walkMs || 340);
       return true;
     }
     rt.action = action;
@@ -1367,7 +1425,7 @@
     rt.fps = WB_ANIM_FPS[action] || 8;
     rt.loop = (action === 'idle' || action === 'walk');
     rt.holdLast = (action === 'death');
-    rt.walkUntil = (action === 'walk') ? Date.now() + 520 : 0;
+    rt.walkUntil = (action === 'walk') ? Date.now() + walkHold : 0;
     applyFrame(rt, 0);
     return true;
   }
@@ -1838,6 +1896,7 @@
         host.appendChild(el);
         initTokenInner(el, desc);
         initRt(k, el, desc, e);
+        markTokenEnter(el);
       } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx || rt.desc.key !== desc.key) {
         if (rt) delete WB_RT[k];
         el.innerHTML = '';
@@ -1854,10 +1913,28 @@
         else cls += ' wb-dead';
       }
       if (WB.targetUid != null && String(WB.targetUid) === k) cls += ' wb-target';
+      if (el._wbEnterUntil && el._wbEnterUntil > Date.now()) cls += ' wb-tok-enter';
       el.className = cls;
+      // The entity came back while its token was fading out (return-to-spawn): keep the same
+      // token and fade it back in instead of recreating it.
+      if (el._wbLeave) { clearTimeout(el._wbLeave); el._wbLeave = 0; markTokenEnter(el); }
       var p = posOf(e);
+      // Monster tokens cross one tile at the cadence Whale reported for this entity, so the
+      // sprite arrives just as the next `move` is due; every update still re-targets Whale's
+      // authoritative tile. A jump of more than one tile is a teleport / return to spawn, not a
+      // step, so it must not slide across the map.
+      if (kind === 'npc' && e.isMonster) {
+        var stepMs = mobStepMs(k);
+        if (stepMs && el._wbStepMs !== stepMs) { el._wbStepMs = stepMs; el.style.setProperty('--wb-mob-step', stepMs + 'ms'); }
+      }
+      var tilePx = (WB.cam && WB.cam.ts) || (WB.metrics && WB.metrics.ts) || 44;
+      // Chebyshev distance: a diagonal step is one tile (1,1), not √2 tiles.
+      var jumped = el._wbPos && (Math.abs(p.x - el._wbPos.x) > tilePx * 1.01 || Math.abs(p.y - el._wbPos.y) > tilePx * 1.01);
+      if (jumped) el.style.transitionDuration = '0ms';
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
+      if (jumped) { void el.offsetWidth; el.style.transitionDuration = ''; }
+      el._wbPos = { x: p.x, y: p.y };
       el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round((num(e.y) - num(WB.self.y)) * 10)));
       el.setAttribute('data-asset', desc.type);
       if (desc.type === 'missing') el.setAttribute('data-missing', '1'); else el.removeAttribute('data-missing');
@@ -1884,8 +1961,14 @@
       if (!seen[id]) {
         var rt = WB_RT[id];
         if (rt && rt.action === 'death' && (rt.running || rt.fading)) return; // let death frames finish
-        el.remove();
-        if (rt) delete WB_RT[id];
+        if (el._wbLeave) return;                                             // already fading out
+        if (!WB.inWorld) { dropToken(el); return; }
+        // Whale dropped the entity (V1: npcTeleportHome → removeEntity, then entity at the spawn
+        // tile ~200 ms later). Fade the token out instead of deleting it so the respawn reads as
+        // a transition rather than a flash; the timer drops it if the entity stays gone.
+        el.classList.add('wb-tok-leave');
+        el._wbLeave = setTimeout(function () { el._wbLeave = 0; dropToken(el); }, WB_TOK_LEAVE_MS);
+        return;
       }
     });
     if (!WB_PORTRAIT_DRAWN) {
@@ -2840,6 +2923,9 @@
           if (d.heading != null) WB.self.heading = d.heading;
           if (existed && d.heading != null && prevHeading !== d.heading) refreshSelfFacing();
           updateScenePan();
+          // self entity after a GM teleport / server correction: the coordinate label is part of
+          // the normal HUD (renderHud), which this branch used to skip (V1: HUD stayed stale).
+          if (WB.inWorld) renderHud();
         } else if (existed && WB.inWorld && d.heading != null && num(prevEntHeading) !== num(d.heading) && WB.entities[k].kind === 'player') {
           // [lineC] remote player re-sent with a new heading → re-face idle frames
           refreshRemoteFacing(d.id);
@@ -2865,7 +2951,15 @@
           WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
           if (WB.inWorld) { renderHud(); playAction(WB.self.id, 'walk'); updateScenePan(); }
         } else if (e && WB.inWorld) {
-          playAction(d.id, 'walk');
+          if (e.kind === 'npc' && e.isMonster) {
+            // One Whale `move` = one grid step; its gap to the previous step is this monster's
+            // cadence (walks the token across the tile, and the walk window when its pack has
+            // walk frames). Nothing is predicted: the target is always Whale's new tile.
+            var mobStep = noteMobStep(d.id);
+            playAction(d.id, 'walk', { walkMs: mobStep ? mobStep + WB_STEP_GRACE_MS : 0 });
+          } else {
+            playAction(d.id, 'walk');
+          }
         }
         if (WB.inWorld) renderWorld();
         break;

@@ -729,3 +729,18 @@
     body.wb-mode #creation-panel #wb-name-row input { height: 40px !important; }
     body.wb-mode #creation-panel #wb-name-row #wb-name-random { width: 44px !important; height: 44px !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   M4 修正（M3 獨立驗收 §5.1）：技能格被通用 44px 規則撐高，但外層 grid 列高
+   仍為固定百分比 → 每格下半被下一列空格覆蓋（格中心點擊不到自己）。
+   讓技能格列高也 ≥44px 且與格高一致；只手機寬度生效，桌面不變。
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) {
+    body.wb-mode #game-screen:has(#wb-world) .classic-skill-grid {
+        grid-auto-rows: minmax(44px, 1fr) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) .classic-skill-cell {
+        min-height: 44px !important;
+        height: auto !important;
+    }
+}

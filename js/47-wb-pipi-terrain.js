@@ -1,6 +1,12 @@
 /*
- * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 4（3 張 v3 試點 + 17 張 v4 batch1 小圖；
+ * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 8（v3 試點 3 + v4 batch1 17 +
+ * v5 batch2 13 + v6 batch3 39 + v7 batch4 8 + v8 batch5 6 = 86 圖；
  * 完全由 js/46 的設定驅動，新增圖只需要重跑 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py）。
+ *
+ * bounds 政策（js/46 的 boundsPolicy / renderBounds）：bounds 永遠是 Whale map_list bounds（走路/碰撞/邊界權威），
+ * renderBounds 是皮皮 map.json 自己的格網範圍；地形只畫在 renderBounds 内。
+ *   equal_to_map_bounds（v3–v7 + 304）、pipi_render_within_map_bounds（25/26/27）、
+ *   pipi_render_covers_map_bounds（303/450，皮皮多出的區域在 Whale 權威下不可走）。
  *
  * 資料來源：
  *   1) 綁定（js/46-wb-pipi-terrain-config.js，由 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）
@@ -37,6 +43,11 @@
 
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function cfgOf(mapId) { return CFG[String(mapId)] || null; }
+  // renderBounds：皮皮 map.json 自己的格網範圍（js/46 由綁定的 pipi_terrain.render_bounds 產生）。
+  // bounds 永遠是 Whale map_list bounds（伺服器走位/邊界權威）；兩者可能不同：
+  //   pipi_render_within_map_bounds（25/26/27 皮皮 ⊂ Whale）、pipi_render_covers_map_bounds（303/450 皮皮 ⊃ Whale）。
+  // 地形只畫在 renderBounds 内（沒 block 就不畫）；走路/碰撞/邊界仍然吃 Whale 的 bounds/WB_MAP_TILES。
+  function renderBoundsOf(cfg) { return cfg.renderBounds || cfg.bounds; }
   function disabled() { return window.WB_PIPI_TERRAIN_DISABLED === true; }
   // serverConfirms：只有「伺服器實際回報的綁定」與 js/46 這張圖的條目逐值一致才畫皮皮地形。
   // 綁定來自 L1JGO 的 S_MapID 尾端（bridge → selectCharacter.world.mapBinding / world 推播），
@@ -148,7 +159,7 @@
 
   // map.json 必須與綁定逐值相同（manifest binding）：bounds / blocks / id 不符就不畫。
   function verifyManifest(st, mj) {
-    var cfg = st.cfg, b = cfg.bounds;
+    var cfg = st.cfg, b = renderBoundsOf(cfg);
     if (num(mj.id) !== num(cfg.pipiMapId)) st.problems.push('map_json_id_' + mj.id);
     if (num(mj.x0) !== num(b.x0) || num(mj.x1) !== num(b.x1) ||
         num(mj.y0) !== num(b.y0) || num(mj.y1) !== num(b.y1)) st.problems.push('map_json_bounds_mismatch');
@@ -247,7 +258,7 @@
   }
 
   function paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr) {
-    var cfg = st.cfg, b = cfg.bounds;
+    var cfg = st.cfg, b = renderBoundsOf(cfg);
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
     var cssW = W + 2 * Mpx, cssH = H + 2 * Mpx;
     var devW = Math.round(cssW * dpr), devH = Math.round(cssH * dpr);
@@ -360,10 +371,10 @@
     var W = num(m.w), H = num(m.h);
     if (!W || !H) return false;
     var ts = num(m.ts) || 44;
-    var cfg = st.cfg, b = cfg.bounds;
+    var cfg = st.cfg, b = cfg.bounds, rb = renderBoundsOf(cfg);
     var self = WB.self || {};
     var sx = num(self.x), sy = num(self.y);
-    if (!st.solid) st.solid = largestSolidRect(cfg.blocks, cfg.blockCells, b);
+    if (!st.solid) st.solid = largestSolidRect(cfg.blocks, cfg.blockCells, rb);
     var solid = st.solid;
 
     // 視口在格網空間的半徑：|u+v| <= P0、|v-u| <= Q0 → 每軸半徑 A0
@@ -404,6 +415,7 @@
       cellPx: cfg.cellPx, blocks: cfg.blocks.length, tilesets: cfg.tilesets,
       edgesCheck: cfg.edgesCheck, portalsSource: cfg.portalsSource, npcPosSource: cfg.npcPosSource,
       rollbackRef: cfg.rollbackRef,
+      boundsPolicy: cfg.boundsPolicy || 'equal_to_map_bounds', bounds: b, renderBounds: rb,
       ready: st.ready, loading: st.loading, error: st.error, problems: st.problems.slice(0),
       atlases: { needed: st.atlasIds.length, loaded: st.atlasesLoaded },
       blocksLoaded: st.blockCount, canvas: false,
@@ -451,7 +463,7 @@
 
     // 玩家走出有 block 的範圍時明說沒地形（不偽造）
     if (gap) {
-      var outside = !(sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1) ||
+      var outside = !(sx >= rb.x0 && sx <= rb.x1 && sy >= rb.y0 && sy <= rb.y1) ||
         !blockAt(st, sx, sy);
       gap.style.display = (outside || st.problems.length) ? 'block' : 'none';
       gap.textContent = outside
@@ -466,7 +478,7 @@
   }
 
   function coverageOf(st) {
-    var b = st.cfg.bounds, cell = st.cfg.blockCells;
+    var b = renderBoundsOf(st.cfg), cell = st.cfg.blockCells;
     var total = (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
     return { blocks: st.cfg.blocks.length, cells: st.cfg.blocks.length * cell * cell,
              percent: Math.round(st.cfg.blocks.length * cell * cell / total * 10000) / 100 };

@@ -946,7 +946,9 @@
       // 版本規則：皮皮原生地形（binding_version 3/4）取代同圖較低版的 fallback；
       // 2005 基準沒有 bindingVersion → 不動。
       if (cur && !(cur.bindingVersion && num(e.bindingVersion) > num(cur.bindingVersion))) return;
-      var cell = num(e.blockCells), b = e.bounds;
+      // coverage 的分母是皮皮自己的格網範圍（renderBounds，缺省 = bounds）：303/450 的皮皮
+      // 格網比 Whale bounds 大，用 Whale bounds 會 >100%。bounds 本身仍是 Whale 權威（走路/邊界）。
+      var cell = num(e.blockCells), b = e.renderBounds || e.bounds;
       var total = (num(b.x1) - num(b.x0) + 1) * (num(b.y1) - num(b.y0) + 1);
       WB_PIPI_PREV[k] = cur || null;
       WB_PIPI_SCENES[k] = {

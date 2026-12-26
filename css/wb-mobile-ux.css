@@ -1,0 +1,731 @@
+/*
+ * wb-mobile-ux.css — 手機 UX 收尾（M2 / 2026-12-26）
+ *
+ * 載入位置：index.html 最後一條 <link>（在 wb-classic-restore.css 之後）；
+ * 全部規則掛在 body.wb-mode 且限定「寬 ≤ 1000px（手機）」，桌面 1440×900 完全不變。
+ * 選擇器沿用既有檔的 `body.wb-mode #game-screen:has(#wb-world) #…`（3 個 ID）寫法，
+ * 才能在 cascade 後段勝過 wb-classic-restore / wb-ui-unify 同級 `!important` 規則。
+ *
+ * 只做「可操作/可讀」的版面與觸控目標修正，不刪任何 Classic 功能或面板內容：
+ *   1) 所有可互動元素觸控目標 ≥ 44px（世界 HUD／面板／登入／選角／建角）。
+ *   2) 直向（390×844、375×667）與橫向（844×390、667×375）HUD 重新分區：
+ *      角色固定在 #wb-world 正中央、HUD 只佔上下兩端，不遮角色。
+ *   3) 世界頻道／戰鬥日誌至少可讀 2 行、輸入列 44px。
+ *   4) 展開的角色面板與 NPC 對話框開在角色 token 之外，不遮角色。
+ *   5) 登入卡、選角、建角在手機上不被截斷（可捲動、動作鈕固定在視口內）。
+ *
+ * 變數：--wb-dock-h / --wb-dock-left / --wb-dock-right 沿用 wb-classic-restore.css 既有名稱，
+ * 其他檔的 calc() 會一起跟著動。
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. 觸控目標 ≥ 44px（手機寬度；桌面 1440×900 不套用）
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) {
+    body.wb-mode :is(button, a, input, select, label, .btn, [role="button"], [role="tab"]) {
+        min-height: 44px !important;
+        min-width: 44px !important;
+        box-sizing: border-box;
+    }
+
+    /* 核取方塊：44×44 點擊區 + 置中的 20px 視覺（不改 DOM、不改 checked 行為）。 */
+    body.wb-mode input[type="checkbox"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='1' y='1' width='18' height='18' rx='2' fill='%23180e09' stroke='%23c9a05a' stroke-width='1.5'/%3E%3C/svg%3E") center/20px 20px no-repeat;
+        cursor: pointer;
+        flex: none;
+    }
+    body.wb-mode input[type="checkbox"]:checked {
+        background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='1' y='1' width='18' height='18' rx='2' fill='%23e8b85f' stroke='%23f0d79a' stroke-width='1.5'/%3E%3Cpath d='M4.6 10.2l3.4 3.4 7-7.2' fill='none' stroke='%23180e09' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    /* 登入卡「記住帳號」的核取方塊是透明覆蓋層（視覺由 label::before 畫），維持透明。 */
+    body.wb-mode #wb-remember-account { background-image: none; }
+
+    body.wb-mode input[type="range"] { height: 44px; }
+    body.wb-mode input[type="number"],
+    body.wb-mode select { min-height: 44px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. 直向手機 HUD（390×844 / 375×667）
+      由下往上：[狀態 142 | 12 格 4×3 142] → [日誌 128 + 小地圖]
+      世界視窗 = 100dvh − 270px；角色在世界的水平/垂直正中央 → HUD 全在 token 之外。
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) and (orientation: portrait) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: 270px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-world {
+        bottom: 270px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 142px !important;
+        width: auto !important;
+        height: 128px !important;
+        margin: 0 !important;
+        padding: 0 4px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        gap: 4px !important;
+        box-sizing: border-box;
+        z-index: 6 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-left {
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 50% !important;
+        height: 142px !important;
+        z-index: 5 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right {
+        right: 0 !important;
+        bottom: 0 !important;
+        left: auto !important;
+        width: 50% !important;
+        height: 142px !important;
+        z-index: 5 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        width: 100% !important;
+        height: 100% !important;
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(44px, 1fr)) !important;
+        gap: 2px !important;
+        padding: 3px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        width: auto !important;
+        height: auto !important;
+        min-height: 44px !important;
+        min-width: 44px !important;
+        padding: 0 1px !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-column: auto !important;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. 橫向手機 HUD（844×390 / 667×375）
+      dock 142px：[狀態 150 | 日誌 + 小地圖 | 12 格 4×3 = 188（每格 ≥44）]
+     12 格改 4 欄×3 列（與直向同一套），讓 667 寬仍有足夠的日誌欄。
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: 142px !important;
+        --wb-dock-left: 150px !important;
+        --wb-dock-right: 188px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-world { bottom: 142px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #col-left {
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 150px !important;
+        height: 142px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right {
+        right: 0 !important;
+        bottom: 0 !important;
+        left: auto !important;
+        width: 188px !important;
+        height: 142px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row {
+        position: absolute !important;
+        left: 150px !important;
+        right: 188px !important;
+        bottom: 0 !important;
+        width: auto !important;
+        height: 142px !important;
+        margin: 0 !important;
+        padding: 0 4px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        gap: 4px !important;
+        box-sizing: border-box;
+        z-index: 6 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar {
+        width: 100% !important;
+        height: 100% !important;
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(44px, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(44px, 1fr)) !important;
+        gap: 2px !important;
+        padding: 3px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        width: auto !important;
+        height: auto !important;
+        min-height: 44px !important;
+        min-width: 44px !important;
+        padding: 0 1px !important;
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-column: auto !important;
+    }
+    /* 冒險地圖卡片改單行（eyebrow / 地名 / 座標 / 收合鈕 44px），
+       讓 layoutWorld 的可用高度（標題列底 → 日誌列上緣）在 375 高也有 169px。 */
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card {
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+        max-width: min(300px, 46vw) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-top {
+        display: contents !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold {
+        order: 4 !important;
+        margin-left: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-eyebrow { order: 1; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-name { order: 2; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-meta { order: 3; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. 日誌列內容（兩個方向共用）：可讀 2 行、輸入列 44px、小地圖 44px 鈕
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) {
+    body.wb-mode #game-screen:has(#wb-world) #log-row > .panel {
+        width: auto !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel > .panel-header {
+        flex: 0 0 auto !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        align-items: center !important;
+        gap: 2px !important;
+        padding: 0 3px !important;
+        scrollbar-width: none;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel > .panel-header::-webkit-scrollbar { display: none; }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel > .panel-header > div,
+    body.wb-mode #game-screen:has(#wb-world) #combat-filter-pills {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        flex: 0 0 auto !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel .logtab-btn,
+    body.wb-mode #game-screen:has(#wb-world) #combat-log-panel .cf-pill {
+        min-height: 44px !important;
+        min-width: 44px !important;
+        height: 44px !important;
+        padding: 0 6px !important;
+        font-size: 12px !important;
+        line-height: 1.1 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        font-size: 12.5px !important;
+        line-height: 1.35 !important;
+        padding: 2px 6px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #sys-log-pins { display: none !important; }
+
+    /* 世界頻道輸入列：44px 高，位置固定在 dock 上緣，鍵盤彈出時不被遮。 */
+    body.wb-mode #game-screen:has(#wb-world) #world-input-row {
+        flex: 0 0 auto !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 0 3px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #world-input {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        padding: 0 8px !important;
+        font-size: 15px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #world-send {
+        flex: 0 0 auto !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        min-width: 56px !important;
+        padding: 0 8px !important;
+        font-size: 13px !important;
+    }
+
+    /* 小地圖：留在日誌列右端，工具鈕 44×44、canvas 填滿剩餘高度。 */
+    body.wb-mode #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+        display: flex !important;
+        flex: 0 0 124px !important;
+        width: 124px !important;
+        max-width: 124px !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-head {
+        flex: 0 0 auto !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 2px !important;
+        padding: 0 2px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-title { display: none !important; }
+    body.wb-mode #game-screen:has(#wb-world) .wb-minimap-tools { display: flex !important; gap: 2px !important; flex: 0 0 auto; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-in,
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-out {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
+        padding: 0 !important;
+        font-size: 18px !important;
+        line-height: 1 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-stage {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-minimap-canvas {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
+        display: block !important;
+    }
+
+    /* 冒險地圖卡片：收合鈕 44×44（卡片只多這一顆，不壓角色）。 */
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold {
+        flex: 0 0 44px !important;
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
+        padding: 0 !important;
+        font-size: 15px !important;
+        line-height: 1 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card { max-width: min(200px, 62vw); }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-name { font-size: 13px !important; line-height: 1.2 !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-meta { font-size: 11px !important; line-height: 1.2 !important; }
+    body.wb-mode #game-screen:has(#wb-world) #wb-loc-card .wb-loc-top { font-size: 10px !important; line-height: 1.2 !important; }
+
+    /* 12 格標籤：可換行，長標籤（統計/存檔、自動販賣）不再被切字。 */
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
+        font-size: clamp(9px, 2.6vw, 11px) !important;
+        line-height: 1.1 !important;
+        white-space: normal !important;
+        word-break: break-word;
+        text-align: center;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        max-width: 100%;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+        width: 15px !important;
+        height: 15px !important;
+        max-width: 15px !important;
+        max-height: 15px !important;
+    }
+
+    /* 世界提示（點擊空地移動…）：可換行，不裁切。 */
+    body.wb-mode #game-screen #wb-hint {
+        white-space: normal !important;
+        line-height: 1.25 !important;
+        font-size: 11px !important;
+        padding: 2px 8px !important;
+        max-width: calc(100% - 16px);
+        height: auto !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. 展開面板與 NPC 對話框：開在角色 token 之外（不遮角色）
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) and (orientation: portrait) {
+    /* 角色 token 佔世界正中 182×83 → 面板下緣貼 274px（日誌 128 + 底部 142 + 4）往上長，
+       上緣 = 50dvh − 186px，永遠低於 token 下緣（50dvh − 93.5px）。 */
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel:not(.hidden),
+    body.wb-mode.wbp-on #game-screen:has(#wb-world) #col-right > #tab-content-panel.wbp-active {
+        position: fixed !important;
+        left: 6px !important;
+        right: 6px !important;
+        top: auto !important;
+        bottom: 274px !important;
+        width: auto !important;
+        height: calc(50dvh - 200px) !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 46px 6px 6px !important;
+        box-sizing: border-box;
+        overflow: hidden !important;
+        z-index: 40 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-dialog {
+        position: fixed !important;
+        left: 6px !important;
+        right: 6px !important;
+        top: auto !important;
+        bottom: 274px !important;
+        transform: none !important;
+        width: auto !important;
+        max-height: calc(50dvh - 206px) !important;
+        box-sizing: border-box;
+        z-index: 45 !important;
+    }
+}
+
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    /* 橫向：面板貼右側、開在 12 格上方，左緣永遠在角色 token（水平中央 ±91px）之外。 */
+    body.wb-mode #game-screen:has(#wb-world) #col-right > #tab-content-panel:not(.hidden),
+    body.wb-mode.wbp-on #game-screen:has(#wb-world) #col-right > #tab-content-panel.wbp-active {
+        position: fixed !important;
+        left: auto !important;
+        right: 4px !important;
+        top: 6px !important;
+        bottom: 146px !important;
+        width: min(320px, calc(50vw - 88px)) !important;
+        /* 明確給高度（top 6 + bottom 146），避免被其他檔的 height/clamp !important 規則留下內容高度 */
+        height: calc(100dvh - 152px) !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 46px 6px 6px !important;
+        box-sizing: border-box;
+        overflow: hidden !important;
+        z-index: 40 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #wb-dialog {
+        position: fixed !important;
+        left: auto !important;
+        right: 4px !important;
+        top: 6px !important;
+        bottom: auto !important;
+        transform: none !important;
+        width: min(320px, calc(50vw - 88px)) !important;
+        max-height: calc(100dvh - 152px) !important;
+        box-sizing: border-box;
+        z-index: 45 !important;
+    }
+}
+
+@media (max-width: 1000px) {
+    /* 面板內的關閉鈕 44×44，且不壓到 #wb-panel（面板 padding-top 46px 讓開）。 */
+    body.wb-mode #game-screen #hud-drawer-close {
+        position: absolute !important;
+        top: 1px !important;
+        right: 2px !important;
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
+        padding: 0 !important;
+        font-size: 22px !important;
+        line-height: 1 !important;
+        z-index: 25 !important;
+    }
+    body.wb-mode #game-screen #tab-content-panel > :not(.hidden, #hud-drawer-close) {
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        overscroll-behavior: contain;
+    }
+    body.wb-mode #game-screen #tab-content-panel #wb-panel {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+    body.wb-mode #game-screen #tab-content-panel #wb-panel .wbp-content {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+    body.wb-mode #game-screen #tab-content-panel #wb-panel .wbp-scroll {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(button, .btn) {
+        min-height: 44px !important;
+        min-width: 44px !important;
+    }
+    body.wb-mode #game-screen #wb-panel .wbp-btn,
+    body.wb-mode #game-screen #wb-panel .wbp-row button,
+    body.wb-mode #game-screen #tab-content-panel .wbp-btn,
+    body.wb-mode #game-screen #tab-content-panel .wb-row button {
+        min-height: 44px !important;
+        min-width: 44px !important;
+    }
+    /* NPC 對話框關閉鈕 */
+    body.wb-mode #game-screen #wb-dialog .wb-dlg-close {
+        min-height: 44px !important;
+        min-width: 88px !important;
+    }
+
+    /* 裝備紙娃娃（js/44）：栏位是框寬高 19.67%/8.82% 的百分比定位，要 44px 撞到就需要
+       224×499 的框。手機面板高度不夠，改成原尺寸紙娃娃 + 面板內可捲動（不縮小、不刪栏位）。 */
+    body.wb-mode #game-screen:has(#wb-world) #tab-equip {
+        overflow: auto !important;
+        -webkit-overflow-scrolling: touch;
+        /* 高度大於面板的紙娃娃若被置中，上方溢出會永不可達 → 一律靠上對齊。 */
+        justify-content: flex-start !important;
+        align-items: flex-start !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-equip .wbcp-eq {
+        height: auto !important;
+        min-height: 0 !important;
+        flex: 0 0 auto !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-equip .wbcp-eq-frame {
+        flex: 0 0 auto !important;
+        height: auto !important;
+        max-height: none !important;
+        width: 224px !important;
+        max-width: 100% !important;
+        aspect-ratio: 183 / 408 !important;
+        margin: 0 auto !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-equip .wbcp-eq-page {
+        top: auto !important;
+        bottom: 2px !important;
+        height: 44px !important;
+        min-height: 44px !important;
+        font-size: 12px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #tab-equip .wbcp-eq-detail {
+        flex: 0 0 auto !important;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* 設定分頁：把「登出／自動狩獵／特效」區塊排到最上、登出列在最前，
+       手機面板高度有限時不用先捲一串 Classic 選項就按得到登出。
+       只用 flex order，桌機（>1000px）順序完全不變、內容不刪。 */
+    body.wb-mode #game-screen #tab-automation:not(.hidden) {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    body.wb-mode #game-screen #wb-settings-whale { order: -1; }
+    body.wb-mode #game-screen #wb-logout-row { order: -1; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. 登入 / 選角 / 建角（手機直向 ≤600px，配合 style.css 的直向藝術舞台）
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 600px) and (orientation: portrait) {
+    /* 登入卡：沿用橫向那套「標籤 + 欄位」兩欄格線，卡片不再內部裁切；整層可捲動保底。 */
+    body.wb-mode #login-art-stage.wb-lobby {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+    body.wb-mode #main-menu.wb-entry {
+        left: 5% !important;
+        width: 90% !important;
+        top: calc(var(--art-y, 0px) + 99cqw) !important;
+        transform: none !important;
+        max-height: none !important;
+        margin: 0 0 30px !important;
+    }
+    body.wb-mode #wb-login-card {
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 10px 12px 8px !important;
+        line-height: 1.2;
+    }
+    body.wb-mode #wb-login-card h2 { font-size: 20px; line-height: 1.2; letter-spacing: .12em; margin: 0 0 4px; }
+    body.wb-mode #wb-login-card #wb-auth-tabs { gap: 6px; margin: 0 0 4px; }
+    body.wb-mode #wb-login-card #wb-auth-tabs button {
+        min-height: 44px;
+        padding: 6px 8px;
+        font-size: 14px;
+        letter-spacing: .08em;
+    }
+    body.wb-mode #wb-login-card .wb-auth-pane:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 4px 8px;
+    }
+    body.wb-mode #wb-login-card .wb-auth-pane[hidden] { display: none; }
+    body.wb-mode #wb-login-card .wb-auth-pane > :is(button, .wb-remember, p, #wb-login-err, #wb-reg-err) {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+    body.wb-mode #wb-login-card .wb-auth-pane > :empty:not(input) { display: none; }
+    body.wb-mode #wb-login-card .wb-auth-pane > label:not(.wb-remember) {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1;
+        white-space: nowrap;
+    }
+    body.wb-mode #wb-login-card input[type=text],
+    body.wb-mode #wb-login-card input[type=password] {
+        height: 44px;
+        padding: 0 8px !important;
+        font-size: 16px;
+    }
+    body.wb-mode #wb-login-card .wb-pw-wrap { width: 100%; }
+    body.wb-mode #wb-login-card .wb-pw-wrap input { padding-right: 48px !important; }
+    body.wb-mode #wb-login-card .wb-eye { right: 0; width: 44px; height: 44px; }
+    body.wb-mode #wb-login-card .wb-eye svg { width: 20px; height: 20px; }
+    body.wb-mode #wb-login-card label.wb-remember {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 0 0 28px;
+        font-size: 13px;
+        line-height: 1;
+    }
+    body.wb-mode #wb-login-card label.wb-remember input#wb-remember-account {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        opacity: 0;
+        z-index: 2;
+    }
+    body.wb-mode #wb-login-card label.wb-remember::before {
+        content: '';
+        position: absolute;
+        left: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 18px;
+        height: 18px;
+        box-sizing: border-box;
+        border: 1px solid var(--wb-gold);
+        border-radius: 2px;
+        background: #180e09;
+    }
+    body.wb-mode #wb-login-card label.wb-remember:has(input:checked)::before {
+        background: var(--wb-amber);
+        box-shadow: inset 0 0 0 3px #180e09;
+    }
+    body.wb-mode #wb-login-card p.wb-remember-note { margin: 0; font-size: 10.5px; line-height: 1.25; }
+    body.wb-mode #wb-login-card #wb-login-err,
+    body.wb-mode #wb-login-card #wb-reg-err { margin: 0; min-height: 0; font-size: 12px; line-height: 1.25; }
+    body.wb-mode #wb-login-card .wb-primary {
+        margin: 0;
+        padding: 8px 12px;
+        min-height: 46px;
+        font-size: 16px;
+        line-height: 1.2;
+    }
+
+    /* 選角：動作列固定在視口底部（創新角色／進入遊戲／返回），內容可捲動。 */
+    body.wb-mode #load-select-panel { padding-bottom: 108px !important; }
+    body.wb-mode #load-action-panel {
+        position: fixed !important;
+        left: 6px !important;
+        right: 6px !important;
+        bottom: 6px !important;
+        top: auto !important;
+        z-index: 60 !important;
+        background: rgba(16, 12, 10, .92);
+        border: 1px solid var(--wb-gold-line, #7a5a34);
+        border-radius: 4px;
+        padding: 4px !important;
+        box-sizing: border-box;
+    }
+    body.wb-mode #load-action-panel button { min-height: 46px !important; }
+
+    /* 建角：名稱列與開始／返回固定在視口底部（面板本身可捲動）。 */
+    body.wb-mode #creation-screen:has(#creation-panel:not(.hidden)) { padding-bottom: 116px !important; }
+    body.wb-mode #creation-panel #wb-name-row {
+        position: fixed !important;
+        left: 8px !important;
+        right: 8px !important;
+        width: auto !important;
+        top: auto !important;
+        bottom: 58px !important;
+        height: 46px !important;
+        padding: 0 8px !important;
+        box-sizing: border-box;
+        z-index: 62 !important;
+    }
+    body.wb-mode #creation-panel #wb-name-row input { height: 40px !important; }
+    body.wb-mode #creation-panel #wb-name-row #wb-name-random { width: 44px !important; height: 44px !important; }
+    body.wb-mode #creation-panel :is(#btn-start, #creation-back-button) {
+        position: fixed !important;
+        top: auto !important;
+        bottom: 6px !important;
+        height: 46px !important;
+        min-height: 46px !important;
+        z-index: 62 !important;
+    }
+    body.wb-mode #creation-panel #btn-start { left: 8px !important; width: calc(50% - 10px) !important; }
+    body.wb-mode #creation-panel #creation-back-button { left: auto !important; right: 8px !important; width: calc(50% - 10px) !important; }
+    /* 職業說明框在直向改成可完整閱讀（原 154px 會切字），並把下方區塊順移。 */
+    body.wb-mode #creation-class-desc-frame { height: 210px !important; overflow-y: auto !important; }
+    body.wb-mode #creation-avatar-stage { top: 226px !important; height: 160px !important; }
+    body.wb-mode #creation-class-list { top: 392px !important; }
+    body.wb-mode #creation-gender-panel { top: 528px !important; }
+    body.wb-mode #stat-allocation { top: 596px !important; height: auto !important; min-height: 152px !important; }
+    body.wb-mode #creation-panel:not(.hidden) { height: 920px !important; min-height: 920px !important; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. 橫向建角的 44px 收尾（既有 844×390 / 667×375 版面已滿，只加大鈕）
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #creation-panel :is(#btn-start, #creation-back-button) { min-height: 44px !important; }
+    body.wb-mode #creation-panel #wb-name-row { min-height: 44px; }
+    body.wb-mode #creation-panel #wb-name-row input { height: 40px !important; }
+    body.wb-mode #creation-panel #wb-name-row #wb-name-random { width: 44px !important; height: 44px !important; }
+}

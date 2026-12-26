@@ -2218,7 +2218,8 @@
       + '<button type="button" id="wb-btn-autohunt" class="btn px-3 py-1 text-sm font-bold ' + (ah.on ? 'bg-red-900 border-red-600 text-red-100' : 'bg-amber-900 border-amber-600 text-amber-100') + '">' + (ah.on ? '停止掛機' : '開始掛機') + '</button></div>'
       + '<div class="text-xs text-slate-400">目前位置：' + esc(sceneName(WB.mapId)) + ' · (' + num(WB.self.x) + ',' + num(WB.self.y) + ')</div>'
       + '<div class="border-t border-slate-700 pt-2"><div class="text-sm text-slate-300 font-bold mb-1">特效設定</div><div id="wb-vfx-slot" class="flex flex-col gap-1"></div></div>'
-      + '<div class="border-t border-slate-700 pt-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-slate-200 font-bold">登出</div>'
+      // 登出列有 id（#wb-logout-row）：手機 CSS 用 flex order 把它排到最前，不動桌機順序。
+      + '<div id="wb-logout-row" class="border-t border-slate-700 pt-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-slate-200 font-bold">登出</div>'
       + '<div class="text-xs text-slate-400">離開世界回到登入畫面（伺服器會存檔）</div></div>'
       + '<button type="button" id="wb-btn-logout" class="btn px-3 py-1 text-sm font-bold bg-red-900 border-red-600 text-red-100">登出</button></div>';
     el.appendChild(sec);

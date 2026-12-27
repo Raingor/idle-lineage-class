@@ -927,6 +927,7 @@
   };
   var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
+  var WB_REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
   var WB_RT = {};          // entity key -> animation runtime
   // Monster step cadence learned from Whale's own `move` events: Whale sends exactly one `move`
@@ -1387,6 +1388,48 @@
     if (meta && meta.pending) return;
     applyMobMetrics(rt);
   }
+  // Animate the sprite layer only, keeping the token and its nameplate anchored to Whale's tile.
+  function animateMobSprite(id, keyframes, duration) {
+    var rt = WB_RT[rtKey(id)];
+    if (!rt || rt.desc.type !== 'mob' || !rt.body) return;
+    if (rt.spriteMotion) rt.spriteMotion.cancel();
+    var sprite = rt.body.parentElement;
+    if (!keyframes || WB_REDUCED_MOTION.matches || !sprite || !sprite.animate) return;
+    rt.spriteMotion = sprite.animate(keyframes, { duration: duration });
+    return rt.spriteMotion;
+  }
+  function presentMobStep(id, stepMs) {
+    var rt = WB_RT[rtKey(id)];
+    var walking = playAction(id, 'walk', { walkMs: stepMs ? stepMs + WB_STEP_GRACE_MS : 0 });
+    // Idle-only packs get a subtle lift over each confirmed step.
+    if (!walking && rt && rt.action === 'idle' && (!rt.strikeMotion || rt.strikeMotion.playState !== 'running')) {
+      animateMobSprite(id, [
+        { transform: 'translateY(0)', easing: 'ease-out' },
+        { transform: 'translateY(-2px)', easing: 'ease-in' },
+        { transform: 'translateY(0)' }
+      ], stepMs || 210);
+    }
+  }
+  function presentMobStrike(attacker, target) {
+    if (!target) { animateMobSprite(attacker.id); return; }
+    var origin = posOf(attacker), destination = posOf(target);
+    var dx = destination.x - origin.x, dy = destination.y - origin.y;
+    var length = Math.hypot(dx, dy);
+    if (!length) { animateMobSprite(attacker.id); return; }
+    var separation = Math.max(Math.abs(num(attacker.x) - num(target.x)), Math.abs(num(attacker.y) - num(target.y)));
+    // Close strikes lean forward; a distant strike recoils inside the same tile.
+    var travel = (separation > 1 ? -1 : 1) * Math.min(6, length * 0.16);
+    dx *= travel / length;
+    dy *= travel / length;
+    var rt = WB_RT[rtKey(attacker.id)];
+    if (!rt) return;
+    rt.strikeMotion = animateMobSprite(attacker.id, [
+      { transform: 'translate(0,0)', easing: 'ease-in' },
+      { transform: 'translate(' + (-dx * 0.3) + 'px,' + (-dy * 0.3) + 'px)', offset: 0.30, easing: 'ease-out' },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px)', offset: 0.53, easing: 'ease-out' },
+      { transform: 'translate(0,0)' }
+    ], 300);
+  }
   function startAnim(key, action, opts) {
     opts = opts || {};
     var rt = WB_RT[key];
@@ -1403,30 +1446,33 @@
     // Monster walk window follows the cadence Whale reported for this entity (see noteMobStep);
     // without a cadence the historical fixed window stays. Players never pass opts.walkMs.
     var walkHold = opts.walkMs || 520;
+    var now = Date.now();
     // A running one-shot action (attack / skill / hurt) keeps its frames: Classic plays the action
     // sequence through, then returns to the walk layer if the player is still moving. A walk
     // request from a movement event must not cut the action mid-sequence.
     if (action === 'walk' && !opts.force && rt.running && !rt.loop && (rt.action === 'attack' || rt.action === 'skill' || rt.action === 'hurt')) {
-      rt.walkUntil = Date.now() + walkHold;
+      rt.walkUntil = now + walkHold;
       return true;
     }
-    // Continuous walking: same facing/walk sequence → just extend the walk window.
-    if (action === 'walk' && rt.action === 'walk' && rt.running && rt.frames && rt.frames[0] === f.body[0]) {
-      rt.walkUntil = Date.now() + (opts.walkMs || 340);
+    // Keep the walk cycle's phase across a change of facing.
+    var continuingWalk = action === 'walk' && rt.action === 'walk' && rt.running;
+    if (continuingWalk && rt.frames && rt.frames[0] === f.body[0]) {
+      rt.walkUntil = now + (opts.walkMs || 340);
       return true;
     }
     rt.action = action;
     rt.frames = f.body;
     rt.sframes = f.shadow || null;
     rt.idx = -1;
-    rt.started = Date.now();
+    if (!continuingWalk) rt.started = now;
     rt.running = true;
     rt.fading = false;
     rt.fps = WB_ANIM_FPS[action] || 8;
     rt.loop = (action === 'idle' || action === 'walk');
     rt.holdLast = (action === 'death');
-    rt.walkUntil = (action === 'walk') ? Date.now() + walkHold : 0;
-    applyFrame(rt, 0);
+    rt.walkUntil = (action === 'walk') ? now + walkHold : 0;
+    var firstFrame = continuingWalk ? Math.floor((now - rt.started) * rt.fps / 1000) % f.body.length : 0;
+    applyFrame(rt, firstFrame);
     return true;
   }
   function onDeathAnimDone(key, rt) {
@@ -1494,7 +1540,7 @@
   // instead of the 340ms inter-step hold.
   function trimSelfWalk(ms) {
     var rt = WB_RT['__self__'];
-    if (rt && rt.action === 'walk') rt.walkUntil = Math.min(rt.walkUntil || 0, Date.now() + ms);
+    if (rt && rt.walkUntil) rt.walkUntil = Math.min(rt.walkUntil, Date.now() + ms);
   }
   // [lineC] remote players keep their own facing state; re-render their idle
   // frames on a heading change without touching the local self facing.
@@ -2584,7 +2630,7 @@
       WB.self.heading = startH;
       var srt = WB_RT['__self__'];
       if (srt) {
-        startAnim('__self__', 'walk', { force: true });
+        startAnim('__self__', 'walk');
         if (srt.action === 'walk') srt.walkUntil = Math.max(srt.walkUntil || 0, Date.now() + 900);
       }
     }
@@ -2945,6 +2991,7 @@
       }
       case 'move': {
         var e = WB.entities[String(d.id)];
+        var step = e && Math.max(Math.abs(num(d.x) - num(e.x)), Math.abs(num(d.y) - num(e.y))) === 1;
         if (e) { e.x = d.x; e.y = d.y; e.heading = d.heading; }
         var isSelfMove = String(d.id) === String(WB.self.id);
         if (isSelfMove) {
@@ -2955,8 +3002,7 @@
             // One Whale `move` = one grid step; its gap to the previous step is this monster's
             // cadence (walks the token across the tile, and the walk window when its pack has
             // walk frames). Nothing is predicted: the target is always Whale's new tile.
-            var mobStep = noteMobStep(d.id);
-            playAction(d.id, 'walk', { walkMs: mobStep ? mobStep + WB_STEP_GRACE_MS : 0 });
+            if (step) presentMobStep(d.id, noteMobStep(d.id));
           } else {
             playAction(d.id, 'walk');
           }
@@ -3012,17 +3058,25 @@
         var isSkillAtk = num(d.actionId) === 18;
         // [lineC] Whale S_Attack carries the attacker's facing heading: apply it to
         // a remote player entity so its attack frames use the right direction.
-        if (d.heading != null && atk !== String(WB.self.id)) {
-          var atkEnt = WB.entities[atk];
-          if (atkEnt && (atkEnt.kind === 'player' || (atkEnt.kind === 'npc' && atkEnt.isMonster))) atkEnt.heading = d.heading;
+        var atkEnt = WB.entities[atk];
+        var mobAttack = atkEnt && atkEnt.kind === 'npc' && atkEnt.isMonster;
+        if (d.heading != null && atk !== String(WB.self.id) && atkEnt && (atkEnt.kind === 'player' || mobAttack)) {
+          atkEnt.heading = d.heading;
         }
+        if (mobAttack) animateMobSprite(d.attackerId);
         playAction(d.attackerId, isSkillAtk ? 'skill' : 'attack');
+        animateMobSprite(d.targetId);
         playAction(d.targetId, 'hurt');
         if (isSkillAtk) {
           var castNm = (WB._castingSkill && Date.now() - WB._castingSkill.at < 2500) ? WB._castingSkill.name : '';
           if (castNm) spawnSkillFx(castNm, d.attackerId, d.targetId);
         }
-        pulse(d.attackerId, 'wb-lunge', 320);
+        if (mobAttack && !isSkillAtk) {
+          var target = tgt === String(WB.self.id) ? WB.self : WB.entities[tgt];
+          presentMobStrike(atkEnt, target);
+        } else {
+          pulse(d.attackerId, 'wb-lunge', 320);
+        }
         pulse(d.targetId, 'wb-hit', 360);
         var tp = tokenPos(d.targetId);
         floatText(tp.x, tp.y - 12, '-' + num(d.damage), 'wb-dmg');
@@ -3065,6 +3119,7 @@
         if (num(d.action) === 8) {
           if (ae) { ae.status = 8; }
           if (String(d.id) === String(WB.self.id) && WB.self) WB.self._dead = true;
+          animateMobSprite(d.id);
           playAction(d.id, 'death', { force: true });
           pulse(d.id, 'wb-hit', 500);
           if (WB.inWorld) { renderWorld(); renderTargetBar(); }

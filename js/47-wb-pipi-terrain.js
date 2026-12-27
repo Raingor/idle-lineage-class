@@ -1,6 +1,7 @@
 /*
- * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 8（v3 試點 3 + v4 batch1 17 +
- * v5 batch2 13 + v6 batch3 39 + v7 batch4 8 + v8 batch5 6 = 86 圖；
+ * 皮皮公開原生地形（native-terrain-v341）渲染器 — mapping_version 9（v3 試點 3 + v4 batch1 17 +
+ * v5 batch2 13 + v6 batch3 39 + v7 batch4 8 + v8 batch5 6 + v9 map 4 = 87 圖；
+ * map 4 明確宣告 missingAtlases=[1703]（來源端空檔）→ 不請求、不 404、不當已載入、不畫錯 atlas；
  * 完全由 js/46 的設定驅動，新增圖只需要重跑 L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py）。
  *
  * bounds 政策（js/46 的 boundsPolicy / renderBounds）：bounds 永遠是 Whale map_list bounds（走路/碰撞/邊界權威），
@@ -124,6 +125,7 @@
     var st = {
       mapId: num(mapId), cfg: cfg, loading: true, ready: false, error: null, problems: [],
       mapJson: null, blocks: {}, blockCount: 0, atlases: {}, atlasIds: [], atlasesLoaded: 0,
+      missingAtlasIds: [],
       solid: null, paint: null, lastPaintMs: 0, spriteDraws: 0, cellsDrawn: 0
     };
     states[k] = st;
@@ -213,7 +215,12 @@
 
   function openAtlases(st) {
     st.atlasIds = Object.keys(st.atlases).map(Number);
-    var total = st.atlasIds.length;
+    // 綁定明確宣告缺的 atlas（例如 map 4 的 1703）：不建立 Image、不發請求（0 404 / 0 console error），
+    // 不計入 loaded；繪製時該 atlas 的 sprite 自然跳過（missingAtlasDraws 計數）。
+    var declaredMissing = (st.cfg.missingAtlases || []).map(Number);
+    st.missingAtlasIds = st.atlasIds.filter(function (id) { return declaredMissing.indexOf(id) >= 0; });
+    var loadIds = st.atlasIds.filter(function (id) { return declaredMissing.indexOf(id) < 0; });
+    var total = loadIds.length;
     var done = 0;
     function tick() {
       done++;
@@ -227,7 +234,7 @@
       }
     }
     if (!total) { st.loading = false; st.ready = true; return; }
-    st.atlasIds.forEach(function (id) {
+    loadIds.forEach(function (id) {
       var img = new Image();
       img.onload = tick;
       img.onerror = function () { st.problems.push('atlas_' + id + '_load_failed'); tick(); };
@@ -417,7 +424,12 @@
       rollbackRef: cfg.rollbackRef,
       boundsPolicy: cfg.boundsPolicy || 'equal_to_map_bounds', bounds: b, renderBounds: rb,
       ready: st.ready, loading: st.loading, error: st.error, problems: st.problems.slice(0),
-      atlases: { needed: st.atlasIds.length, loaded: st.atlasesLoaded },
+      missingAtlases: (cfg.missingAtlases || []).slice(0),
+      atlases: {
+        needed: st.atlasIds.length || num(cfg.tilesets), loaded: st.atlasesLoaded,
+        missing: st.missingAtlasIds.length, partial: st.missingAtlasIds.length > 0,
+        missingIds: st.missingAtlasIds.slice(0)
+      },
       blocksLoaded: st.blockCount, canvas: false,
       sprites: 0, cells: 0, lastPaintMs: 0, paintCam: null
     };

@@ -171,13 +171,13 @@
       '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;background-repeat:no-repeat;}',
       // 場景圖以「世界格」為單位定位（1 格 = 固定 art px），桌機與手機同一比例；由 updateScenePan 設定尺寸與平移。
       // 只有一張 Classic 原圖：object-fit:contain 保持 16:9 原比例，不重複平鋪。
-      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
+      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .25s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
       // 場景圖只覆蓋部分地圖（fallback 試點）時，走出圖面覆蓋範圍就明說沒有圖，不偽造地形。
       '#wb-scene-gap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#fde68a;font-size:12px;line-height:1.4;text-align:center;background:rgba(15,23,42,.86);border:1px solid #78350f;border-radius:8px;padding:5px 10px;max-width:80%;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
-      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .21s linear,top .21s linear;}',
+      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .25s linear,top .25s linear;}',
       '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
       '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
@@ -900,6 +900,10 @@
   var WB_SCENES = {
     2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
             bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 },
+            // Feedback B：鏡頭改夾在 Whale 權威地圖邊界（map_bounds），玩家走出 80x45 場景圖覆蓋範圍時
+            // 鏡頭仍跟著角色並以缺口提示說明沒有圖，不再把角色卡在 art_rect 邊緣。
+            cameraClamp: 'map_bounds',
+            coverage: { x0: 32662, x1: 32742, y0: 32813, y1: 32858, percent: 2.44 },
             // P1-03：場景圖固定錨定出生點（見下方 anchorPx 註釋：x0=32662..32742, y0=32813..32858），
             // 不隨登入/存檔位置漂移，否則玩家在別處重登時鏡頭被 clamp、練習場 NPC 會被推出視口。
             anchor: { x: 32689, y: 32842 } }
@@ -2604,23 +2608,34 @@
   function onWorldClick(ev) {
     if (!WB.inWorld) return;
     if (ev.target.closest && ev.target.closest('#wb-dialog')) return;
+    var world = $('wb-world');
+    var rect = world.getBoundingClientRect();
+    var m = WB.metrics;
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
     if (tok) {
       if (tok.getAttribute('data-self')) return;
       var id = tok.getAttribute('data-entity-id');
       var e = WB.entities[String(id)];
       if (!e) return;
-      if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
-      if (e.kind === 'npc') {
-        if (e.isMonster) { selectTarget(num(e.id)); }
-        else { doInteractNpc(num(e.id)); }
+      // Feedback B：token 畫布有透明留白，原本整個長方形都攔截點擊，會讓附近地面很難點。
+      // 只在可見名牌或腳底附近約 1.5 格寬、2.2 格高的範圍攔截；透明外圍交給地面點擊。
+      var feetX = m.cx + (num(e.x) - cam.x) * cam.ts;
+      var feetY = m.cy + (num(e.y) - cam.y) * cam.ts;
+      var ldx = ev.clientX - rect.left - feetX;
+      var ldy = ev.clientY - rect.top - feetY;
+      var labelHit = ev.target.closest ? ev.target.closest('.wb-name,.wb-tag,.wb-sub,.wb-missing-asset') : null;
+      var tightHit = !!labelHit || (Math.abs(ldx) <= cam.ts * 0.75 && ldy >= -cam.ts * 2.2 && ldy <= cam.ts * 0.35);
+      if (!tightHit) { tok = null; }
+      else {
+        if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
+        if (e.kind === 'npc') {
+          if (e.isMonster) { selectTarget(num(e.id)); }
+          else { doInteractNpc(num(e.id)); }
+        }
+        return;
       }
-      return;
     }
-    var world = $('wb-world');
-    var rect = world.getBoundingClientRect();
-    var m = WB.metrics;
-    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var dx = ev.clientX - rect.left - m.cx;
     var dy = ev.clientY - rect.top - m.cy;
     // 滑鼠/觸控共用：螢幕點 → 世界格（以鏡頭 cam 換算，邊界夾緊時仍對應指標下的格）。
@@ -2663,10 +2678,10 @@
     }
     return pts;
   }
-  // 點擊後立即顯示走路位移：用同一條已以 Whale 通行位元驗證的路徑、每格 200ms（貼近 bridge
-  // C_MOVE 210ms 節奏）推進本地預測；真正封包仍由 movePathStep → whale-bridge → Whale 發送，
-  // 任何一步被 Whale 拒絕（rejected）或校正時立刻停預測並貼回權威座標；RPC 完成時一律採用
-  // res.character 最終權威座標。此為即時回饋，不替代 Whale 權威結果。
+  // 點擊後立即顯示走路位移：用同一條已以 Whale 通行位元驗證的路徑、每格 250ms（對齊 bridge
+  // C_MOVE 210ms pacing + collect 的實際節奏，以及 4 幀 @8fps=500ms 走 2 格的步態）推進本地預測；
+  // 真正封包仍由 movePathStep → whale-bridge → Whale 發送，任何一步被 Whale 拒絕（rejected）或
+  // 校正時立刻停預測並貼回權威座標；RPC 完成時一律採用 res.character 最終權威座標。此為即時回饋，不替代 Whale 權威結果。
   function stopMovePrediction() {
     var p = WB_PREDICTION;
     if (!p) return;
@@ -2696,7 +2711,7 @@
         }
         updateScenePan(); renderHud(); renderWorld();
       }
-      if (pred.i < pred.pts.length) pred.timer = setTimeout(stepPrediction, 200);
+      if (pred.i < pred.pts.length) pred.timer = setTimeout(stepPrediction, 250);
       else { pred.finished = true; pred.timer = null; }
     }
     // 第一個預測步 30ms 內開始，消除 400ms+ 公網 RTT 造成的「點了不動」感。

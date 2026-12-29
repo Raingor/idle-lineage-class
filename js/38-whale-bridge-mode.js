@@ -2624,8 +2624,12 @@
       var feetY = m.cy + (num(e.y) - cam.y) * cam.ts;
       var ldx = ev.clientX - rect.left - feetX;
       var ldy = ev.clientY - rect.top - feetY;
-      var labelHit = ev.target.closest ? ev.target.closest('.wb-name,.wb-tag,.wb-sub,.wb-missing-asset') : null;
-      var tightHit = !!labelHit || (Math.abs(ldx) <= cam.ts * 0.75 && ldy >= -cam.ts * 2.2 && ldy <= cam.ts * 0.35);
+      // 名牌通常 pointer-events:none（事件落在底層 token/canvas），所以用幾何 rect 判定，避免高怪/玩家
+      // 名牌中心被誤判成地面點擊。
+      var labelEl = tok.querySelector ? tok.querySelector('.wb-name,.wb-tag,.wb-sub,.wb-missing-asset') : null;
+      var labelRect = labelEl ? labelEl.getBoundingClientRect() : null;
+      var labelHit = !!labelRect && ev.clientX >= labelRect.left && ev.clientX <= labelRect.right && ev.clientY >= labelRect.top && ev.clientY <= labelRect.bottom;
+      var tightHit = labelHit || (Math.abs(ldx) <= cam.ts * 0.75 && ldy >= -cam.ts * 2.2 && ldy <= cam.ts * 0.35);
       if (!tightHit) { tok = null; }
       else {
         if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }

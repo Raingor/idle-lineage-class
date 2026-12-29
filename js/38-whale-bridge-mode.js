@@ -53,8 +53,8 @@
   // Whale scripts/character/creation.lua CLASS_DATA (authoritative creation rules).
   var WHALE_CREATE_BASE = {
     royal:    { str: 13, dex: 10, con: 10, wis: 11, cha: 13, int: 10, pts: 8 },
-    knight:   { str: 16, dex: 12, con: 14, wis: 9,  cha: 12, int: 8,  pts: 4 },
-    elf:      { str: 11, dex: 12, con: 12, wis: 12, cha: 9,  int: 12, pts: 7 },
+    knight:   { str: 16, dex: 12, con: 14, wis: 9,  cha: 8,  int: 8,  pts: 8 },
+    elf:      { str: 11, dex: 12, con: 12, wis: 12, cha: 8,  int: 12, pts: 8 },
     mage:     { str: 8,  dex: 7,  con: 12, wis: 12, cha: 8,  int: 12, pts: 16 },
     dark:     { str: 12, dex: 15, con: 8,  wis: 10, cha: 9,  int: 11, pts: 10 },
     dragon:   { str: 13, dex: 11, con: 14, wis: 12, cha: 8,  int: 11, pts: 6 },
@@ -614,12 +614,19 @@
       illusion: Object.assign({}, WHALE_CREATE_BASE.illusion),
       warrior: { str: 16, dex: 13, con: 16, int: 10, wis: 7, cha: 8, pts: 5 }
     };
-    var warriorBtn = $('btn-class-base-warrior');
-    // 戰士（classType 7）暫不開：Whale 3.80C createchar.go 拒絕 >6、creation.lua 無 [7]
-    // （無男女 gfx 與初始 HP/MP）、levelup.lua 無 [7] 成長表、spellshop 無 [7] 技能階層，
-    // 戰士技能 225-230 明確屬後續版本而未套入 3.80C（skill_list.yaml 無此六技）。
-    // 只放開前端會造出無技能表/無成長表的畸形角色，故保留禁用待補齊上游資料。
-    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '3.80C 伺服器尚未支援戰士角色（缺戰士職業資料）'; }
+    // 首發只開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放（舊角色仍可登入/選擇）。
+    ['dark', 'illusionist', 'Dknight', 'warrior'].forEach(function (key) {
+      var btn = $('btn-class-base-' + key);
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '.35';
+        btn.title = '首發僅開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放';
+      }
+    });
+    ['royal', 'knight', 'elf', 'mage'].forEach(function (key) {
+      var btn = $('btn-class-base-' + key);
+      if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.title = ''; }
+    });
     var classicCtl = $('classic-mode-control');
     if (classicCtl) classicCtl.style.display = 'none';
     var startBtn = $('btn-start');
@@ -718,13 +725,15 @@
     var b = createBase[curCreate.cls];
     var spent = curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha;
     var left = b.pts - spent;
-    var capN = b[s] + b.pts;
+    // Classic 單項上限 20（與伺服器 createchar.go classical cap 同步），避免法師智力被無限加到 28。
+    var capN = Math.min(b[s] + b.pts, 20);
     if (v > 0 && left > 0 && (b[s] + curCreate[s]) < capN) curCreate[s]++;
     else if (v < 0 && curCreate[s] > 0) curCreate[s]--;
     updateCreateUI();
   }
+  var ALLOWED_CREATE_CLASSES = { royal: 1, knight: 1, elf: 1, mage: 1 };
   function bridgeSelectClassBase(base) {
-    if (base === 'warrior') { alert('3.80C 伺服器尚未支援建立戰士角色（缺戰士職業資料，如 gfx、初始 HP/MP、升級成長與戰士技能）。'); return; }
+    if (!ALLOWED_CREATE_CLASSES[base]) { alert('首發僅開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放（既有舊角色不受影響）。'); return; }
     if (typeof window.__wbOrigSelectClassBase === 'function') window.__wbOrigSelectClassBase(base);
   }
   var creating = false;

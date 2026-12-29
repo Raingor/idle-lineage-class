@@ -1007,6 +1007,15 @@
     if (e.kind === 'item') { sx += cam.ts * 0.7; sy += cam.ts * 0.7; }
     return { x: sx, y: sy };
   }
+  function tileToScreen(x, y) { return posOf({ x: x, y: y, kind: 'probe' }); }
+  function screenToTile(sx, sy) {
+    var m = WB.metrics || {}, cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
+    var ts = cam.ts || m.ts || 44;
+    return { x: Math.round((sx - (m.cx || 0)) / ts + cam.x), y: Math.round((sy - (m.cy || 0)) / ts + cam.y) };
+  }
+  WB.tileToScreen = tileToScreen;
+  WB.screenToTile = screenToTile;
+
   function entityLabel(e) {
     if (e.kind === 'npc') return e.displayName || e.name || '未知人物';
     if (e.kind === 'item') return e.name || '未知物品';

@@ -183,7 +183,8 @@
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
       '.wb-tok.wb-class-sized .wb-spr :is(img.wb-body,img.wb-shadow){height:calc(var(--wb-ts,44px) * var(--wb-class-size));}',
       '.wb-tok.wb-class-sized .wb-spr{margin-bottom:calc(-1 * var(--wb-ts,44px) * var(--wb-class-foot));}',
-      '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 1.5);}',
+      // Feedback B：sprites 統一原生像素密度（背景 art 24px/tile）：顯示高 = 原生像素高 * ts / 24。
+      '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-npc-nat-h, 59) * var(--wb-ts,44px) / 24);}',
       // 怪物：同一原生素材像素比例（NPC 59px 原生高 = 1.5 格），並依量到的透明底邊對齊腳底。
       '.wb-tok.wb-mob .wb-spr img.wb-body,.wb-tok.wb-mob .wb-spr img.wb-shadow{height:var(--wb-mob-h,calc(var(--wb-ts,44px) * 2.0));}',
       '.wb-tok.wb-mob .wb-spr{margin-bottom:calc(-1 * var(--wb-mob-foot,0px));}',
@@ -1350,6 +1351,25 @@
       el.style.setProperty('--wb-class-head', size[1]);
       el.style.setProperty('--wb-class-foot', size[2]);
     }
+    // Feedback B 統一原生像素密度：NPC 用實際圖面 naturalHeight*ts/24；角色以實際 canvas 高度換算 tiles
+    // （保留原 avatar 頭/腳透明比例 CLASS_BODY_METRICS），與背景 24 art-px/tile 同一密度。
+    if (desc.type === 'npc' && body) {
+      var applyNpcNat = function () { if (body.naturalHeight > 0) el.style.setProperty('--wb-npc-nat-h', String(body.naturalHeight)); };
+      body.addEventListener('load', applyNpcNat);
+      if (body.complete && body.naturalHeight > 0) applyNpcNat();
+    }
+    if (size && body) {
+      var applyClassScale = function () {
+        if (!body.naturalHeight) return;
+        var natTiles = body.naturalHeight / 24;
+        var k = natTiles / size[0];
+        el.style.setProperty('--wb-class-size', (size[0] * k).toFixed(4));
+        el.style.setProperty('--wb-class-head', (size[1] * k).toFixed(4));
+        el.style.setProperty('--wb-class-foot', (size[2] * k).toFixed(4));
+      };
+      body.addEventListener('load', applyClassScale);
+      if (body.complete && body.naturalHeight > 0) applyClassScale();
+    }
     // Remote tokens have their classes rebuilt on world updates below.
     el.classList.toggle('wb-class-sized', !!size);
     if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
@@ -1431,8 +1451,8 @@
     var meta = WB_MOB_META[rt.desc && rt.desc.dirKey];
     if (!meta || meta.pending) return;
     var ts = (WB.metrics && WB.metrics.ts) || 44;
-    // 所有怪物用同一原生素材密度：59px 原生高 = 1.5 格（人形 NPC／角色同一基準）。
-    var h = Math.max(1, Math.round(meta.h * (1.5 * ts / 59) * 10) / 10);
+    // Feedback B 原生素材密度：背景 art 24px/tile → 顯示高 = 原生像素高 * ts / 24。
+    var h = Math.max(1, Math.round(meta.h * (ts / 24) * 10) / 10);
     var foot = Math.round((meta.botFrac * h + 2) * 10) / 10;
     var pull = Math.max(0, Math.round(meta.topFrac * h) - 4);
     if (rt._mobH === h && rt._mobPull === pull) return;

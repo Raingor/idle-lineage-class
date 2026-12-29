@@ -1,0 +1,101 @@
+/* Feedback C (2026-12-29): mobile keyboard/viewport, top HP/MP, touch 12-grid, desktop text.
+   Loaded last so these overrides win over wb-classic-restore.css v4 at equal specificity. */
+
+/* Dynamic viewport height for keyboard (JS sets --wb-vvh from visualViewport; fallback 100dvh). */
+body.wb-mode #game-screen:not(.hidden) {
+    height: var(--wb-vvh, 100dvh) !important;
+}
+
+/* Avoid iOS focus zoom: login inputs always 16px even on tablets/large phones. */
+#wb-login-card input[type=text],
+#wb-login-card input[type=password] {
+    font-size: 16px !important;
+}
+
+/* Desktop: keep wide view, enlarge text a little (small labels/logs). */
+@media (min-width: 1001px) {
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn { font-size: 13.5px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) { font-size: 14px !important; }
+    body.wb-mode #game-screen:has(#wb-world) #status-panel { font-size: 13.5px !important; }
+}
+
+/* Mobile portrait (<=768px): taller bottom dock for 44px touch grid; top HP/MP bar; 16px chat input. */
+@media (max-width: 768px) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: clamp(284px, 37dvh, 340px) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        min-height: 44px !important;
+        font-size: 11.5px !important;
+        padding: 1px 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #world-input {
+        font-size: 16px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals {
+        display: flex !important;
+        position: absolute !important;
+        top: 6px !important;
+        right: 6px !important;
+        left: auto !important;
+        bottom: auto !important;
+        order: initial !important;
+        transform: none !important;
+        width: min(200px, 47vw) !important;
+        min-height: 38px !important;
+        padding: 4px 6px !important;
+        border: 1px solid #8d6846;
+        border-radius: 4px;
+        background: linear-gradient(180deg, rgba(48,47,57,.97), rgba(28,27,34,.97));
+        box-shadow: 0 3px 10px rgba(0,0,0,.65);
+        z-index: 76 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bars {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1 1 auto; min-width: 0;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-label { width: 18px; flex: 0 0 18px; font-size: 10.5px; font-weight: 800; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar { position: relative; height: 18px; flex: 1 1 auto; min-width: 0; overflow: hidden; border: 1px solid #5f5148; border-radius: 2px; background: #15151b; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar > div { height: 100%; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10.5px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+}
+
+/* Mobile landscape: 44px touch grid needs a taller dock; keep map/log readable. */
+@media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
+    body.wb-mode #game-screen:has(#wb-world) {
+        --wb-dock-h: max(36dvh, 140px) !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #col-right > .tab-bar > .btn {
+        min-height: 44px !important;
+        font-size: 11.5px !important;
+        padding: 0 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #world-input {
+        font-size: 16px !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals {
+        display: flex !important;
+        position: absolute !important;
+        top: 6px !important;
+        right: 6px !important;
+        left: auto !important;
+        bottom: auto !important;
+        order: initial !important;
+        transform: none !important;
+        width: min(220px, 40vw) !important;
+        min-height: 36px !important;
+        padding: 3px 6px !important;
+        border: 1px solid #8d6846;
+        border-radius: 4px;
+        background: linear-gradient(180deg, rgba(48,47,57,.97), rgba(28,27,34,.97));
+        z-index: 76 !important;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bars {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1 1 auto; min-width: 0;
+    }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-label { width: 18px; flex: 0 0 18px; font-size: 10px; font-weight: 800; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar { position: relative; height: 16px; flex: 1 1 auto; min-width: 0; overflow: hidden; border: 1px solid #5f5148; border-radius: 2px; background: #15151b; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar > div { height: 100%; }
+    body.wb-mode #game-screen:has(#wb-world) #mobile-vitals .mv-bar > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+}

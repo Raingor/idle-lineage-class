@@ -3380,7 +3380,19 @@
     // Stop local world-channel idle chatter (single-player simulation).
     try { if (typeof _wcIdleTimer !== 'undefined' && _wcIdleTimer) { clearInterval(_wcIdleTimer); _wcIdleTimer = null; } } catch (e) {}
     // Creation UI: name input & Whale class stat tables when panel opens.
-    window.addEventListener('resize', function () { if (WB.inWorld) layoutWorld(); });
+    function syncWbViewportHeight() {
+      try {
+        var vv = window.visualViewport;
+        var h = vv && vv.height ? vv.height : window.innerHeight;
+        if (h > 0) document.documentElement.style.setProperty('--wb-vvh', Math.round(h) + 'px');
+      } catch (e) {}
+    }
+    window.addEventListener('resize', function () { syncWbViewportHeight(); if (WB.inWorld) layoutWorld(); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncWbViewportHeight);
+      window.visualViewport.addEventListener('scroll', syncWbViewportHeight);
+    }
+    syncWbViewportHeight();
   }
 
   function init() {

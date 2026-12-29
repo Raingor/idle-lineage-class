@@ -6,7 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="css/wb-classic-panels.css?v=3">
     <link rel="stylesheet" href="css/wb-landscape.css?v=1">
     <link rel="stylesheet" href="css/wb-classic-restore.css?v=13">
+    <link rel="stylesheet" href="css/wb-mobile-desktop-fixes.css?v=1">
     <!-- 📌 登入畫面：版本號貼齊金框底部（只改垂直錨定，水平位置沿用原設定不動）。
          金框實測（310.png 像素掃描）：上 8.75%、內框底線 60.8%（底部花紋到 62.9%）；
          #login-meta-layer 原 left:5.8% / width:25.4%（桌機）不變。 -->

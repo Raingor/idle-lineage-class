@@ -35,7 +35,11 @@
     lastRpc: {},        // last RPC result per method (diagnostics only)
     metrics: { cx: 0, cy: 0, ts: 44, w: 0, h: 0 },
     // 自動狩獵（掛機）：狀態只放前端排程與計數；每一次攻擊仍走 Whale attackMob 與權威回包。
-    autoHunt: { on: false, timer: null, busy: false, hits: 0, kills: 0, startedAt: 0 }
+    autoHunt: { on: false, timer: null, busy: false, hits: 0, kills: 0, startedAt: 0 },
+    // 雙擊鎖定自動攻擊：雙擊怪物後持續對同一目標送出 attackMob，點擊地圖其他位置即停止；
+    // 期間手動點技能會暫停自動攻擊（_castInFlight）並於施法回包後續攻。
+    autoAttack: { on: false, targetId: null, timer: null, busy: false, hits: 0, fails: 0, startedAt: 0, mapId: null, nextAt: 0, pauseUntil: 0 },
+    _castInFlight: 0
   };
   window.__whaleMode = WB;
   WB.hiddenMissing = { count: 0, ids: [] };
@@ -871,7 +875,9 @@
       });
       applyServerMapBinding(WB.mapId, res.world && res.world.mapBinding);
       WB.missingAssets = [];
+      stopAutoAttack('', { silent: true });
       WB._castingSkill = null;
+      WB._castInFlight = 0;
       resetMotionState();
       WB.entities = {};
       (res.entities || []).forEach(function (e) { if (e && e.id != null) WB.entities[String(e.id)] = e; });
@@ -3236,6 +3242,7 @@
     var ah = WB.autoHunt;
     if (!ah || ah.on) return;
     if (!WB.inWorld) { logSysSafe('<span class="wb-log-warn">尚未進入世界，無法開始自動狩獵。</span>'); return; }
+    stopAutoAttack('開始自動狩獵', { silent: true });
     ah.on = true; ah.hits = 0; ah.kills = 0; ah.startedAt = Date.now(); ah.busy = false;
     ah.timer = setInterval(autoHuntTick, 900);
     refreshAutoHuntUi();
@@ -3284,6 +3291,80 @@
         refreshAutoHuntUi();
       }
     }, 200);
+  }
+  // 雙擊鎖定自動攻擊：與手動攻擊共用 doAttack（走近相鄰格 → Whale attackMob），
+  // 每次出手間隔 WB_AA_INTERVAL_MS；停止條件：點擊地圖其他位置、目標死亡/消失、
+  // 目標旁無可站位置、無法靠近、角色死亡、切換地圖、登出/斷線。
+  var WB_AA_INTERVAL_MS = 1000;
+  var WB_AA_CAST_PAUSE_MS = 600;
+  var WB_AA_MAX_FAILS = 3;
+  // 供各施法入口（js/38 doCastSkill、js/41 技能面板 doCast）通知自動攻擊：施法期間暫停，
+  // 回包後短暫停頓再續攻（目標不變）。
+  WB.autoAttackCastBegin = function () { WB._castInFlight = (WB._castInFlight || 0) + 1; };
+  WB.autoAttackCastEnd = function () {
+    WB._castInFlight = Math.max(0, (WB._castInFlight || 0) - 1);
+    if (WB.autoAttack && WB.autoAttack.on) WB.autoAttack.pauseUntil = Date.now() + WB_AA_CAST_PAUSE_MS;
+  };
+  function autoAttackTargetAlive(id) {
+    var e = WB.entities[String(id)];
+    return !!(e && e.kind === 'npc' && e.isMonster && e.status !== 8 && !e.dead);
+  }
+  function stopAutoAttack(reason, opts) {
+    var aa = WB.autoAttack;
+    if (!aa) return;
+    if (aa.timer) { clearTimeout(aa.timer); aa.timer = null; }
+    var was = aa.on;
+    aa.on = false; aa.busy = false; aa.targetId = null; aa.fails = 0; aa.nextAt = 0; aa.pauseUntil = 0;
+    if (was && reason && !(opts && opts.silent)) logSysSafe('已停止自動攻擊（' + esc(reason) + '）。');
+  }
+  function startAutoAttack(id) {
+    var aa = WB.autoAttack;
+    if (!aa || !WB.inWorld) return;
+    if (!autoAttackTargetAlive(id)) return;
+    if (WB.autoHunt && WB.autoHunt.on) stopAutoHunt('改為雙擊鎖定自動攻擊');
+    if (aa.timer) { clearTimeout(aa.timer); aa.timer = null; }
+    aa.on = true; aa.targetId = num(id); aa.busy = false; aa.hits = 0; aa.fails = 0;
+    aa.startedAt = Date.now(); aa.mapId = WB.mapId; aa.nextAt = 0; aa.pauseUntil = 0;
+    selectTarget(aa.targetId);
+    logSysSafe('開始自動攻擊：' + esc(nameOf(aa.targetId)) + '（點擊地圖其他位置可停止）。');
+    autoAttackStep();
+  }
+  function autoAttackStep() {
+    var aa = WB.autoAttack;
+    if (!aa || !aa.on) return;
+    aa.timer = null;
+    if (!WB.inWorld || WB.mapId !== aa.mapId) { stopAutoAttack('已離開世界或切換地圖'); return; }
+    if (num(WB.self.hp) <= 0) { stopAutoAttack('角色生命值為 0'); return; }
+    var id = aa.targetId;
+    if (id == null) { stopAutoAttack(); return; }
+    if (!autoAttackTargetAlive(id)) { stopAutoAttack('目標已死亡'); return; }
+    if (aa.busy) return;
+    if (WB._castInFlight > 0) { aa.timer = setTimeout(autoAttackStep, 200); return; }
+    if (WB.moving) { aa.timer = setTimeout(autoAttackStep, 250); return; }
+    var now = Date.now();
+    var due = Math.max(aa.nextAt || 0, aa.pauseUntil || 0);
+    if (due > now + 30) { aa.timer = setTimeout(autoAttackStep, due - now); return; }
+    aa.busy = true;
+    aa.nextAt = now + WB_AA_INTERVAL_MS;
+    Promise.resolve(doAttack(id)).then(function (res) {
+      aa.busy = false;
+      if (!aa.on || aa.targetId !== id) return;
+      res = res || {};
+      if (res.ok) {
+        aa.hits++; aa.fails = 0;
+        if (res.targetDead) { stopAutoAttack('目標已死亡'); return; }
+      } else {
+        if (res.error === 'target_gone' || res.error === 'target_dead') { stopAutoAttack('目標已死亡'); return; }
+        if (res.error === 'no_adjacent_tile') { stopAutoAttack('目標旁沒有可站的位置'); return; }
+        if (res.error === 'move_failed') { stopAutoAttack('無法靠近目標'); return; }
+        aa.fails++;
+        if (aa.fails >= WB_AA_MAX_FAILS) { stopAutoAttack('攻擊未成立（' + (res.error || '伺服器無回應') + '）'); return; }
+      }
+      if (!aa.on) return;
+      var next = Math.max(aa.nextAt || 0, aa.pauseUntil || 0);
+      if (aa.timer) clearTimeout(aa.timer);
+      aa.timer = setTimeout(autoAttackStep, Math.max(60, next - Date.now()));
+    });
   }
   function renderUnsupportedTab(id, msg) {
     var el = $(id);
@@ -3352,11 +3433,13 @@
     var m = WB.metrics;
     var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
+    var aa = WB.autoAttack;
+    var aaHit = false; // 本次點擊是否落在目前自動攻擊的目標上（落在目標上才不停止）
     if (tok) {
-      if (tok.getAttribute('data-self')) return;
+      if (tok.getAttribute('data-self')) { if (aa && aa.on) stopAutoAttack('點擊地圖其他位置'); return; }
       var id = tok.getAttribute('data-entity-id');
       var e = WB.entities[String(id)];
-      if (!e) return;
+      if (!e) { if (aa && aa.on) stopAutoAttack('點擊地圖其他位置'); return; }
       // Feedback B：token 畫布有透明留白，原本整個長方形都攔截點擊，會讓附近地面很難點。
       // 只在可見名牌或腳底附近約 1.5 格寬、2.2 格高的範圍攔截；透明外圍交給地面點擊。
       var feet = posOf(e);
@@ -3372,14 +3455,21 @@
       var tightHit = labelHit || (Math.abs(ldx) <= cam.ts * 0.75 && ldy >= -cam.ts * 2.2 && ldy <= cam.ts * 0.35);
       if (!tightHit) { tok = null; }
       else {
-        if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
+        if (aa && aa.on && String(aa.targetId) === String(id)) aaHit = true;
+        if (e.kind === 'item') { if (aa && aa.on) stopAutoAttack('點擊地圖其他位置'); doPickUpDrop(num(e.id)); return; }
         if (e.kind === 'npc') {
-          if (e.isMonster) { selectTarget(num(e.id)); }
-          else { doInteractNpc(num(e.id)); }
+          if (e.isMonster) {
+            // 點另一隻怪物：先終止對原目標的自動攻擊，再改選這隻（雙擊才會鎖定攻擊它）。
+            if (aa && aa.on && !aaHit) stopAutoAttack('點擊地圖其他位置');
+            selectTarget(num(e.id));
+          }
+          else { if (aa && aa.on) stopAutoAttack('點擊地圖其他位置'); doInteractNpc(num(e.id)); }
         }
         return;
       }
     }
+    // 點擊地圖其他位置（地面、其他怪物、NPC、物品、自身）→ 終止自動攻擊，再照原本點擊行為處理。
+    if (aa && aa.on && !aaHit) stopAutoAttack('點擊地圖其他位置');
     // 滑鼠/觸控共用：螢幕點 → 世界格（與 posOf 同一條投影：iso 等距或平面格網）。
     var hit = screenToTile(ev.clientX - rect.left, ev.clientY - rect.top);
     var tx = hit.x, ty = hit.y;
@@ -3395,8 +3485,9 @@
     var e = WB.entities[String(id)];
     if (!e || e.kind !== 'npc' || !e.isMonster) return;
     selectTarget(id);
-    if (e.status === 8 || e.dead) return;
-    doAttack(id);
+    if (e.status === 8 || e.dead) { stopAutoAttack('目標已死亡'); return; }
+    // 雙擊一次即鎖定該怪物持續自動攻擊，直到點擊地圖其他位置或目標死亡。
+    startAutoAttack(id);
   }
   function selectTarget(id) {
     var changed = String(WB.targetUid) !== String(id);
@@ -3617,11 +3708,12 @@
     d.style.display = 'block';
     d.querySelector('.wb-dlg-close').addEventListener('click', function () { d.style.display = 'none'; });
   }
+  // 回傳 Promise<{ ok, targetDead?, error? }>：供自動攻擊排程判斷成敗與目標是否死亡。
   function doAttack(targetId) {
     var id = targetId != null ? targetId : WB.targetUid;
-    if (id == null) return;
+    if (id == null) return Promise.resolve({ ok: false, error: 'no_target' });
     var e = WB.entities[String(id)];
-    if (!e || e.status === 8 || e.dead) return;
+    if (!e || e.status === 8 || e.dead) return Promise.resolve({ ok: false, error: 'target_gone' });
     // 先走到攻擊範圍再攻擊：Whale 對超距/無視線目標是靜默丟棄（無 S_Attack 回包），
     // 前端若直接送 attackMob 只會得到 server_no_attack_response。相鄰格以可通行位元挑選，
     // 移動本身仍走 Whale 權威 moveTo；到步後重新確認目標仍活著才送攻擊。
@@ -3637,20 +3729,19 @@
         var dd = Math.max(Math.abs(tx - sx), Math.abs(ty - sy));
         if (dd < bestD) { bestD = dd; bestTile = { x: tx, y: ty }; }
       }
-      if (!bestTile) { logSysSafe('<span class="wb-log-warn">目標旁邊沒有可站的位置，無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return; }
-      rpc('moveTo', { x: bestTile.x, y: bestTile.y, map: WB.mapId, maxSteps: 24 }).then(function (mv) {
+      if (!bestTile) { logSysSafe('<span class="wb-log-warn">目標旁邊沒有可站的位置，無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return Promise.resolve({ ok: false, error: 'no_adjacent_tile' }); }
+      return rpc('moveTo', { x: bestTile.x, y: bestTile.y, map: WB.mapId, maxSteps: 24 }).then(function (mv) {
         var t2 = WB.entities[String(id)];
-        if (!t2 || t2.status === 8 || t2.dead) return;
-        if (!mv.ok) { logSysSafe('<span class="wb-log-warn">靠近目標失敗（' + esc(mv.error || '伺服器無回應') + '），無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return; }
-        attackNow(id);
+        if (!t2 || t2.status === 8 || t2.dead) return { ok: false, error: 'target_gone' };
+        if (!mv.ok) { logSysSafe('<span class="wb-log-warn">靠近目標失敗（' + esc(mv.error || '伺服器無回應') + '），無法攻擊 ' + esc(nameOf(id)) + '。</span>'); return { ok: false, error: 'move_failed' }; }
+        return attackNow(id);
       });
-      return;
     }
-    attackNow(id);
+    return attackNow(id);
   }
   function attackNow(id) {
-    rpc('attackMob', { mobUid: num(id) }).then(function (res) {
-      if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立（' + esc(res.error || '伺服器無回應') + '），請稍後再試' + '</span>'); return; }
+    return rpc('attackMob', { mobUid: num(id) }).then(function (res) {
+      if (!res.ok) { logSysSafe('<span class="wb-log-warn">攻擊沒有成立（' + esc(res.error || '伺服器無回應') + '），請稍後再試' + '</span>'); return { ok: false, error: res.error || 'server_no_attack_response' }; }
       var ce = res.combatEvent || {};
       if (res.character) { WB.self = Object.assign(WB.self, res.character); renderHud(); }
       if (ce.targetDead) {
@@ -3660,6 +3751,7 @@
         if (String(WB.targetUid) === String(id)) WB.targetUid = null;
       }
       renderWorld(); renderTargetBar();
+      return { ok: true, targetDead: !!ce.targetDead, damage: ce.damage };
     });
   }
   function doCastSkill(skillId) {
@@ -3672,7 +3764,11 @@
       return;
     }
     WB._castingSkill = { name: sk ? sk.name : '', id: num(skillId), at: Date.now() };
+    // 自動攻擊期間手動施法：標記施法進行中讓自動攻擊暫停，回包後再續攻（目標不變）。
+    WB.autoAttackCastBegin();
+    var castDone = function () { WB.autoAttackCastEnd(); };
     rpc('castSkill', payload).then(function (res) {
+      castDone();
       if (!res.ok) {
         logSysSafe('<span class="wb-log-warn">技能沒有成立（魔力 ' + num(WB.self.mp) + '/' + num(WB.self.maxMp) + '）</span>');
         return;
@@ -3753,6 +3849,7 @@
   }
   function resetToLoginAfterDisconnect(message) {
     stopAutoHunt('斷線');
+    stopAutoAttack('斷線');
     resetMotionState();
     WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
     WB.connection.reloginRequired = false;
@@ -3794,6 +3891,7 @@
   function leaveToLogin() {
     stopMovePrediction();
     stopAutoHunt('登出');
+    stopAutoAttack('登出');
     rpc('logout', {}).then(function (res) {
       resetMotionState();
       WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
@@ -3853,6 +3951,7 @@
       }
       case 'world': {
         var mapChanged = num(WB.mapId) !== num(d.mapId);
+        if (mapChanged) stopAutoAttack('切換地圖');
         WB.mapId = d.mapId; WB.self.mapId = d.mapId;
         // 伺服器推播的 map 綁定（S_MapID 尾端）：沒回報/版本切片後沒綁定 → 不畫皮皮地形。
         var bindingChanged = applyServerMapBinding(d.mapId, d.mapBinding);
@@ -3918,6 +4017,7 @@
         if (d.id != null) {
           delete WB.entities[String(d.id)];
           if (String(WB.targetUid) === String(d.id)) WB.targetUid = null;
+          if (WB.autoAttack && WB.autoAttack.on && String(WB.autoAttack.targetId) === String(d.id)) stopAutoAttack('目標已消失');
           if (WB.inWorld) { renderWorld(); renderTargetBar(); }
         }
         break;
@@ -4056,6 +4156,7 @@
         }
         if (num(d.action) === 8) {
           if (ae) { ae.status = 8; }
+          if (WB.autoAttack && WB.autoAttack.on && String(WB.autoAttack.targetId) === String(d.id)) stopAutoAttack('目標已死亡');
           if (String(d.id) === String(WB.self.id) && WB.self) WB.self._dead = true;
           animateMobSprite(d.id);
           playAction(d.id, 'death', { force: true });
@@ -4157,6 +4258,7 @@
       }
       case 'kicked': {
         WB.inWorld = false;
+        stopAutoAttack('連線中斷');
         logSysSafe('<span class="wb-log-err">連線已中斷，請重新登入。</span>');
         break;
       }

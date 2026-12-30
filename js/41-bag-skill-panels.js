@@ -986,10 +986,13 @@
     // （不重寫特效邏輯、不猜技能）。離開世界時 js/38 會自己清掉這個欄位。
     try {
       W._castingSkill = { name: sk.name, id: id, at: Date.now() };
+      // 通知 js/38：施法期間暫停雙擊鎖定的自動攻擊，回包後續攻（目標不變）。
+      if (typeof W.autoAttackCastBegin === 'function') W.autoAttackCastBegin();
     } catch (e) {}
     render(true);
 
     rpc('castSkill', payload).then(function (res) {
+      try { if (typeof W.autoAttackCastEnd === 'function') W.autoAttackCastEnd(); } catch (e) {}
       delete P.skillLock[id];
       var cap = P.casting && P.casting.id === id ? P.casting.events.slice() : [];
       P.casting = null;

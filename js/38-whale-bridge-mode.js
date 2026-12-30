@@ -2285,10 +2285,11 @@
     var img = $('wb-status-portrait');
     if (img && avatar) {
       var wpn = CLASS_WPN[ct] || 'sword1';
-      var src = 'assets/classanim/' + encodeURIComponent(avatar + CLASS_DIR_SUFFIX[4]) + '/' + wpn + '_idle_0.png';
-      if (img.getAttribute('data-src') !== src) {
-        img.setAttribute('data-src', src);
-        paintStatusPortrait(src);
+      var animSrc = 'assets/classanim/' + encodeURIComponent(avatar + CLASS_DIR_SUFFIX[4]) + '/' + wpn + '_idle_0.png';
+      var illSrc = 'assets/character/' + encodeURIComponent(avatar) + '.png';
+      if (img.getAttribute('data-src') !== illSrc) {
+        img.setAttribute('data-src', illSrc);
+        paintStatusPortrait(illSrc, true, animSrc);
       }
     }
     sp.style.backgroundImage = 'none';
@@ -2322,26 +2323,59 @@
       var scale = Math.min((cv.width - pad * 2) / bw, (cv.height - pad * 2) / bh);
       var dw = bw * scale, dh = bh * scale;
       var dx = (cv.width - dw) / 2, dy = cv.height - pad - dh;
-      g.imageSmoothingEnabled = false;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
       g.drawImage(im, x0, y0, bw, bh, dx, dy, dw, dh);
       WB_PORTRAIT_DRAWN = true;
       return true;
     } catch (e) { return false; }
   }
-  function paintStatusPortrait(src) {
+  function drawStatusPortraitCover(im) {
+    var cv = $('wb-status-portrait-canvas');
+    if (!cv || !cv.getContext || !im || !im.naturalWidth) return false;
+    try {
+      var g = cv.getContext('2d');
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      var sw = im.naturalWidth, sh = im.naturalHeight;
+      var targetRatio = cv.width / cv.height;
+      var srcRatio = sw / sh;
+      var cw = sw, ch = sh, sx = 0, sy = 0;
+      if (srcRatio > targetRatio) {
+        cw = sh * targetRatio;
+        sx = (sw - cw) / 2;
+      } else {
+        ch = sw / targetRatio;
+        sy = (sh - ch) * 0.25;
+      }
+      g.drawImage(im, sx, sy, cw, ch, 0, 0, cv.width, cv.height);
+      WB_PORTRAIT_DRAWN = true;
+      return true;
+    } catch (e) { return false; }
+  }
+  function paintStatusPortrait(src, cover, fallbackSrc) {
     var cv = $('wb-status-portrait-canvas');
     if (!cv || !cv.getContext) return;
     var mySeq = ++WB_PORTRAIT_SEQ;
     // 先用世界已載入的主角 idle 幀頂著，公網慢載時頭像不空白。
     var simg = document.querySelector('.wb-tok.wb-self img.wb-body');
-    if (simg && simg.complete && simg.naturalWidth) drawStatusPortraitSource(simg);
+    if (!cover && simg && simg.complete && simg.naturalWidth) drawStatusPortraitSource(simg);
     // 保留 Image 參考並提高優先度：公網 RTT 較慢時若只存區域變數，未載完的 Image 可能被 GC。
     var im = new Image();
     WB_PORTRAIT_IMG = im;
     try { im.fetchPriority = 'high'; } catch (e) {}
     im.onload = function () {
       if (mySeq !== WB_PORTRAIT_SEQ) return;
-      drawStatusPortraitSource(im);
+      if (cover) {
+        if (!drawStatusPortraitCover(im)) drawStatusPortraitSource(im);
+      } else {
+        drawStatusPortraitSource(im);
+      }
+    };
+    im.onerror = function () {
+      if (mySeq !== WB_PORTRAIT_SEQ) return;
+      if (cover && fallbackSrc) paintStatusPortrait(fallbackSrc, false, null);
     };
     im.src = src;
   }

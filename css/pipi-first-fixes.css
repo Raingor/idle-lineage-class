@@ -1,0 +1,27 @@
+/* Pipi-first local-safe UI fixes: higher-quality local legal portrait illustration + consistent status panel readability.
+   These are LOCAL_LEGAL assets (assets/character/*.png, existing repo); NOT Pipi original artwork. */
+body.wb-mode #game-screen:has(#wb-world) #wb-status-portrait-canvas { image-rendering: auto !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-classic-status { align-items: stretch !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-status-portrait-wrap {
+    background: radial-gradient(circle at 50% 32%, #3b2f22 0%, #1d150f 68%, #0d0906 100%) !important;
+    border-right: 1px solid rgba(178, 144, 88, .35);
+    border-radius: 2px;
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, .55);
+}
+body.wb-mode #game-screen:has(#wb-world) #wb-status-main { gap: 4px !important; padding: 1px 2px 1px 4px !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-status-top { align-items: center !important; }
+body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls { color: #e8d7b0 !important; text-shadow: 0 1px 2px #000; }
+body.wb-mode #game-screen:has(#wb-world) #wb-status-top .wbs-name { color: #fff5dc !important; text-shadow: 0 1px 2px #000; }
+body.wb-mode #game-screen:has(#wb-world) #wb-status-main .wbs-stats {
+    color: #d9c8a5 !important; background: rgba(12, 8, 5, .45);
+    border: 1px solid rgba(140, 107, 49, .35); border-radius: 2px; padding: 1px 4px;
+}
+body.wb-mode #game-screen:has(#wb-world) #wb-status-main .wbs-stat strong { color: #f3dfae !important; }
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-bg {
+    border-color: #a98643 !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text,
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text {
+    font-family: var(--wb-serif, serif) !important; text-shadow: 0 1px 2px #000; font-weight: 700;
+}
+body.wb-mode #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text { color: #f0ddb2 !important; }

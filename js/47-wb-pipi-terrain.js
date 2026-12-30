@@ -200,13 +200,28 @@
       return tlx[a] - tlx[b];
     });
     var ox = new Int16Array(n), oy = new Int16Array(n), oc = new Uint32Array(n);
-    for (i = 0; i < n; i++) { var j = order[i]; ox[i] = tlx[j]; oy[i] = tly[j]; oc[i] = tcode[j]; }
+    var ol = new Int16Array(n), od = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      var j = order[i];
+      ox[i] = tlx[j]; oy[i] = tly[j]; oc[i] = tcode[j];
+      ol[i] = tly2[j]; od[i] = tly[j] + tly2[j] * 3;   // 同 Pipi depth = tilePoint.y + layer*3（block 內 relative art px）
+    }
+    // Pipi 原生通行邊界：block.edges（base64 64x64，bit0 東 / bit1 北）。只用來做客戶端
+    // 點擊/路徑預檢與 Pipi 原版一致；不改變 Whale 權威（真正每一步仍由 Whale 判定）。
+    var edges = null;
+    try {
+      if (d.edges) {
+        var rawE = atob(d.edges), ue = new Uint8Array(rawE.length);
+        for (i = 0; i < rawE.length; i++) ue[i] = rawE.charCodeAt(i);
+        edges = ue;
+      }
+    } catch (e) { edges = null; }
     st.blocks[key] = {
       bx: bx, by: by,
       // block 左上角在等距螢幕座標（art px）
       baseX: (bx + by) * BLOCK_CELLS * SPRITE_PX,
       baseY: (by - bx) * BLOCK_CELLS * (SPRITE_PX / 2),
-      floor: floor, decor: decor, ox: ox, oy: oy, oc: oc, objCount: n
+      floor: floor, decor: decor, ox: ox, oy: oy, oc: oc, ol: ol, od: od, edges: edges, objCount: n
     };
     for (i = 0; i < floor.length; i++) if (floor[i]) st.atlases[floor[i] >>> 8] = true;
     decor.forEach(function (r) { if (r.code) st.atlases[r.code >>> 8] = true; });
@@ -368,8 +383,10 @@
     st.cellsDrawn = cells;
     st.missingAtlasDraws = missingAtlas;
     st.lastPaintMs = ((window.performance && performance.now) ? performance.now() : Date.now()) - t0;
+    st.paintBlocks = visibleBlocks;
     st.paint = { camPxX: camPxX, camPxY: camPxY, ts: ts, Mpx: Mpx, dpr: dpr, W: W, H: H,
       cx: (cx != null ? num(cx) : W / 2), cy: (cy != null ? num(cy) : H / 2) };
+    st._frontSig = '';
     return true;
   }
 
@@ -506,10 +523,241 @@
              percent: Math.round(st.cfg.blocks.length * cell * cell / total * 10000) / 100 };
   }
 
+  // ── Pipi 原版可通行邊界（terrain-math.navigation walkable/canStep）────────────────
+  function pipiState(mapId) {
+    var st = states[String(num(mapId))];
+    return (st && st.ready) ? st : null;
+  }
+  function pipiEdge(st, x, y) {
+    if (!st || !isFinite(x) || !isFinite(y)) return -1;
+    var bx = Math.floor(x / BLOCK_CELLS), by = Math.floor(y / BLOCK_CELLS);
+    var b = st.blocks[blockKey(bx, by)];
+    if (!b || !b.edges) return -1;
+    var lx = ((x % BLOCK_CELLS) + BLOCK_CELLS) % BLOCK_CELLS;
+    var ly = ((y % BLOCK_CELLS) + BLOCK_CELLS) % BLOCK_CELLS;
+    var v = b.edges[ly * BLOCK_CELLS + lx];
+    return (v == null ? -1 : v);
+  }
+  function pipiWalkable(st, x, y) {
+    if (!st) return false;
+    var v = pipiEdge(st, x, y);
+    if (v < 0) return false;
+    if (v & 3) return true;
+    var w = pipiEdge(st, x - 1, y);
+    if (w >= 0 && (w & 1)) return true;
+    var so = pipiEdge(st, x, y + 1);
+    if (so >= 0 && (so & 2)) return true;
+    return false;
+  }
+  function pipiCardinal(st, ax, ay, bx, by, arrows) {
+    var dx = bx - ax, dy = by - ay;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return false;
+    var ea = pipiEdge(st, ax, ay), eb = pipiEdge(st, bx, by);
+    if (ea < 0 || eb < 0) return false;
+    var n = arrows ? 8 : 2, e = arrows ? 4 : 1;
+    if (dy === -1) return (ea & n) !== 0;
+    if (dx === 1) return (ea & e) !== 0;
+    if (dy === 1) return (eb & n) !== 0;
+    return (eb & e) !== 0;
+  }
+  function pipiCanStep(st, ax, ay, bx, by, arrows) {
+    if (!st) return false;
+    if (pipiEdge(st, ax, ay) < 0 || pipiEdge(st, bx, by) < 0) return false;
+    var dx = bx - ax, dy = by - ay;
+    if (!dx && !dy) return arrows || pipiWalkable(st, bx, by);
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
+    if (!dx || !dy) return pipiCardinal(st, ax, ay, bx, by, arrows);
+    var hx = bx, hy = ay, vx = ax, vy = by;   // 同 Pipi canStep：斜向必須兩個正交角都可走
+    if (pipiEdge(st, hx, hy) < 0 || pipiEdge(st, vx, vy) < 0) return false;
+    return pipiCardinal(st, ax, ay, hx, hy, arrows) && pipiCardinal(st, hx, hy, bx, by, arrows) &&
+           pipiCardinal(st, ax, ay, vx, vy, arrows) && pipiCardinal(st, vx, vy, bx, by, arrows);
+  }
+  // 回傳 true/false；地形未就緒或超出 Pipi block → null（未知，交回 Whale 位元，不自行封鎖）。
+  function pipiWalkableApi(mapId, x, y) {
+    var st = pipiState(mapId);
+    if (!st) return null;
+    if (pipiEdge(st, x, y) < 0) return null;
+    return pipiWalkable(st, x, y);
+  }
+  function pipiCanStepApi(mapId, ax, ay, bx, by) {
+    var st = pipiState(mapId);
+    if (!st) return null;
+    if (pipiEdge(st, ax, ay) < 0 || pipiEdge(st, bx, by) < 0) return null;
+    return pipiCanStep(st, ax, ay, bx, by, false);
+  }
+
+  // ── Pipi 式前景遮擋（front overlay）：高層物件（layer>1）在角色面前時蓋住角色像素 ──
+  // Pipi native-terrain-client 用 front canvas（z-index 高於角色）畫遮擋列；這裡用同一原則：
+  // 角色腳底 depth = project.y（art px），只把 depth > 角色 depth+1 且 layer>1、與角色 sprite
+  // bbox 相交的 object 重畫在 overlay 上。如此站在屋後/屋頂格的角色被屋頂遮住，不再像踩在屋頂。
+  // （Pipi 另有 houses.json 進入屋內時整組屋頂 cutaway；本機研究素材未含 houses.json，故只做遮擋，
+  //  不猜測屋頂群組。）
+  function ensureFrontCanvas() {
+    var world = document.getElementById('wb-world');
+    if (!world) return null;
+    var cv = document.getElementById('wb-terrain-front-canvas');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.id = 'wb-terrain-front-canvas';
+      cv.style.position = 'absolute';
+      cv.style.left = '0';
+      cv.style.top = '0';
+      cv.style.width = '100%';
+      cv.style.height = '100%';
+      cv.style.pointerEvents = 'none';
+      cv.style.zIndex = '2';
+      cv.style.display = 'none';
+      world.appendChild(cv);
+    }
+    return cv;
+  }
+  function hideFront() {
+    var cv = document.getElementById('wb-terrain-front-canvas');
+    if (!cv) return;
+    cv.style.display = 'none';
+    cv._sig = '';
+  }
+  // 角色 sprite 圖檔有大量透明留白（例如 218x163 只看得到 18x59），若用 <img> 的整張
+  // bounding rect 當遮擋 clip，會把旁邊不符 depth 的物件也重畫、蓋到其他角色。第一次遇到
+  // 每個 src 時掃 alpha 求實際不透明 bbox（natural px），快取在 img 元素上（換幀才重算）。
+  function frontSpriteBox(im) {
+    var key = im.currentSrc || im.src || '';
+    if (im._wbFrontSrc === key && im._wbFrontBox !== undefined) return im._wbFrontBox;
+    var nw = im.naturalWidth | 0, nh = im.naturalHeight | 0, box = null;
+    if (nw > 0 && nh > 0) {
+      try {
+        var c = document.createElement('canvas'); c.width = nw; c.height = nh;
+        var cx = c.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(im, 0, 0);
+        var data = cx.getImageData(0, 0, nw, nh).data;
+        var x0 = nw, y0 = nh, x1 = -1, y1 = -1;
+        for (var y = 0; y < nh; y++) {
+          var row = y * nw * 4;
+          for (var x = 0; x < nw; x++) {
+            if (data[row + x * 4 + 3] > 8) {
+              if (x < x0) x0 = x; if (x > x1) x1 = x;
+              if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 >= x0) box = { x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1 };
+      } catch (e) { box = null; }
+    }
+    im._wbFrontSrc = key; im._wbFrontBox = box;
+    return box;
+  }
+  function paintFront(wb, mapId) {
+    if (!wb || !wb.iso || !wb.metrics) { hideFront(); return; }
+    var st = pipiState(mapId);
+    if (!st || !st.paintBlocks || !st.paintBlocks.length || !st.ready) { hideFront(); return; }
+    var cv = ensureFrontCanvas();
+    if (!cv) return;
+    var world = document.getElementById('wb-world');
+    if (!world) { hideFront(); return; }
+    var m = wb.metrics, W = num(m.w), H = num(m.h);
+    if (!W || !H) { hideFront(); return; }
+    var toks = world.querySelectorAll('#wb-tokens .wb-tok');
+    var worldRect = world.getBoundingClientRect();
+    var camPx = wb.iso.camPx || { x: 0, y: 0 };
+    var ts = num(wb.iso.ts) || 44, scale = ts / SPRITE_PX;
+    var mcx = num(m.cx), mcy = num(m.cy);
+    var actors = [], sigParts = [];
+    for (var ti = 0; ti < toks.length; ti++) {
+      var el = toks[ti];
+      if (el.classList.contains('wb-tok-leave')) continue;
+      var im = el.querySelector ? el.querySelector('img.wb-body') : null;
+      if (!im) continue;
+      var tr = el.style.transform || '';
+      var mt = /translate3d\((-?[\d.]+)px,\s*(-?[\d.]+)px/.exec(tr);
+      if (!mt) continue;
+      var fx = parseFloat(mt[1]), fy = parseFloat(mt[2]);
+      var rr = im.getBoundingClientRect();
+      var bw = rr.width, bh = rr.height;
+      if (!(bw > 0 && bh > 0)) continue;
+      var fb = frontSpriteBox(im);
+      var nw = im.naturalWidth || 0, nh = im.naturalHeight || 0;
+      var bx0, by0, bwv, bhv;
+      if (fb && nw > 0 && nh > 0) {
+        var kx = bw / nw, ky = bh / nh;
+        bx0 = rr.left - worldRect.left + fb.x0 * kx;
+        by0 = rr.top - worldRect.top + fb.y0 * ky;
+        bwv = (fb.x1 - fb.x0) * kx;
+        bhv = (fb.y1 - fb.y0) * ky;
+      } else {
+        bx0 = rr.left - worldRect.left; by0 = rr.top - worldRect.top; bwv = bw; bhv = bh;
+      }
+      if (!(bwv > 0 && bhv > 0)) continue;
+      if (bx0 > W || by0 > H || bx0 + bwv < 0 || by0 + bhv < 0) continue;
+      var depthArt = (fy - mcy + camPx.y) * (SPRITE_PX / ts);
+      var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt };
+      actors.push(box);
+      sigParts.push(Math.round(fx * 100), Math.round(fy * 100), Math.round(bx0), Math.round(by0), Math.round(bwv), Math.round(bhv), Math.round(depthArt * 100));
+    }
+    var sig = [st.mapId, Math.round(camPx.x * 100), Math.round(camPx.y * 100), ts, W, H, Math.round(mcx * 10), Math.round(mcy * 10), actors.length, sigParts.join(',')].join('|');
+    if (cv._sig === sig && cv.style.display === 'block') return;
+    cv._sig = sig;
+    var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    var cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    cv.style.display = 'block';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (!actors.length) { cv.style.display = 'none'; return; }
+    ctx.imageSmoothingEnabled = false;
+    ctx.mozImageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+    var blocks = st.paintBlocks, atlases = st.atlases;
+    for (var ai = 0; ai < actors.length; ai++) {
+      var a = actors[ai];
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.floor(a.x), Math.floor(a.y), Math.ceil(a.w), Math.ceil(a.h));
+      ctx.clip();
+      var sel = [], limit = a.depth + 1;
+      for (var bi = 0; bi < blocks.length; bi++) {
+        var blk = blocks[bi];
+        var bx0s = Math.round(mcx + blk.baseX * scale - camPx.x);
+        var by0s = Math.round(mcy + blk.baseY * scale - camPx.y);
+        // 粗略 block 螢幕範圍（物件局部座標 0..~160 sprite 格）：太遠的 block 直接跳過
+        var bxMin = bx0s - 4 * ts, bxMax = bx0s + 140 * ts, byMin = by0s - 34 * ts, byMax = by0s + 34 * ts;
+        if (bxMin > a.x + a.w || bxMax < a.x || byMin > a.y + a.h || byMax < a.y) continue;
+        var ox = blk.ox, oy = blk.oy, oc = blk.oc, ol = blk.ol, od = blk.od, baseY = blk.baseY;
+        for (var oi = 0; oi < oc.length; oi++) {
+          var code = oc[oi];
+          if (!code) continue;
+          if (ol[oi] <= 1) continue;
+          var dep = baseY + od[oi];
+          if (dep <= limit) continue;
+          var px = bx0s + Math.round(ox[oi] * scale);
+          if (px + ts <= a.x || px >= a.x + a.w) continue;
+          var py = by0s + Math.round(oy[oi] * scale);
+          if (py + ts <= a.y || py >= a.y + a.h) continue;
+          sel.push({ code: code, px: px, py: py, dep: dep, layer: ol[oi], oy: oy[oi], ox: ox[oi] });
+        }
+      }
+      // 跨 block 仍依 Pipi (depth, layer, local y, local x) 全域順序，避免相鄰 block 物件疊錯。
+      if (sel.length > 1) sel.sort(function (p, q) {
+        if (p.dep !== q.dep) return p.dep - q.dep;
+        if (p.layer !== q.layer) return p.layer - q.layer;
+        if (p.oy !== q.oy) return p.oy - q.oy;
+        return p.ox - q.ox;
+      });
+      for (var si = 0; si < sel.length; si++) {
+        var sd = sel[si], simg = atlases[sd.code >>> 8];
+        if (!simg || !simg.complete || !simg.naturalWidth) continue;
+        var sidx = sd.code & 0xff;
+        ctx.drawImage(simg, (sidx & 15) * SPRITE_PX, (sidx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, sd.px, sd.py, ts, ts);
+      }
+      ctx.restore();
+    }
+  }
+
   // 不是皮皮地形圖時清掉殘留（回 2005 / fallback / 未提供地圖）
   function release() {
     var cv = document.getElementById('wb-terrain-canvas');
     if (cv) { cv.style.display = 'none'; cv.style.transform = 'translate(0px,0px)'; cv._wbTf = ''; }
+    hideFront();
     var WB = window.__whaleMode;
     if (WB) { WB.iso = null; WB.terrain = null; }
   }
@@ -554,8 +802,12 @@
     config: cfgOf,
     state: stateOf,
     pan: pan,
+    front: paintFront,
     release: release,
     minimap: minimap,
-    blockKey: blockKey
+    blockKey: blockKey,
+    navigation: { edgeRaw: pipiEdge, walkable: pipiWalkable, canStep: pipiCanStep, state: pipiState },
+    walkable: pipiWalkableApi,
+    canStep: pipiCanStepApi
   };
 })();

@@ -1127,8 +1127,11 @@
   // 邏輯位只給鏡頭，鏡頭再以 Pipi followCamera 的 120ms 指數衰減跟隨（>1 格或 snap 直接貼）。
   var WB_ACTORS = {};        // rtKey -> { restX, restY, facing, cur, queue, snap, lastDur, nWalk }
   var WB_MOB_STEP = {};      // entity key -> { at, gaps, stepMs }：Whale `move` 到達間隔的量測
-  var WB_SELF_STEP_MS = 210; // 預測步長 = whale-bridge sendMoveStep 的 210ms pacing（實測 selfMove 間隔 209–213ms，抖動 119–302ms）
-  var WB_ACTOR_STEP_MS = 420; // 首次 move 尚未量到節奏時的預設步長
+  // Pipi 原版步長：pipi-core startup-core.js createLockstepSampler 以每一步 stepDurationMs（原生伺服器提供；
+  // classic 預設 fallback 560ms）推進，motion-v2 原版玩家/怪物亦以 560ms 步行一格；使用者反映 210ms 過快。
+  // 這裡自己預測與送包節奏都用 560ms/步（whale-bridge 的 210ms 只是 bridge 節流，非 Pipi 步頻）。
+  var WB_SELF_STEP_MS = 560;
+  var WB_ACTOR_STEP_MS = 560; // 首次 move 尚未量到節奏時的預設步長（同 Pipi 560ms；之後仍由封包間隔中位數覆蓋）
   var WB_MOTION_RAF = 0;
   var WB_MINIMAP_AT = 0;
   var WB_HIDDEN_MISSING = {}; // 目前因缺素材而不建立的實體 key（QA/小地圖用；WB.missingAssets 仍保留）
@@ -2116,6 +2119,9 @@
       stepMotion();
       updateScenePan(true);
       paintTokens();
+      if (window.WB_PIPI_TERRAIN && typeof window.WB_PIPI_TERRAIN.front === 'function') {
+        try { window.WB_PIPI_TERRAIN.front(WB, num(WB.mapId)); } catch (e) {}
+      }
       var t = nowMs();
       if (t - WB_MINIMAP_AT >= 150) { WB_MINIMAP_AT = t; renderMinimap(); }
       checkMoveFinish();
@@ -2195,6 +2201,7 @@
     }
   }
   function cancelSelfPrediction() {
+    if (WB_PREDICTION && WB_PREDICTION.timer) { try { clearTimeout(WB_PREDICTION.timer); } catch (e) {} WB_PREDICTION.timer = 0; }
     var a = WB_ACTORS['__self__'];
     if (a) { a.cur = null; a.queue.length = 0; }
     WB_PREDICTION = null;
@@ -2232,11 +2239,13 @@
         }
       }
     }
+    if (WB_PREDICTION && WB_PREDICTION.timer) { try { clearTimeout(WB_PREDICTION.timer); } catch (e) {} WB_PREDICTION.timer = 0; }
     WB.moving = false;
     WB_PREDICTION = null;
     updateScenePan();
     renderHud();
     renderWorld();
+    if (window.WB_PIPI_TERRAIN && window.WB_PIPI_TERRAIN.front) { try { window.WB_PIPI_TERRAIN.front(WB, num(WB.mapId)); } catch (e) {} }
     if (message) logSysSafe(message);
   }
   function checkMoveFinish() {
@@ -2459,25 +2468,40 @@
     if (lx < 0 || lx >= wm.w || ly < 0 || ly >= wm.h) return 0;
     return wm.tiles[lx * wm.h + ly] || 0;
   }
+  // Pipi 原生地形邊界（js/47 提供；地形未就緒或超出 Pipi block 回 null → 沿用 Whale 位元）。
+  // 客戶端點擊/路徑預檢同時遵守 Pipi 原版可走性；伺服器 Whale 仍是最終權威。
+  function pipiPointAllows(x, y) {
+    var T = window.WB_PIPI_TERRAIN;
+    if (!T || typeof T.walkable !== 'function') return true;
+    return T.walkable(WB.mapId, x, y) !== false;
+  }
+  function pipiStepAllows(x, y, nx, ny) {
+    var T = window.WB_PIPI_TERRAIN;
+    if (!T || typeof T.canStep !== 'function') return true;
+    return T.canStep(WB.mapId, x, y, nx, ny) !== false;
+  }
   function walkIsPassable(wm, x, y, heading) {
     if (heading < 0 || heading > 7) return false;
     var tile1 = walkFlags(wm, x, y);
     var nx = x + WB_WALK_DX[heading], ny = y + WB_WALK_DY[heading];
     var tile2 = walkFlags(wm, nx, ny);
     if ((tile2 & 3) === 0) return false;
+    var ok = false;
     switch (heading) {
-      case 0: return (tile1 & 2) !== 0;
-      case 1: return ((walkFlags(wm, x, y - 1) & 1) !== 0) || ((walkFlags(wm, x + 1, y) & 2) !== 0);
-      case 2: return (tile1 & 1) !== 0;
-      case 3: return (walkFlags(wm, x, y + 1) & 1) !== 0;
-      case 4: return (tile2 & 2) !== 0;
-      case 5: return ((tile2 & 1) !== 0) || ((tile2 & 2) !== 0);
-      case 6: return (tile2 & 1) !== 0;
-      case 7: return (walkFlags(wm, x - 1, y) & 2) !== 0;
+      case 0: ok = (tile1 & 2) !== 0; break;
+      case 1: ok = ((walkFlags(wm, x, y - 1) & 1) !== 0) || ((walkFlags(wm, x + 1, y) & 2) !== 0); break;
+      case 2: ok = (tile1 & 1) !== 0; break;
+      case 3: ok = (walkFlags(wm, x, y + 1) & 1) !== 0; break;
+      case 4: ok = (tile2 & 2) !== 0; break;
+      case 5: ok = ((tile2 & 1) !== 0) || ((tile2 & 2) !== 0); break;
+      case 6: ok = (tile2 & 1) !== 0; break;
+      case 7: ok = (walkFlags(wm, x - 1, y) & 2) !== 0; break;
     }
-    return false;
+    if (!ok) return false;
+    return pipiStepAllows(x, y, nx, ny);
   }
   function walkIsPassablePoint(wm, x, y) {
+    if (!pipiPointAllows(x, y)) return false;
     return walkIsPassable(wm, x, y - 1, 4) || walkIsPassable(wm, x + 1, y, 6) ||
            walkIsPassable(wm, x, y + 1, 0) || walkIsPassable(wm, x - 1, y, 2);
   }
@@ -3420,7 +3444,9 @@
     a.cur.start = now;
     a.e = 0; a.perf = now; a.hold = 0; a.waitSince = -Infinity; a.late.length = 0;
     a.facing = a.cur.facing;
-    var pred = { pts: pts, total: pts.length, acked: 0, finished: false, pendingFinish: null, startedAt: now };
+    var pred = { pts: pts, total: pts.length, acked: 0, sent: 0, sending: false, timer: 0, rpcDone: false,
+      targetX: pts[pts.length - 1].x, targetY: pts[pts.length - 1].y,
+      finished: false, pendingFinish: null, startedAt: now };
     WB_PREDICTION = pred;
     return pred;
   }
@@ -3443,11 +3469,74 @@
     }
     WB.moving = true;
     WB._moveSteps = 0;
-    startMovePrediction(waypoints);
+    var pred = startMovePrediction(waypoints);
+    if (pred) { pred.targetX = tx; pred.targetY = ty; }
     updateScenePan();
     renderWorld();
-    movePathStep(waypoints, 0);
+    if (pred) sendSelfStep(pred);
+    else movePathStep(waypoints, 0);
   }
+  // 新步進節奏（Pipi 560ms/步）：自己預測佇列與送包都用同一個 startedAt + i*WB_SELF_STEP_MS 排程。
+  // 每一步送 whale-bridge `move`（單步 C_MOVE；bridge 每次 RPC 等 ≤90ms 收 Whale reject/correction），
+  // 下一步等到 due 才送；被封鎖/拒絕/傳送立即取消預測並貼回 Whale 權威座標。舊 `moveTo` 一次在
+  // bridge 內用 210ms/步連送會被 Whale 接受但比 Pipi 原版快，僅在無預測（無地形資料）時保留 fallback。
+  function scheduleSelfStep(pred) {
+    if (WB_PREDICTION !== pred) return;
+    var due = pred.startedAt + pred.sent * WB_SELF_STEP_MS;
+    var wait = due - nowMs();
+    if (wait <= 0) { sendSelfStep(pred); return; }
+    pred.timer = setTimeout(function () {
+      pred.timer = 0;
+      if (WB_PREDICTION !== pred) return;
+      sendSelfStep(pred);
+    }, Math.max(1, Math.ceil(wait)));
+  }
+  function sendSelfStep(pred) {
+    if (WB_PREDICTION !== pred || pred.sending || pred.rpcDone) return;
+    var i = pred.sent;
+    if (i >= pred.pts.length) return;
+    var heading = pred.pts[i].heading;
+    pred.sending = true;
+    rpc('move', { heading: heading }).then(function (res) {
+      pred.sending = false;
+      if (WB_PREDICTION !== pred) return;
+      if (!res || !res.ok) {
+        cancelSelfPrediction();
+        updateScenePan(); renderHud(); renderWorld();
+        logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試</span>');
+        return;
+      }
+      WB._moveSteps = (WB._moveSteps || 0) + 1;
+      pred.sent++;
+      if (res.rejected || res.teleported) {
+        cancelSelfPrediction();
+        if (res.character) {
+          WB.self.x = res.character.x; WB.self.y = res.character.y;
+          if (res.character.heading != null) WB.self.heading = res.character.heading;
+        }
+        updateScenePan(); renderHud(); renderWorld();
+        logSysSafe('移動完成 · 步數 ' + WB._moveSteps + (res.rejected ? ' · 伺服器校正了位置' : '') + (res.teleported ? ' · 已傳送' : ''));
+        return;
+      }
+      if (pred.sent >= pred.pts.length) {
+        pred.rpcDone = true;
+        var fc = res.character ? { x: res.character.x, y: res.character.y, heading: res.character.heading } : null;
+        var reached = !!fc && num(fc.x) === num(pred.targetX) && num(fc.y) === num(pred.targetY);
+        var msg = '移動完成 · 步數 ' + WB._moveSteps + (reached ? ' · 已到達' : '');
+        pred.pendingFinish = { character: fc, message: msg };
+        if (!selfActorBusy()) checkMoveFinish();
+        return;
+      }
+      scheduleSelfStep(pred);
+    }, function (err) {
+      pred.sending = false;
+      if (WB_PREDICTION !== pred) return;
+      cancelSelfPrediction();
+      updateScenePan(); renderHud(); renderWorld();
+      logSysSafe('<span class="wb-log-err">移動失敗，請稍後再試</span>');
+    });
+  }
+  // Legacy：只用於無地形資料（getWalkMap 為 null、無預測佇列）的 fallback 地圖。
   function movePathStep(waypoints, idx) {
     var to = waypoints[idx];
     var from = idx === 0 ? { x: num(WB.self.x), y: num(WB.self.y) } : waypoints[idx - 1];

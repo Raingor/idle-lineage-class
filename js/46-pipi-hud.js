@@ -685,6 +685,57 @@
     } catch (e) {}
   }
 
+  // 能力（#tab-stats）：把原本 400×825 直式底圖的絕對定位內容改成可隨視窗放大/變寬的響應式版面，
+  // 讓桌面可用高度/寬度都被利用、不需向下滾動即可看到全部「角色能力＋角色詳細能力」；
+  // 只補上原底圖內建的分類文字（力量/敏捷/…）與兩個標題，數值仍由 js/38 renderStatsTab() 寫入。
+  var STAT_LABELS = [
+    ['ability-primary-str', '力量'], ['ability-primary-dex', '敏捷'], ['ability-primary-con', '體質'],
+    ['ability-primary-int', '智力'], ['ability-primary-wis', '精神'], ['ability-primary-cha', '魅力']
+  ];
+  function enhanceStatsTab() {
+    var tab = $('tab-stats');
+    if (!tab) return;
+    var shell = tab.querySelector('.ability-window-shell');
+    if (!shell || shell.classList.contains('pipi-stats-enhanced')) return;
+    shell.classList.add('pipi-stats-enhanced');
+    var t1 = document.createElement('div');
+    t1.className = 'pipi-stats-title pipi-stats-title-main';
+    t1.textContent = '角色能力';
+    shell.insertBefore(t1, shell.firstChild);
+    var firstPrimary = shell.querySelector('.ability-primary-str');
+    if (firstPrimary && firstPrimary.parentNode === shell) {
+      var prim = document.createElement('div');
+      prim.className = 'pipi-stats-primary';
+      shell.insertBefore(prim, firstPrimary);
+      STAT_LABELS.forEach(function (pair) {
+        var c = shell.querySelector('.' + pair[0]);
+        if (!c) return;
+        if (!c.querySelector('.pipi-stat-label')) {
+          var lab = document.createElement('span');
+          lab.className = 'pipi-stat-label';
+          lab.textContent = pair[1];
+          c.insertBefore(lab, c.firstChild);
+        }
+        prim.appendChild(c);
+      });
+    }
+    var left = shell.querySelector('.ability-detail-left');
+    if (left) {
+      var t2 = document.createElement('div');
+      t2.className = 'pipi-stats-title pipi-stats-title-detail';
+      t2.textContent = '角色詳細能力';
+      shell.insertBefore(t2, left);
+      if (left.parentNode === shell) {
+        var det = document.createElement('div');
+        det.className = 'pipi-stats-details';
+        shell.insertBefore(det, left);
+        det.appendChild(left);
+        var right = shell.querySelector('.ability-detail-right');
+        if (right) det.appendChild(right);
+      }
+    }
+  }
+
   // 小地圖縮放：皮皮地形（iso）模式由 js/47 直接重畫整張小地圖、不套用 js/38 的 WB_MINIMAP_ZOOM；
   // 這裡在既有 +/− 按鈕上補一層 canvas 縮放（中心為軸、超出裁切），讓皮皮地圖的小地圖縮放也可用。
   var mmZoom = 1;
@@ -731,6 +782,7 @@
     ensureRightControls();
     ensureCharPanel();
     ensureChat();
+    enhanceStatsTab();
     ensureVitalsName();
     syncMinimapHost();
     ensureMinimapZoom();

@@ -1484,6 +1484,34 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-stats .ability-respec-act
     }
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   Desktop compact bottom-left: collapse the empty dark panel above the strip.
+   Default (collapsed): #col-left shrinks to the strip height and the world
+   fills the bottom edge, so the map shows behind the floating strip.
+   Expanded (body.pipi-char-open): full-height dark panel is restored.
+   Phone portrait / landscape keep their own rules below.
+   ══════════════════════════════════════════════════════════════════════ */
+@media (min-width: 769px) and (min-height: 521px) {
+    /* Map continues behind the dock band; chat / minimap / right dock stay opaque above it */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world { bottom: 0 !important; }
+    /* World-anchored overlays keep their visible position above the dock band */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-scene-gap { bottom: calc(var(--wb-dock-h) + 14px); }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-dialog { top: calc((100% - var(--wb-dock-h)) / 2); }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-scene-missing { top: calc((100% - var(--wb-dock-h)) * 0.44); }
+
+    body.wb-mode.pipi-hud:not(.pipi-char-open) #game-screen:has(#wb-world) #col-left {
+        height: 58px !important;
+        background: transparent !important;
+        border-top: 0 !important;
+    }
+    /* Rows 1-4 are empty when collapsed; zero gaps keep row 5 (strip) at the same pixel as before */
+    body.wb-mode.pipi-hud:not(.pipi-char-open) #game-screen:has(#wb-world) #wb-classic-status {
+        grid-template-rows: 0 0 0 minmax(0, 1fr) var(--pipi-strip-h);
+        row-gap: 0;
+        padding: 4px 12px 8px 12px !important;
+    }
+}
+
 /* Mobile vitals bar hidden on desktop (used only in phone media queries below) */
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals { display: none !important; }
 body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }

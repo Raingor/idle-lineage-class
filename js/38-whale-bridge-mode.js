@@ -130,7 +130,7 @@
       '#wb-login-card details[open] button{width:49%;font-size:12px;padding:4px 0;}',
       '}',
       '#main-menu.wb-entry > button,#main-menu.wb-entry > p{display:none!important;}',
-      '#wb-login-card{position:relative;box-sizing:border-box;width:100%;max-height:100%;overflow:auto;padding:52px 42px 66px;color:#f2e6cd;background:#1a0d08 url("css/login-redesign/login-frame.png") center/100% 100% no-repeat;border:0;border-radius:2px;box-shadow:0 26px 60px rgba(0,0,0,.68),inset 0 0 36px rgba(0,0,0,.28);}',
+      '#wb-login-card{position:relative;box-sizing:border-box;width:100%;max-height:100%;overflow:auto;padding:52px 42px 66px;color:#f2e6cd;background:transparent url("css/login-redesign/login-frame.png") center/100% 100% no-repeat;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 22px 26px rgba(0,0,0,.6));}',
       '#wb-login-card::before{content:none;}',
       '#wb-login-card h2{color:#f6d482;font-family:"Noto Serif TC","Songti TC","STSong",Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:30px;font-weight:700;letter-spacing:.16em;line-height:1.2;margin:0 0 4px;text-align:center;background:linear-gradient(180deg,#fff3c4 0%,#f4d385 44%,#d39c42 78%,#a66822 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 2px rgba(0,0,0,.92)) drop-shadow(0 0 10px rgba(232,170,70,.22));}',
       '#wb-login-card p.wb-sub{color:#d8b472;font-family:"Noto Serif TC","Songti TC","STSong",Georgia,"Times New Roman","Microsoft JhengHei",serif;font-size:13px;letter-spacing:.28em;margin:0 0 12px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.9);}',

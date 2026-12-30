@@ -17,6 +17,18 @@ Pipi / Lineage original game assets, and they must not be represented as origina
   `crest-bottom.png` — chroma/luminance-keyed transparent ornaments derived from `login-frame.png`
   (Pillow) for the compact/portrait layout.
 - `panel-dark.webp` — dark interior texture derived from `login-frame.png` for the compact layout.
+- `notice-frame.png` — 1122×1402 RGBA panel generated on 2026-12-31 (same Codex CLI built-in
+  `imagegen`, same gold-filigree / ruby-crest / dark espresso style; session
+  `01a2c907-2897-7f52-bfcb-1e4937d914de`, raw output
+  `~/.codex/generated_images/01a2c907-2897-7f52-bfcb-1e4937d914de/exec-2f6223f6-1de8-49d6-8c08-3e1f7455b562.png`).
+  Used as the background of the login screen's left announcement panel (`#login-title-layer`,
+  desktop / portrait / short-landscape rules in `css/wb-ornate-ui.css` §5, scoped to
+  `body.wb-mode`). Outer black surround keyed to alpha=0 (6.67% of pixels, flood-fill from the
+  border, threshold max RGB ≤ 40, leaked interior 0); an opaque `#180700` backdrop under the
+  image hides the original `310.png` left gold frame across the whole panel box. RGB original kept
+  out of the repo at `qa/pipi-login-map-evidence/login-left-panel/originals/notice-frame-original-rgb.png`;
+  keying script `qa/pipi-login-map-evidence/login-left-panel/key-notice-frame.py`; full prompt
+  `qa/pipi-login-map-evidence/login-left-panel/notice-prompt.txt`.
 
 Imagegen prompt summary: "Original fantasy UI panel texture, portrait 4:5. One perfectly
 front-facing rectangular frame filling canvas almost edge to edge on black. Brilliant luminous
@@ -26,3 +38,12 @@ crest on top rail, small symmetric flourish bottom center. Keep decoration tight
 outer 8% margins. Empty clean deep dark espresso brown interior, faint warm mottled parchment
 texture with soft vignette. Rich golden glints, meticulous embossed metal craftsmanship readable
 when small. No lettering, text, symbols, controls or objects inside."
+
+`notice-frame.png` prompt summary: "Original fantasy game UI announcement-board background art
+matching the supplied login-frame reference (polished gold baroque filigree, deep dark
+espresso-brown interior, crimson ruby gem), tall portrait 4:5, front-facing rectangular panel on
+solid black. Gold filigree acanthus scrolls in all four corners, double gold rails along the
+straight sides, small faceted crimson ruby in an ornate gold crest at top center, small symmetric
+gold flourish at bottom center; decoration confined to outer 8% margins. Calm, evenly dark
+espresso interior with faint warm mottled parchment texture and soft vignette, readable under
+light text. No lettering, text, numbers, symbols, icons, controls or objects inside."

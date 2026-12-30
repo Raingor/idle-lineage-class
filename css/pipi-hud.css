@@ -1,13 +1,14 @@
 /*
- * pipi-hud.css — Pipi-like compact dark-gold HUD for /play/ bridge mode only.
- * Loaded after every other stylesheet, scoped to body.wb-mode.pipi-hud
- * (set by js/46-pipi-hud.js once #wb-world exists), so /classic/ single-player
- * and all existing panels/functions are untouched.
+ * pipi-hud.css — Pipi-style bottom HUD for /play/ bridge mode only.
+ * Loaded last; scoped to body.wb-mode.pipi-hud (set by js/46-pipi-hud.js once #wb-world exists),
+ * so /classic/ single-player and all existing panels/functions stay untouched.
  *
- * Layout:
- *   desktop  : left compact status strip | chat | minimap | right hotkeys + nav
- *   portrait : top status bar (name + HP/MP) + loc card/minimap, chat, 4x3 keys, 5-icon nav
- *   landscape: same horizontal dock as desktop, compact for 390px height
+ * Desktop layout (matches the Pipi reference dock):
+ *   [ left: dark panel + gold status strip (▲ name HP / MP) ]
+ *   [ chat: ▼ 全部 一般 隊伍 血盟 世界 掉落 戰鬥 系統 + messages + scroll + input ]
+ *   [ minimap with + / - ]
+ *   [ right: 更換目標 狩獵戰績 回村 PVP 掛機設定 / status+timer / F5-F12 + 1 2 3 / 5-icon nav ]
+ * Portrait / landscape phones keep the existing responsive dock concept.
  */
 
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) {
@@ -20,12 +21,14 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) {
     --pipi-bg-0: #0d0b09;
     --pipi-bg-1: #16120e;
     --pipi-bg-2: #221a13;
-    --wb-dock-h: 200px;
-    --wb-dock-left: clamp(250px, 20.5vw, 320px);
-    --wb-dock-right: clamp(330px, 27vw, 396px);
-    --wb-minimap-w: clamp(150px, 12vw, 190px);
+    --wb-dock-h: clamp(190px, 23.2vh, 224px);
+    --wb-dock-left: clamp(300px, 32.3vw, 620px);
+    --wb-dock-right: clamp(360px, 31.5vw, 600px);
+    --wb-dock-minimap: clamp(150px, 12.3vw, 220px);
+    --wb-minimap-w: var(--wb-dock-minimap);
     --wb-dock-bg: #0f0c0a;
     --wb-dock-line: #5b4526;
+    --pipi-strip-h: 46px;
     font-family: var(--pipi-serif);
 }
 
@@ -85,378 +88,866 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-loc-card .wb-loc-meta::bef
     color: #8f7a57;
 }
 
-/* ── Shared dock surface / gold borders ───────────────────────────────── */
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-left,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row {
-    border-top: 1px solid var(--pipi-line-hi) !important;
-    background: linear-gradient(180deg, #16120f 0%, #0d0b09 100%) !important;
-}
-
-/* ── Left: compact status block + Pipi-style bottom status strip ──────── */
+/* ══════════════════════════════════════════════════════════════════════
+   LEFT: dark panel + gold status strip (Pipi style)
+   ══════════════════════════════════════════════════════════════════════ */
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-left {
+    position: absolute !important;
+    left: 0 !important;
+    bottom: 0 !important;
     width: var(--wb-dock-left) !important;
-    border-right: 1px solid var(--pipi-line) !important;
+    height: var(--wb-dock-h) !important;
+    min-height: 0 !important;
+    z-index: 5 !important;
+    display: block !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: linear-gradient(180deg, #17140f 0%, #13110e 45%, #0f0d0b 100%) !important;
+    border: 0 !important;
+    border-top: 1px solid #6f5527 !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
 }
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
     background: transparent !important;
-    overflow: hidden;
+    overflow: hidden !important;
 }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel::before { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel > .panel-header { display: none !important; }
+
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status {
+    position: relative !important;
     display: grid !important;
-    grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 58px auto 12px minmax(0, 1fr) 34px;
-    gap: 2px 6px !important;
+    grid-template-columns: auto minmax(58px, max-content) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) var(--pipi-strip-h);
+    column-gap: 10px;
+    row-gap: 6px;
     align-items: center;
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    padding: 8px 9px 7px !important;
+    padding: 10px 12px 8px 12px !important;
     font-family: var(--pipi-serif) !important;
-    overflow: hidden;
+    overflow: hidden !important;
+    isolation: isolate;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-main,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-ident {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status #wb-status-main,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status #wb-status-top,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status #wb-status-top .wbs-ident {
     display: contents !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-portrait-wrap {
-    grid-column: 1;
-    grid-row: 1;
-    justify-self: center;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status :is(#classic-badge, #victory-badge) { display: none !important; }
+
+/* Strip frame (gold rounded border + corner diamonds) drawn behind the bottom row */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame {
+    position: absolute;
+    left: 9px;
+    right: 9px;
+    bottom: 6px;
+    height: 44px;
+    z-index: -1;
+    pointer-events: none;
+    border: 1.5px solid #b08a4a;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #241d13 0%, #17130e 55%, #0f0d0a 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .9), inset 0 0 0 1px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 226, 162, .16), 0 2px 7px rgba(0, 0, 0, .6);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame::before,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    width: 9px;
+    height: 9px;
+    background: linear-gradient(135deg, #e6c47e 0%, #b08a4a 48%, #6f5326 100%);
+    border: 1px solid #2f2210;
+    transform: rotate(45deg);
+    box-shadow: 0 0 3px rgba(0, 0, 0, .8);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame::before { left: -4px; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame::after { right: -4px; }
+
+
+
+/* Collapsed (default): only the bottom strip is visible → clean dark panel like Pipi */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-portrait-wrap,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-lvcls,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-gold,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stats,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-exp-bar {
+    display: none !important;
+}
+
+/* Expanded details (body.pipi-char-open): real status values from js/38 */
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status #wb-status-portrait-wrap {
+    display: block !important;
+    grid-area: 1 / 1 / span 2 / span 1;
+    justify-self: start;
     align-self: start;
     position: relative;
-    width: 60px !important;
-    height: 58px !important;
-    flex: none;
-    border: 1px solid #7a6038;
-    border-radius: 2px;
+    width: 62px !important;
+    height: 60px !important;
+    border: 1.5px solid #8a6b3c;
+    border-radius: 4px;
     background: radial-gradient(circle at 50% 34%, #3b2f22 0%, #1d150f 68%, #0d0906 100%);
     box-shadow: inset 0 0 10px rgba(0, 0, 0, .65), 0 1px 2px rgba(0, 0, 0, .6);
     overflow: hidden;
     cursor: pointer;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls {
-    grid-column: 2;
-    grid-row: 1;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-lvcls {
+    display: block !important;
+    grid-area: 1 / 2 / span 1 / span 3;
     align-self: end;
-    font-size: 10.5px;
-    line-height: 1.2;
-    color: #d7b16c;
+    font-size: 15px;
+    line-height: 1.25;
+    color: #f3ddb0 !important;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-shadow: 0 1px 2px #000;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-gold {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: end;
-    justify-self: end;
-    font-size: 11px;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-gold {
+    display: inline-flex !important;
+    grid-area: 2 / 2 / span 1 / span 3;
+    align-self: start;
+    justify-self: start;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
     color: #ffe08a;
-    gap: 3px;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-gold img {
-    width: 13px;
-    height: 13px;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-gold img {
+    width: 14px;
+    height: 14px;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stats {
-    grid-column: 1 / -1;
-    grid-row: 2;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-stats {
     display: flex !important;
+    grid-area: 3 / 1 / span 1 / -1;
     flex-wrap: wrap !important;
     align-items: center;
-    gap: 1px 4px !important;
-    max-height: none;
+    gap: 4px 6px !important;
+    font-size: 11px !important;
+    line-height: 1.3;
+    color: #d9c7a5;
     overflow: hidden;
-    font-size: 9.5px !important;
-    line-height: 1.25;
-    color: #cdb78e;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stat {
-    padding: 0 4px;
-    border: 1px solid #4d3b23;
-    border-radius: 2px;
-    background: rgba(38, 28, 18, .62);
-    font-size: 9px;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-stat {
+    padding: 1px 7px;
+    border: 1px solid #5a4526;
+    border-radius: 3px;
+    background: rgba(40, 30, 18, .65);
+    font-size: 10.5px;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stat strong {
-    font-size: 10px;
-    color: #f1dfb8;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .wbs-stat strong {
+    font-size: 11.5px;
+    color: #f6e5be;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status :is(#wb-health, #wb-food, #wb-law, #wb-weight) {
-    font-size: 9px !important;
-    line-height: 1.25;
-    color: #c1ab84;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status :is(#wb-health, #wb-food, #wb-law, #wb-weight) {
+    font-size: 11px !important;
+    line-height: 1.3;
+    color: #cfbb92;
     white-space: nowrap;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-exp-bar {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    height: 12px !important;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .status-exp-bar {
+    display: block !important;
+    grid-area: 4 / 1 / span 1 / -1;
+    align-self: start;
+    position: relative !important;
+    height: 17px !important;
     margin: 0 !important;
-    border: 1px solid #5e4a2b !important;
-    border-radius: 2px !important;
+    border: 1px solid #8a6b3c !important;
+    border-radius: 4px !important;
     background-color: #120e0a !important;
+    overflow: hidden;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text {
-    font-size: 8.5px !important;
-    line-height: 12px !important;
-    padding-left: 5px;
-    color: #d8c598 !important;
-    font-family: var(--pipi-serif) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-fill {
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .status-exp-bar .bar-fill {
+    position: absolute !important;
+    left: 0;
+    top: 0;
+    height: 100% !important;
     background: linear-gradient(180deg, #d8ae52 0%, #8e6c2c 100%) !important;
 }
-/* bottom strip: name + HP | MP in one row (Pipi desktop/portrait reference) */
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-name {
-    grid-column: 1;
-    grid-row: 5;
+body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status .status-exp-bar .bar-text {
+    position: absolute !important;
+    inset: 0 !important;
+    display: flex;
+    align-items: center;
+    padding-left: 7px !important;
+    font-family: var(--pipi-serif) !important;
+    font-size: 10px !important;
+    line-height: 15px !important;
+    color: #e9d8ac !important;
+    text-shadow: 0 1px 1px #000;
+}
+
+/* Toggle button (triangle) + name + vitals in the bottom strip row */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-char-toggle {
+    grid-area: 5 / 1;
     align-self: center;
-    max-width: 100%;
+    justify-self: start;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #b08a4a;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #2b2419 0%, #15110d 100%);
+    color: #f5cf7a;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 1px 2px rgba(0, 0, 0, .65);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-char-toggle:hover {
+    border-color: #e3c27c;
+    color: #fff0c4;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-name {
+    grid-area: 5 / 2;
+    align-self: center;
+    justify-self: start;
+    max-width: 138px;
     margin: 0 !important;
-    font-size: 11px !important;
-    line-height: 1.1 !important;
-    font-weight: 700;
-    color: #f6ecd6 !important;
+    padding: 0;
+    font-size: 16px !important;
+    line-height: 1.15 !important;
+    font-weight: 800;
+    color: #f7efdf !important;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-shadow: 0 1px 2px #000;
     cursor: pointer;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-name::before {
-    content: "";
-    display: inline-block;
-    width: 0;
-    height: 0;
-    margin-right: 4px;
-    vertical-align: 1px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 6px solid var(--pipi-gold);
-    filter: drop-shadow(0 1px 1px #000);
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row {
-    grid-column: 2 / span 2;
-    grid-row: 5;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row {
+    grid-area: 5 / 3 / span 1 / span 2;
+    align-self: center;
     display: flex !important;
     flex-direction: row !important;
     align-items: center;
-    gap: 4px !important;
+    gap: 8px !important;
     width: 100% !important;
     margin: 0 !important;
-    align-self: center;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row > .compact-vital-bar {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row > .compact-vital-bar {
     position: relative !important;
     flex: 1 1 0 !important;
     width: auto !important;
-    height: 22px !important;
-    border: 1px solid #a8843f !important;
-    border-radius: 2px !important;
-    background-color: #1a0c09 !important;
+    height: 25px !important;
+    border: 1.5px solid #b08a4a !important;
+    border-radius: 6px !important;
+    background-color: #1a0d0a !important;
     overflow: hidden !important;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 1px 3px rgba(0, 0, 0, .55);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .7), inset 0 2px 4px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .6) !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .wbs-bar-hp {
-    background-color: #1b0b08 !important;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .wbs-bar-hp { background-color: #3a0d0a !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .wbs-bar-mp { background-color: #0c1230 !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .wbs-bar-hp .bar-fill {
+    background: linear-gradient(180deg, #f07a6a 0%, #d23c31 24%, #a5211a 58%, #7d1612 100%) !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .wbs-bar-mp {
-    background-color: #0b0d18 !important;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .wbs-bar-mp .bar-fill {
+    background: linear-gradient(180deg, #7aa7f2 0%, #3f73cf 26%, #2856ad 60%, #1b3d84 100%) !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .wbs-bar-hp .bar-fill {
-    background: linear-gradient(180deg, #e06a5d 0%, #bd342b 52%, #8a1e18 100%) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .wbs-bar-mp .bar-fill {
-    background: linear-gradient(180deg, #6595e8 0%, #355fb6 52%, #213f85 100%) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .bar-text {
+    position: absolute !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
     font-family: var(--pipi-serif) !important;
-    font-size: 9.5px !important;
-    line-height: 20px !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
     font-weight: 700;
-    letter-spacing: 0;
-    color: #fff4e2 !important;
-    text-shadow: 0 1px 2px #000, 0 0 2px #000;
+    letter-spacing: .01em;
+    color: #fff6ea !important;
+    text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .85);
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #classic-badge,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #victory-badge { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #txt-hp::before { content: "HP " !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #txt-mp::before { content: "MP " !important; }
 
-/* ── Center: chat panel ───────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════
+   CENTER: chat panel (Pipi tabs + messages + scroll + input)
+   ══════════════════════════════════════════════════════════════════════ */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row {
+    position: absolute !important;
+    left: var(--wb-dock-left) !important;
+    right: var(--wb-dock-right) !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: auto !important;
+    height: var(--wb-dock-h) !important;
+    z-index: 5 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    overflow: visible !important;
+}
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #combat-log-panel {
-    background: linear-gradient(180deg, #14110e 0%, #0b0908 100%) !important;
-    border-right: 1px solid var(--pipi-line) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    scrollbar-width: none;
-    gap: 2px 4px !important;
-    padding: 4px 6px !important;
-    border-bottom: 1px solid #3f301b !important;
-    background: linear-gradient(180deg, #221b14 0%, #14100c 100%) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header::-webkit-scrollbar { display: none; }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header > div {
-    flex-wrap: nowrap !important;
-    flex: 0 0 auto !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .logtab-btn {
+    flex: 1 1 auto !important;
     min-width: 0 !important;
-    min-height: 0 !important;
-    padding: 2px 7px !important;
-    border: 1px solid #584324 !important;
-    border-radius: 2px !important;
-    background: linear-gradient(180deg, #211a13 0%, #120e0b 100%) !important;
-    color: #c9b184 !important;
+    width: auto !important;
+    height: calc(100% - 10px) !important;
+    margin: 5px 0 5px 2px !important;
+    padding: 0 !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border: 1.5px solid #8f723d !important;
+    border-radius: 8px !important;
+    background: #0c0b0a !important;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .88), inset 0 0 0 1px rgba(0, 0, 0, .6), 0 4px 14px rgba(0, 0, 0, .55) !important;
+    overflow: hidden !important;
     font-family: var(--pipi-serif) !important;
-    font-size: 11px !important;
-    font-weight: 700 !important;
-    line-height: 1.35 !important;
-    letter-spacing: .02em;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .logtab-btn.logtab-on,
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .logtab-btn:hover {
-    background: linear-gradient(180deg, #5c3f1f 0%, #2f2112 100%) !important;
-    border-color: #c9a35c !important;
-    color: #fff0d2 !important;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header { display: none !important; }
+
+/* Chat tab row */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs {
+    flex: 0 0 auto;
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 8px 6px 8px;
+    min-width: 0;
+    overflow: hidden;
+    position: relative;
+    z-index: 2;
 }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab {
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 29px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #6d5831;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #1e1a15 0%, #0e0c0a 100%);
+    color: #e6d5b5;
+    font-family: var(--pipi-serif) !important;
+    font-size: clamp(11px, 0.88vw, 14px);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    text-shadow: 0 1px 1px #000;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5);
+    box-sizing: border-box;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab:hover:not(:disabled) {
+    border-color: #c9a35c;
+    color: #fff1d2;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab.active {
+    border-color: #efcd7c;
+    background: linear-gradient(180deg, #7d5a20 0%, #4a3413 55%, #2a1e0c 100%);
+    color: #fff4d8;
+    box-shadow: 0 0 8px rgba(239, 205, 124, .35), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab:disabled {
+    opacity: .5;
+    cursor: default;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab.pipi-chat-collapse {
+    flex: 0 0 28px;
+    width: 28px;
+    padding: 0;
+    font-size: 10px;
+    color: #f2c96f;
+    border-color: #8a6c38;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e0a13a;
+    box-shadow: 0 0 4px #e0a13a;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-dot.logtab-dot-legend { background: #f59e0b; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-dot.logtab-dot-relic { background: #38bdf8; }
+
+/* filter pills row (kept from Classic, compact) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-filters {
+    flex: 0 0 auto;
+    display: flex;
+    padding: 0 8px 4px;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-filters.hidden { display: none !important; }
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-filter-pills {
-    gap: 2px !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
     align-items: center;
 }
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-filter-pills .cf-pill {
     min-width: 0 !important;
     min-height: 0 !important;
-    padding: 1px 4px !important;
-    border-radius: 2px !important;
+    padding: 1px 6px !important;
+    border-radius: 3px !important;
     font-family: var(--pipi-serif) !important;
-    font-size: 9.5px !important;
-    line-height: 1.35 !important;
+    font-size: 10px !important;
+    line-height: 1.4 !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
+
+/* message areas */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log, #pipi-all-log) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 6px 38px 8px 12px !important;
+    background: transparent !important;
     font-family: var(--pipi-serif) !important;
     font-size: 12.5px !important;
     line-height: 1.55 !important;
     letter-spacing: .015em;
-    color: #e9dcc2;
-    padding: 6px 9px !important;
+    color: #e6d9c1;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input-row {
-    gap: 4px !important;
-    padding: 4px 6px !important;
-    border-top: 1px solid #4a3820 !important;
-    background: #120e0c !important;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-all-log { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel.pipi-all-mode .pipi-all-log { display: block !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel.pipi-all-mode > #combat-log,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel.pipi-all-mode > #sys-log,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel.pipi-all-mode > #world-log { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log, #pipi-all-log):empty::before {
+    content: "尚無訊息";
+    display: block;
+    color: #9a9284;
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 2px 2px;
+    pointer-events: none;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-prefix {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > :is(#combat-log-unlock, #sys-log-unlock, #world-log-unlock) {
+    bottom: 54px !important;
+    z-index: 4 !important;
+    font-size: 11px !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #sys-log-pins { flex: 0 0 auto; }
+
+/* right-side + / - scroll buttons */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll {
+    position: absolute;
+    top: 46px;
+    right: 8px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #8a6c38;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(38, 29, 18, .96), rgba(15, 12, 9, .96));
+    color: #efd08c;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 4px rgba(0, 0, 0, .6);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll button:hover {
+    border-color: #d9b36c;
+    color: #fff3d6;
+}
+
+/* bottom chat input row */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > #world-input-row {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin: 4px 8px 8px !important;
+    padding: 4px 5px !important;
+    border: 1.5px solid #8a6c38 !important;
+    border-radius: 8px !important;
+    background: rgba(8, 7, 6, .85) !important;
+    box-sizing: border-box !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #pipi-chat-prefix {
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-    height: 28px;
+    justify-content: center;
+    height: 30px;
+    min-width: 54px;
     padding: 0 8px;
-    border: 1px solid #6b5530;
-    border-radius: 2px;
-    background: #1d1712;
-    color: #e6cf9e;
+    border: 1.5px solid #8a6c38;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #231c13, #0f0c09);
+    color: #f0cf86;
     font-family: var(--pipi-serif);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input {
-    height: 28px !important;
-    padding: 0 7px !important;
-    border: 1px solid #5b4526 !important;
-    border-radius: 2px !important;
-    background: #090705 !important;
-    color: #f4e7cf !important;
-    font-family: var(--pipi-serif) !important;
-    font-size: 12.5px !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send {
-    height: 28px !important;
-    padding: 0 12px !important;
-    border: 1px solid #7d6c4e !important;
-    border-radius: 2px !important;
-    background: linear-gradient(180deg, #4b78c4 0%, #2b4a87 100%) !important;
-    color: #f6f2e8 !important;
-    font-family: var(--pipi-serif) !important;
-    font-size: 11.5px !important;
-    font-weight: 700 !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(0, 0, 0, .55);
-}
-
-/* ── Minimap (inside log-row on desktop/landscape) ────────────────────── */
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
-    border-left: 1px solid var(--pipi-line) !important;
-    background: linear-gradient(180deg, #14110e 0%, #0b0908 100%) !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head {
-    padding: 4px 5px 4px 7px !important;
-    border-bottom: 1px solid #3f301b !important;
-    background: linear-gradient(180deg, #221b14 0%, #14100c 100%) !important;
-    color: #e7cd95 !important;
-    font-family: var(--pipi-serif);
-    font-size: 11px !important;
-    letter-spacing: .03em;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) .wb-minimap-tools button {
-    width: 22px !important;
-    height: 22px !important;
-    min-width: 22px !important;
-    min-height: 22px !important;
-    border: 1px solid #6f5631 !important;
-    border-radius: 2px !important;
-    background: linear-gradient(180deg, #2a2016 0%, #15100c 100%) !important;
-    color: #f0d69a !important;
-    font-size: 13px !important;
-    line-height: 1 !important;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) .wb-minimap-tools button:hover {
-    border-color: #c9a35c !important;
-}
-
-/* ── Right: control strip + 4x3 hotkey grid ───────────────────────────── */
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right {
-    padding: 0 0 42px 0 !important;
+    cursor: default;
+    user-select: none;
     box-sizing: border-box;
-    border-left: 1px solid var(--pipi-line) !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip {
-    padding: 3px 6px !important;
-    border-bottom: 1px solid #3f301b !important;
-    background: linear-gradient(180deg, #211a13 0%, #14100c 100%) !important;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 30px !important;
+    padding: 0 4px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #f4ead6 !important;
+    font-family: var(--pipi-serif) !important;
+    font-size: 13.5px !important;
+    outline: none;
+    box-shadow: none !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip .wb-rs-status {
-    font-family: var(--pipi-serif);
-    font-size: 10.5px !important;
-    color: #cbb488;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-input::placeholder {
+    color: #a99e8a !important;
+    opacity: .95;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-autohunt {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid #a8843f;
-    border-radius: 2px;
-    background: linear-gradient(180deg, #4c361c 0%, #281a0d 100%);
-    color: #ffecc7;
-    font-family: var(--pipi-serif);
-    font-size: 10.5px !important;
-    font-weight: 700;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send {
+    flex: 0 0 auto !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    min-width: 56px !important;
+    padding: 0 10px !important;
+    border: 1.5px solid #9dbbe6 !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, #6d9ee4 0%, #3d6cba 48%, #274a8e 100%) !important;
+    color: #fff !important;
+    font-family: var(--pipi-serif) !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    box-shadow: 0 0 8px rgba(80, 140, 230, .45), inset 0 1px 0 rgba(255, 255, 255, .35), 0 2px 3px rgba(0, 0, 0, .5) !important;
+    cursor: pointer;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send:hover { filter: brightness(1.1); }
+
+/* collapsed chat (▼ toggle): only the tab row stays */
+body.wb-mode.pipi-hud.pipi-chat-collapsed #game-screen:has(#wb-world) #log-row > #combat-log-panel {
     flex: 1 1 auto !important;
     height: auto !important;
     min-height: 0 !important;
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
-    gap: 3px !important;
-    padding: 4px !important;
-    background: transparent !important;
+    margin-top: auto !important;
+    margin-bottom: 5px !important;
+    align-self: flex-end !important;
+}
+body.wb-mode.pipi-hud.pipi-chat-collapsed #game-screen:has(#wb-world) #combat-log-panel > :not(#pipi-chat-tabs) {
+    display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   MINIMAP (column between chat and right dock)
+   ══════════════════════════════════════════════════════════════════════ */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+    flex: 0 0 var(--wb-dock-minimap) !important;
+    width: var(--wb-dock-minimap) !important;
+    min-width: 0 !important;
+    height: calc(100% - 10px) !important;
+    margin: 5px 4px 5px 4px !important;
+    padding: 0 !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border: 1.5px solid #9c7c45 !important;
+    border-radius: 8px !important;
+    background: #0c0b0a !important;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .88), 0 4px 12px rgba(0, 0, 0, .55) !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head {
+    position: absolute !important;
+    top: 6px;
+    right: 6px;
+    left: auto;
+    z-index: 3;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
     border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-title { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools {
+    display: flex !important;
+    gap: 5px !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #8f7444 !important;
+    border-radius: 6px !important;
+    background: rgba(24, 18, 12, .82) !important;
+    color: #f0d490 !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 3px rgba(0, 0, 0, .7);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head #wb-minimap-in { order: 1; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head #wb-minimap-out { order: 2; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button:hover {
+    border-color: #d9b36c !important;
+    color: #fff3d6 !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-stage {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    background: #0c0b0a !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-canvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: cover !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   RIGHT: control row / status row / F5-F12 + 1 2 3 / 5-icon nav
+   ══════════════════════════════════════════════════════════════════════ */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right {
+    position: absolute !important;
+    right: 4px !important;
+    bottom: 0 !important;
+    left: auto !important;
+    width: calc(var(--wb-dock-right) - 4px) !important;
+    height: calc(var(--wb-dock-h) - 4px) !important;
+    min-height: 0 !important;
+    z-index: 6 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    padding: 10px 9px 44px 9px !important;
+    box-sizing: border-box !important;
+    border: 1.5px solid #b08a4a !important;
+    border-bottom: 0 !important;
+    border-radius: 8px 8px 0 0 !important;
+    background:
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, .032) 0 2px, transparent 2px 9px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, .032) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #22211f 0%, #161513 100%) !important;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .88), inset 0 1px 0 rgba(240, 210, 140, .26), inset 0 3px 0 rgba(0, 0, 0, .35) !important;
+    overflow: visible !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #pipi-ctrl-row {
+    flex: 0 0 36px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+    position: relative;
+    z-index: 2;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-btn {
+    font-family: var(--pipi-serif) !important;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-square {
+    width: 37px;
+    height: 36px;
+    padding: 0;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    border: 1.5px solid #cfd3d8;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #3a3d45 0%, #23252b 55%, #17181c 100%);
+    color: #eef0f3;
+    text-shadow: 0 1px 1px #000;
+    letter-spacing: .02em;
+    box-shadow: 0 0 6px rgba(210, 220, 235, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-square:hover {
+    border-color: #fff;
+    box-shadow: 0 0 9px rgba(220, 230, 245, .6), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-spacer { flex: 1 1 auto; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-spacer-r { flex: 0.4 1 auto; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-return {
+    width: 78px;
+    height: 34px;
+    font-size: 15px;
+    border: 1.5px solid #9fe6ff;
+    border-radius: 8px;
+    /* pipi-core return-button-client.js：回村發光（亮藍）radial-gradient(circle at 35% 30%,#8fe3ff,#2378bd 58%,#123d66) */
+    background: radial-gradient(circle at 35% 30%, #8fe3ff, #2378bd 58%, #123d66);
+    color: #f4fcff;
+    text-shadow: 0 0 4px #bff0ff, 0 1px 1px #031a2c;
+    box-shadow: 0 0 9px #49c6ffcc, inset 0 0 2px #e8faff;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-return:disabled {
+    cursor: not-allowed;
+    opacity: .82;
+    filter: saturate(.85);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-pvp {
+    width: 68px;
+    height: 32px;
+    font-size: 14px;
+    color: #e8edf4;
+    /* pipi-core compact-dock.css .mobile-pvp：border 2px ridge #777; linear-gradient(#565b5d,#272b2d); color #9ca3a6 */
+    border: 2px ridge #777;
+    border-radius: 7px;
+    background: linear-gradient(#565b5d, #272b2d);
+    color: #c9d0d3;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 3px rgba(0, 0, 0, .55);
+    letter-spacing: .03em;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-pvp:hover { border-color: #c4ccd8; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-gold {
+    width: 86px;
+    height: 32px;
+    margin-left: auto;
+    font-size: 14px;
+    color: #ffe2a0;
+    border: 1.5px solid #d8b257;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #6b4d1c 0%, #3a2a10 55%, #22180a 100%);
+    text-shadow: 0 1px 2px #000;
+    box-shadow: 0 0 9px rgba(216, 178, 87, .4), inset 0 1px 0 rgba(255, 240, 200, .28), inset 0 0 0 2px rgba(0, 0, 0, .35);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-gold:hover {
+    border-color: #f3d27e;
+    color: #fff2cf;
+}
+
+/* status row (js/38 #wb-right-strip: dot + text + toggle) + real timer */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #wb-right-strip {
+    flex: 0 0 22px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 0 2px !important;
+    margin: 0 0 5px 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    min-width: 0;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip .wb-rs-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    color: #f3e7cf !important;
+    font-family: var(--pipi-serif);
+    font-size: 13px !important;
+    font-weight: 700;
+    text-shadow: 0 1px 2px #000;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip .wb-rs-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #b9b3a6;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 0 3px rgba(0, 0, 0, .7);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip.is-hunting .wb-rs-dot {
+    background: #f2c14e;
+    box-shadow: 0 0 7px rgba(242, 193, 78, .85);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip.is-hunting #wb-right-hunt-text { color: #f6dc9a; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-hunt-timer {
+    margin-left: auto;
+    color: #8fb0d8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    text-shadow: 0 1px 1px #000;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-hunt-timer.is-on { color: #c4dcff; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right #wb-right-autohunt {
+    flex: 0 0 auto;
+    height: 21px !important;
+    padding: 0 8px !important;
+    border: 1px solid #b48b4f !important;
+    border-radius: 5px !important;
+    background: linear-gradient(180deg, #5b3e1f 0%, #33230f 100%) !important;
+    color: #fff0cf !important;
+    font-family: var(--pipi-serif) !important;
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(0, 0, 0, .5);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip.is-hunting #wb-right-autohunt {
+    border-color: #c2655e !important;
+    background: linear-gradient(180deg, #7e302b 0%, #4a1d1a 100%) !important;
+    color: #ffe1dc !important;
+}
+
+/* key grid: 4 big columns × 2 rows (F5–F12) + right column of 1/2/3 (5th column) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 42px !important;
+    grid-template-rows: repeat(6, minmax(0, 1fr)) !important;
+    gap: 5px 6px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
 }
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn,
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-audit,
@@ -465,83 +956,174 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-a
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-pvp,
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-clan,
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
-    position: relative;
+    position: relative !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    height: 100% !important;
-    padding: 2px 2px 1px !important;
+    width: 100% !important;
+    height: auto !important;
+    align-self: stretch !important;
+    padding: 0 !important;
+    margin: 0 !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: row !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 0 !important;
-    border: 1px solid #6b5430 !important;
-    border-radius: 2px !important;
-    background: linear-gradient(180deg, #2c2319 0%, #1b1510 56%, #100d0a 100%) !important;
-    color: #eadcc0 !important;
-    font-family: var(--pipi-serif) !important;
-    font-size: 10.5px !important;
-    font-weight: 700 !important;
-    line-height: 1.1 !important;
-    text-shadow: 0 1px 1px #000 !important;
-    box-shadow: inset 0 1px 0 rgba(255, 232, 190, .10), inset 0 -1px 0 rgba(0, 0, 0, .45) !important;
+    border: 1.5px solid #6e8098 !important;
+    border-radius: 7px !important;
+    background: linear-gradient(180deg, #364252 0%, #27313f 42%, #1a212b 100%) !important;
+    color: transparent !important;
+    font-size: 0 !important;
+    line-height: 1 !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -2px 3px rgba(0, 0, 0, .4), 0 2px 4px rgba(0, 0, 0, .55) !important;
+    cursor: pointer;
+    overflow: hidden !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:hover,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:hover {
+    border-color: #c9a35c !important;
+    filter: brightness(1.12);
+}
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn.active {
-    border-color: #d2ab63 !important;
-    background: linear-gradient(180deg, #4a361d 0%, #2a1e11 56%, #17110c 100%) !important;
-    color: #fff1d4 !important;
-    filter: none;
+    border-color: #f3d27e !important;
+    box-shadow: 0 0 12px rgba(243, 210, 126, .55), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 10px rgba(243, 210, 126, .18), 0 2px 4px rgba(0, 0, 0, .55) !important;
 }
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .hud-tab-icon,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .hud-tab-label {
+    display: none !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .pipi-hotkey {
+    position: static !important;
     display: block !important;
-    width: 16px !important;
-    height: 16px !important;
-    max-width: 16px !important;
-    max-height: 16px !important;
-    object-fit: contain;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .8));
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 10.5px;
-}
-body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-hotkey {
-    position: absolute;
-    top: 1px;
-    left: 3px;
-    color: #a98d5b;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 7.5px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -.02em;
-    opacity: .9;
+    top: auto;
+    left: auto;
+    font-family: Georgia, "Times New Roman", var(--pipi-serif) !important;
+    font-size: clamp(15px, 1.4vw, 21px) !important;
+    font-weight: 900 !important;
+    line-height: 1 !important;
+    letter-spacing: .01em;
+    background: linear-gradient(180deg, #c7a45a 0%, #7d5f2a 46%, #4f3a18 54%, #a9823f 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    color: #8a6a33;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .95)) drop-shadow(0 0 1px rgba(0, 0, 0, .85));
+    opacity: 1 !important;
     pointer-events: none;
 }
+/* grid placement: 8 big keys + 3 small keys; 12th (設定) hidden on desktop (reached via 更多 / 掛機設定 / 設定) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(1) { grid-area: 1 / 1 / 4 / 2; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(2) { grid-area: 1 / 2 / 4 / 3; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(3) { grid-area: 1 / 3 / 4 / 4; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(4) { grid-area: 1 / 4 / 4 / 5; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(5) { grid-area: 4 / 1 / 7 / 2; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(6) { grid-area: 4 / 2 / 7 / 3; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(7) { grid-area: 4 / 3 / 7 / 4; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(8) { grid-area: 4 / 4 / 7 / 5; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(9) { grid-area: 1 / 5 / 3 / 6; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(10) { grid-area: 3 / 5 / 5 / 6; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(11) { grid-area: 5 / 5 / 7 / 6; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(12),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation { display: none !important; }
 
-/* ── Bottom-right 5-icon navigation (角色/背包/技能/社交/更多) ───────── */
-body.wb-mode.pipi-hud #pipi-nav {
+/* small 1 / 2 / 3 keys (existing tab mapping: 自動販賣 / 社交 / 血盟) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(n+9):nth-child(-n+11),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-autosell,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-pvp,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-clan {
+    border: 1.5px solid #7a6338 !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, #3a2f1f 0%, #231b11 60%, #15100b 100%) !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(n+9):nth-child(-n+11) .pipi-hotkey {
+    font-size: clamp(12px, 1.08vw, 16px) !important;
+}
+
+/* popup: 狩獵戰績 (real WB.autoHunt counters) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop {
     position: absolute;
-    right: 0;
+    right: 10px;
+    bottom: 46px;
+    z-index: 30;
+    width: 212px;
+    padding: 10px 12px;
+    border: 1.5px solid #b08a4a;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #201b14, #0e0c09);
+    color: #e9dcc2;
+    font-family: var(--pipi-serif);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 225, 160, .18);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop.hidden { display: none !important; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #f0d69a;
+    border-bottom: 1px solid #4a3820;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-close {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid #7a5f34;
+    border-radius: 4px;
+    background: #2a1e12;
+    color: #f0d69a;
+    line-height: 1;
+    cursor: pointer;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-rows {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 12px;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-rows dt { color: #a8946d; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-rows dd {
+    margin: 0;
+    text-align: right;
+    color: #f4e7cf;
+    font-variant-numeric: tabular-nums;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-pop-note {
+    margin-top: 7px;
+    font-size: 10px;
+    color: #8b7a5c;
+    line-height: 1.4;
+}
+
+/* bottom 5-icon navigation (角色 / 背包 / 技能 / 社交 / 更多) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav {
+    position: absolute;
+    right: 4px;
     bottom: 0;
     z-index: 9;
-    width: var(--wb-dock-right);
+    width: calc(var(--wb-dock-right) - 4px);
     height: 42px;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
     box-sizing: border-box;
-    padding: 3px 4px 2px;
-    border-top: 1px solid var(--pipi-line-hi);
-    background: linear-gradient(180deg, #1b1611 0%, #0d0b09 100%);
+    padding: 0;
+    /* pipi-core return-button-client.js：nav.mobile-nav 古銅雕花長條（端點色點＋金棕漸層＋#c9973f 頂邊） */
+    border-top: 2px solid #c9973f;
+    background:
+        radial-gradient(circle at 7px 50%, #9ad4ff 0, #4f9be0 2px, transparent 3.5px),
+        radial-gradient(circle at calc(100% - 7px) 50%, #d2a8ff 0, #9a5be0 2px, transparent 3.5px),
+        linear-gradient(180deg, #2d2417 0%, #17110a 48%, #0b0805 100%);
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, .5), inset 0 1px 0 #f3d48a66, inset 0 3px 0 #7a522066;
 }
-body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn {
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn {
+    --nav: #c9a35c;
+    --nav-glow: rgba(200, 160, 90, .28);
+    --nav-label: #d9c08b;
+    --nav-ink: #f4e7cf;
+    position: relative;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -549,30 +1131,69 @@ body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn {
     align-items: center;
     justify-content: center;
     gap: 1px;
-    padding: 1px 2px;
-    border: 1px solid transparent;
-    border-radius: 2px;
-    background: transparent;
-    color: #bfa87e;
+    padding: 2px 0 1px;
+    border: 0;
+    border-left: 1px solid rgba(160, 128, 66, .35);
+    border-radius: 0;
+    background: radial-gradient(78% 92% at 50% 112%, var(--nav-glow), transparent 72%);
+    color: var(--nav-label);
     font-family: var(--pipi-serif);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.05;
     cursor: pointer;
+    text-shadow: 0 0 6px var(--nav-glow), 0 1px 1px #000;
+    box-shadow: none;
 }
-body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn img {
-    width: 18px;
-    height: 18px;
-    object-fit: contain;
-    image-rendering: pixelated;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .85));
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn:first-child { border-left: 0; }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn[data-nav="nav-char"] {
+    --nav: #a6dcff; --nav-glow: rgba(47,156,255,.34); --nav-label: #a6dcff; --nav-ink: #d8efff;
 }
-body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn:hover,
-body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn.active {
-    border-color: #b28a4c;
-    background: linear-gradient(180deg, #4a3419 0%, #281c10 100%);
-    color: #ffe9bd;
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn[data-nav="nav-bag"] {
+    --nav: #ffb0a0; --nav-glow: rgba(255,74,56,.34); --nav-label: #ffb0a0; --nav-ink: #ffe2dc;
 }
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn[data-nav="nav-skill"] {
+    --nav: #ffe28a; --nav-glow: rgba(255,184,31,.32); --nav-label: #ffe28a; --nav-ink: #fff4cf;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn[data-nav="nav-social"] {
+    --nav: #aef0b8; --nav-glow: rgba(63,208,96,.30); --nav-label: #aef0b8; --nav-ink: #dcffe4;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn[data-nav="nav-more"] {
+    --nav: #e2c8ff; --nav-glow: rgba(166,92,255,.34); --nav-label: #e2c8ff; --nav-ink: #f0e2ff;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn:hover {
+    background: radial-gradient(80% 100% at 50% 112%, var(--nav-glow), transparent 76%), rgba(255, 255, 255, .04);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn.active {
+    background: radial-gradient(88% 105% at 50% 112%, var(--nav-glow), transparent 80%), rgba(255, 255, 255, .06);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico {
+    width: 27px;
+    height: 27px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--nav-ink);
+    border: 1.5px solid var(--nav);
+    background:
+        radial-gradient(circle at 0 0, var(--nav) 0 1.6px, transparent 2.3px),
+        radial-gradient(circle at 100% 0, var(--nav) 0 1.6px, transparent 2.3px),
+        radial-gradient(circle at 0 100%, var(--nav) 0 1.6px, transparent 2.3px),
+        radial-gradient(circle at 100% 100%, var(--nav) 0 1.6px, transparent 2.3px),
+        linear-gradient(180deg, rgba(40, 44, 54, .95), #0b0d12 84%);
+    box-shadow: 0 0 8px var(--nav-glow), inset 0 0 0 1px rgba(0, 0, 0, .55);
+    box-sizing: border-box;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn.active .pipi-nav-ico {
+    box-shadow: 0 0 12px var(--nav-glow), 0 0 0 1px var(--nav), inset 0 0 0 1px rgba(0, 0, 0, .55);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-label { display: block; }
 
 /* Opened panels: keep dark-gold frame and sit above our dock */
 body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
@@ -581,24 +1202,23 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden
     font-family: var(--pipi-serif);
 }
 
-/* Mobile vitals name hidden until mobile media (kept out of desktop layout) */
+/* Mobile vitals bar hidden on desktop (used only in phone media queries below) */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals { display: none !important; }
 body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
 
 /* ══════════════════════════════════════════════════════════════════════
-   Portrait phones (390×844): top status bar -> chat -> 4×3 keys -> nav
+   Portrait phones (≤768px): top status bar -> chat -> 4×3 keys -> nav
    ══════════════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) and (orientation: portrait) {
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) {
         --wb-dock-h: 344px;
         --wb-dock-left: 0px;
         --wb-dock-right: 100%;
-        --wb-minimap-w: 0px;
+        --wb-dock-minimap: 108px;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world {
-        bottom: 344px !important;
-    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world { bottom: 344px !important; }
 
-    /* Top status bar: name + HP/MP (Pipi portrait) */
+    /* Top status bar: name + HP/MP */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals {
         display: flex !important;
         position: absolute !important;
@@ -661,6 +1281,7 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         align-items: center;
         gap: 3px;
         min-width: 0;
+        position: relative;
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-label {
         width: 14px !important;
@@ -669,6 +1290,7 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         font-family: var(--pipi-serif);
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar {
+        position: relative;
         height: 20px !important;
         flex: 1 1 auto !important;
         min-width: 0 !important;
@@ -677,14 +1299,20 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         background: #120c0a !important;
         overflow: hidden;
     }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar > div { height: 100%; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar > span {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         font-size: 9.5px !important;
         font-family: var(--pipi-serif);
         font-weight: 700;
         text-shadow: 0 1px 2px #000;
     }
 
-    /* Loc card below top status bar, minimap fixed top-right beside it */
+    /* Loc card below top status bar */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > .panel-header {
         top: 48px !important;
         left: 6px !important;
@@ -707,41 +1335,8 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         min-width: 22px !important;
         min-height: 22px !important;
     }
-    /* portrait minimap moved into #map-view-panel by js/46 */
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > #wb-minimap-panel {
-        position: absolute !important;
-        top: 48px !important;
-        right: 6px !important;
-        left: auto !important;
-        bottom: auto !important;
-        width: 140px !important;
-        height: 126px !important;
-        min-width: 0 !important;
-        z-index: 44 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: 1px solid #8a6a3b !important;
-        border-radius: 2px;
-        overflow: hidden !important;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, .65);
-    }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > #wb-minimap-panel #wb-minimap-head {
-        padding: 2px 3px 2px 6px !important;
-        font-size: 9px !important;
-        gap: 2px !important;
-    }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > #wb-minimap-panel .wb-minimap-tools button {
-        width: 22px !important;
-        height: 22px !important;
-        min-width: 22px !important;
-        min-height: 22px !important;
-        font-size: 12px !important;
-    }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > #wb-minimap-panel #wb-minimap-stage { flex: 1 1 auto; min-height: 0; }
 
-    /* Left status card collapses into top status bar; keep squad panel usable */
+    /* Left status panel hidden (mobile-vitals carries name + HP/MP) */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-left {
         position: absolute !important;
         left: 0 !important;
@@ -774,82 +1369,103 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         bottom: 190px !important;
         width: auto !important;
         height: 154px !important;
-        display: block !important;
+        display: flex !important;
         margin: 0 !important;
         padding: 0 !important;
-        border-left: 0 !important;
-        border-right: 0 !important;
         border-top: 1px solid #a8843f !important;
         background: #0d0b09 !important;
         overflow: hidden !important;
         z-index: 7 !important;
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #combat-log-panel {
-        width: 100% !important;
-        height: 100% !important;
-        border-right: 0 !important;
+        height: calc(100% - 8px) !important;
+        margin: 4px 0 4px 4px !important;
+        border-radius: 6px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header {
-        padding: 2px 4px !important;
-        gap: 1px 3px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs {
+        padding: 4px 5px 3px;
+        gap: 3px;
+        overflow-x: auto;
+        scrollbar-width: none;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .logtab-btn {
-        padding: 1px 6px !important;
-        font-size: 10px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs::-webkit-scrollbar { display: none; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab {
+        height: 26px;
+        padding: 0 5px;
+        font-size: 11px;
+        border-radius: 4px;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-filter-pills .cf-pill {
-        padding: 0 3px !important;
-        font-size: 8.5px !important;
-    }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) {
-        padding: 3px 6px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab.pipi-chat-collapse { flex: 0 0 24px; width: 24px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log, #pipi-all-log) {
+        padding: 3px 30px 3px 6px !important;
         font-size: 11.5px !important;
         line-height: 1.4 !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input-row {
-        padding: 2px 4px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll { top: 34px; right: 4px; gap: 4px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll button { width: 24px; height: 24px; font-size: 13px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > #world-input-row {
+        margin: 2px 5px 5px !important;
+        padding: 2px 3px !important;
         gap: 3px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-prefix {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #pipi-chat-prefix {
         height: 30px;
-        padding: 0 6px;
-        font-size: 10px;
+        min-width: 44px;
+        padding: 0 5px;
+        font-size: 10.5px;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-input {
         height: 30px !important;
         font-size: 16px !important;
-        padding: 0 6px !important;
+        padding: 0 4px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send {
         height: 30px !important;
         min-height: 30px !important;
-        min-width: 44px !important;
-        padding: 0 9px !important;
-        font-size: 11px !important;
+        min-width: 46px !important;
+        padding: 0 8px !important;
+        font-size: 11.5px !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+        flex: 0 0 108px !important;
+        width: 108px !important;
+        height: calc(100% - 8px) !important;
+        margin: 4px 4px 4px 0 !important;
+        border-radius: 6px !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head { top: 4px; right: 4px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools { gap: 3px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+        min-height: 24px !important;
+        font-size: 13px !important;
+        border-radius: 4px !important;
     }
 
-    /* 4×3 key grid full width above nav */
+    /* Right column: 4×3 keys above nav */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right {
         left: 0 !important;
         right: 0 !important;
         bottom: 46px !important;
         width: 100% !important;
         height: 144px !important;
-        padding: 0 !important;
-        border-left: 0 !important;
+        margin: 0 !important;
+        padding: 3px 4px !important;
+        border: 0 !important;
         border-top: 1px solid #5b4526 !important;
+        border-radius: 0 !important;
         background: #0d0b09 !important;
         z-index: 8 !important;
     }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #pipi-ctrl-row,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #wb-right-strip { display: none !important; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar {
-        width: 100% !important;
-        height: 100% !important;
-        box-sizing: border-box;
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-        grid-template-rows: repeat(3, minmax(44px, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
         gap: 2px !important;
-        padding: 2px 4px !important;
+        padding: 0 !important;
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-audit,
@@ -858,44 +1474,40 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-pvp,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-clan,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-area: auto !important;
         height: auto !important;
-        min-height: 44px !important;
-        min-width: 0 !important;
-        padding: 2px 2px 1px !important;
+        min-height: 40px !important;
+        border-radius: 4px !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(12),
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        display: flex !important;
+        flex-direction: column !important;
+        background: linear-gradient(180deg, #2b2318 0%, #16120e 100%) !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(12) .hud-tab-label,
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation .hud-tab-label {
+        display: block !important;
         font-size: 11px !important;
-        gap: 1px !important;
+        color: #e6d5b5 !important;
+        text-shadow: 1px 1px 0 #000 !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
-        width: 15px !important;
-        height: 15px !important;
-        max-width: 15px !important;
-        max-height: 15px !important;
-    }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label { font-size: 11px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .pipi-hotkey { font-size: 13px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop { display: none !important; }
 
-    /* Nav full width at the very bottom */
-    body.wb-mode.pipi-hud #pipi-nav {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav {
         left: 0;
         right: 0;
         bottom: 0;
         width: 100%;
         height: 46px;
-        padding: 2px 2px 1px;
         border-top: 1px solid #a8843f;
         z-index: 10;
     }
-    body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn {
-        min-height: 42px !important;
-        min-width: 0 !important;
-        font-size: 10.5px;
-        gap: 1px;
-    }
-    body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn img {
-        width: 18px;
-        height: 18px;
-    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn { min-height: 44px; font-size: 10.5px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico { width: 24px; height: 24px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico svg { width: 15px; height: 15px; }
 
-    /* Opened panel sits above chat (same as original above-dock behaviour) */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
         left: 6px !important;
         right: 6px !important;
@@ -908,20 +1520,18 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   Landscape phones (844×390): compact horizontal dock
-   status | chat | minimap | right keys+nav
+   Landscape phones (≤1000 × ≤520): compact horizontal dock
    ══════════════════════════════════════════════════════════════════════ */
 @media (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) {
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) {
         --wb-dock-h: 188px;
         --wb-dock-left: 168px;
         --wb-dock-right: 230px;
-        --wb-minimap-w: 100px;
+        --wb-dock-minimap: 96px;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world {
-        bottom: 188px !important;
-    }
-    /* Top status: compact pill top-right with name + HP/MP */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world { bottom: 188px !important; }
+
+    /* Top status pill top-right */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals {
         display: flex !important;
         position: absolute !important;
@@ -958,10 +1568,7 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         overflow: hidden;
         cursor: pointer;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals #pipi-mv-name-txt {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals #pipi-mv-name-txt { overflow: hidden; text-overflow: ellipsis; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-mv-tri {
         flex: 0 0 auto;
         width: 0;
@@ -977,9 +1584,10 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         flex: 1 1 auto !important;
         min-width: 0 !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-row { display: flex !important; align-items: center; gap: 3px; min-width: 0; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-row { display: flex !important; align-items: center; gap: 3px; min-width: 0; position: relative; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-label { width: 13px !important; flex: 0 0 13px !important; font-size: 8.5px !important; font-family: var(--pipi-serif); }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar {
+        position: relative;
         height: 18px !important;
         flex: 1 1 auto !important;
         min-width: 0 !important;
@@ -988,9 +1596,19 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         background: #120c0a !important;
         overflow: hidden;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar > span { font-size: 9px !important; font-weight: 700; text-shadow: 0 1px 2px #000; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar > div { height: 100%; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #mobile-vitals .mv-bar > span {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px !important;
+        font-weight: 700;
+        text-shadow: 0 1px 2px #000;
+    }
 
-    /* Location card single-row top-left */
+    /* Loc card single-row top-left */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #map-view-panel > .panel-header {
         top: 6px !important;
         left: 6px !important;
@@ -1019,7 +1637,7 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         flex: 0 0 22px !important;
     }
 
-    /* Left compact status (168px wide) */
+    /* Left compact status (168px) */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-left {
         left: 0 !important;
         bottom: 0 !important;
@@ -1028,29 +1646,28 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         z-index: 6 !important;
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status {
-        grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: 44px auto 11px minmax(0, 1fr) 28px;
-        gap: 1px 4px !important;
-        padding: 5px 5px 4px !important;
+        grid-template-columns: minmax(0, auto) 1fr 1fr;
+        grid-template-rows: minmax(0, 1fr) 36px;
+        column-gap: 4px;
+        row-gap: 2px;
+        padding: 4px 5px 4px 5px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-portrait-wrap {
-        width: 38px !important;
-        height: 40px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-strip-frame { left: 4px; right: 4px; bottom: 4px; height: 34px; border-radius: 6px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-char-toggle { display: none !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-name {
+        grid-area: 2 / 1;
+        max-width: 52px;
+        font-size: 10px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-lvcls { font-size: 9px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-gold { font-size: 9.5px; gap: 2px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-gold img { width: 11px; height: 11px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stats { font-size: 8.5px !important; gap: 1px 2px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stat { padding: 0 2px; font-size: 8px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .wbs-stat strong { font-size: 8.5px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status :is(#wb-food, #wb-law) { display: none !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status :is(#wb-health, #wb-weight) { font-size: 8px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-exp-bar { height: 11px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-exp-bar .bar-text { font-size: 8px !important; line-height: 11px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-status-top .wbs-name { font-size: 10px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row { gap: 3px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row > .compact-vital-bar { height: 18px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #status-panel .status-vitals-row .bar-text { font-size: 8px !important; line-height: 16px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row {
+        grid-area: 2 / 2 / span 1 / span 2;
+        gap: 3px !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row > .compact-vital-bar { height: 17px !important; border-radius: 4px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status .status-vitals-row .bar-text { font-size: 8.5px !important; }
+    body.wb-mode.pipi-hud.pipi-char-open #game-screen:has(#wb-world) #wb-classic-status :is(#wb-status-portrait-wrap, .wbs-lvcls, .wbs-gold, .wbs-stats, .status-exp-bar) {
+        display: none !important;
+    }
 
     /* Chat + minimap dock */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row {
@@ -1059,33 +1676,48 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         bottom: 0 !important;
         width: auto !important;
         height: 188px !important;
-        grid-template-columns: minmax(0, 1fr) 100px !important;
-        display: grid !important;
+        display: flex !important;
         margin: 0 !important;
         padding: 0 !important;
         z-index: 6 !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
-        display: flex !important;
-        width: 100px !important;
-        min-width: 0 !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #combat-log-panel {
+        height: calc(100% - 8px) !important;
+        margin: 4px 0 4px 2px !important;
+        border-radius: 6px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head { padding: 2px 3px 2px 5px !important; font-size: 9px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .wb-minimap-tools button {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs { padding: 4px 5px 3px; gap: 3px; overflow-x: auto; scrollbar-width: none; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs::-webkit-scrollbar { display: none; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab { height: 25px; padding: 0 5px; font-size: 10.5px; border-radius: 4px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab.pipi-chat-collapse { flex: 0 0 22px; width: 22px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log, #pipi-all-log) {
+        padding: 2px 28px 3px 5px !important;
+        font-size: 10.5px !important;
+        line-height: 1.35 !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll { top: 32px; right: 3px; gap: 3px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .pipi-chat-scroll button { width: 22px; height: 22px; font-size: 12px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > #world-input-row { margin: 2px 4px 4px !important; padding: 2px 3px !important; gap: 3px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #pipi-chat-prefix { height: 28px; min-width: 40px; padding: 0 4px; font-size: 9.5px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-input { height: 28px !important; font-size: 16px !important; padding: 0 3px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send { height: 28px !important; min-height: 28px !important; min-width: 40px !important; padding: 0 6px !important; font-size: 10.5px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row > #wb-minimap-panel {
+        flex: 0 0 96px !important;
+        width: 96px !important;
+        height: calc(100% - 8px) !important;
+        margin: 4px 0 4px 0 !important;
+        border-radius: 6px !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head { top: 3px; right: 3px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools { gap: 2px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button {
         width: 22px !important;
         height: 22px !important;
         min-width: 22px !important;
         min-height: 22px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
+        border-radius: 4px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel > .panel-header { padding: 2px 4px !important; gap: 1px 2px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel .logtab-btn { padding: 1px 5px !important; font-size: 9.5px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-filter-pills .cf-pill { font-size: 8.5px !important; padding: 0 3px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #log-row :is(#combat-log, #sys-log, #world-log) { padding: 3px 6px !important; font-size: 11px !important; line-height: 1.38 !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input-row { padding: 2px 4px !important; gap: 3px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-prefix { height: 30px; padding: 0 6px; font-size: 9.5px; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-input { height: 30px !important; font-size: 16px !important; padding: 0 6px !important; }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send { height: 30px !important; min-height: 30px !important; min-width: 44px !important; padding: 0 8px !important; font-size: 10.5px !important; }
 
     /* Right key grid + nav */
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right {
@@ -1095,21 +1727,22 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         bottom: 44px !important;
         width: 230px !important;
         height: 144px !important;
-        padding: 0 !important;
+        margin: 0 !important;
+        padding: 2px 3px !important;
+        border: 0 !important;
         border-left: 1px solid #5b4526 !important;
         border-top: 1px solid #a8843f !important;
+        border-radius: 0 !important;
         background: #0d0b09 !important;
         z-index: 8 !important;
     }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #pipi-ctrl-row,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > #wb-right-strip { display: none !important; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar {
-        width: 100% !important;
-        height: 100% !important;
-        box-sizing: border-box;
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-        grid-template-rows: repeat(3, minmax(44px, 1fr)) !important;
+        grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
         gap: 2px !important;
-        padding: 2px 3px !important;
+        padding: 0 !important;
     }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-audit,
@@ -1118,37 +1751,39 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-pvp,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-clan,
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        grid-area: auto !important;
         height: auto !important;
-        min-height: 44px !important;
-        min-width: 0 !important;
-        padding: 1px 1px !important;
-        font-size: 11px !important;
-        gap: 0 !important;
+        min-height: 38px !important;
+        border-radius: 4px !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-icon {
-        width: 14px !important;
-        height: 14px !important;
-        max-width: 14px !important;
-        max-height: 14px !important;
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(12),
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation {
+        display: flex !important;
+        flex-direction: column !important;
+        background: linear-gradient(180deg, #2b2318 0%, #16120e 100%) !important;
     }
-    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar .hud-tab-label { font-size: 11px; }
-    body.wb-mode.pipi-hud #pipi-nav {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:nth-child(12) .hud-tab-label,
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > #btn-automation .hud-tab-label {
+        display: block !important;
+        font-size: 10.5px !important;
+        color: #e6d5b5 !important;
+    }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .pipi-hotkey { font-size: 12px !important; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop { display: none !important; }
+
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav {
         left: auto;
         right: 0;
         bottom: 0;
         width: 230px;
         height: 44px;
-        padding: 2px 2px;
         border-top: 1px solid #a8843f;
         z-index: 10;
     }
-    body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn {
-        min-height: 40px !important;
-        min-width: 0 !important;
-        font-size: 10px;
-        gap: 0;
-    }
-    body.wb-mode.pipi-hud #pipi-nav .pipi-nav-btn img { width: 16px; height: 16px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn { min-height: 42px; font-size: 10px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico { width: 22px; height: 22px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-ico svg { width: 14px; height: 14px; }
+
     body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
         right: 4px !important;
         left: auto !important;

@@ -1,0 +1,453 @@
+/* 本機私有外觀覆蓋層（js/48）— 只做「缺圖」時的補位，不覆蓋既有 assets/anim 或 assets/npc。
+ * 由 research/pipi-appearance/tools/gen-local-js.mjs 產生（資料：research/pipi-appearance/sources.json）。
+ * 圖片檔不在 Git：只在 research/pipi-appearance/（本機 symlink research/，HTTP /classic/research/pipi-appearance/...）。
+ * 來源：Pipi 公開前端 https://pipilineage.com/motion-catalog.json?v=3.4.797 與 monster-art-corrections.js（2026-12-30 取得）；
+ *       NPC 為 Pipi 公開 /assets/village-npc-v363/<gfx>.png（2026-12-30 取得）。
+ * 授權：RainGor 2026-12-30 授權本機私有用途研究/顯示；不得入 Git、不得公開、不得部署。
+ * 回退：把本檔 enabled 改 false、或刪掉 index.html 這一行，並可一併移除 js/38 的 local hooks（回到顯示「缺怪物素材/缺素材」）。
+ * 只按 name 或 gfx 精確對應（見每筆 level/evidence）；gfx 不同者標 CHECK；無公開來源者一律不補。 */
+window.WB_LOCAL_APPEARANCE = {
+ "schema": "cls3.local_appearance.v1",
+ "generatedAt": "2026-12-30",
+ "enabled": true,
+ "base": "research/pipi-appearance/",
+ "rights": "RainGor 2026-12-30 授權本機私有用於外觀研究顯示；圖片只在 research/pipi-appearance/，不入 Git、不公開、不部署。",
+ "sourceCatalog": "https://pipilineage.com/motion-catalog.json?v=3.4.797",
+ "sourceCorrections": "https://pipilineage.com/monster-art-corrections.js",
+ "mobs": {
+  "布拉伯": {
+   "dirKey": "research/pipi-appearance/anim/g31",
+   "sourceGfx": 31,
+   "sourceName": "布拉伯",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/31/m.af1b07f0b7.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/31/m.af1b07f0b7.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (name differs for 史萊姆)",
+   "evidence": "gfx-exact：Whale gfx 31 == Pipi catalog gfxId 31（Pipi 目錄名 布拉伯/變形怪/遺忘之島變形怪，motion name=slime）。Whale map0 史萊姆與 map53 布拉伯共用 gfx31，故同用此 sprites；名稱非完全一致（史萊姆 vs 布拉伯）已註記。"
+  },
+  "史萊姆": {
+   "dirKey": "research/pipi-appearance/anim/g31",
+   "sourceGfx": 31,
+   "sourceName": "布拉伯",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/31/m.af1b07f0b7.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/31/m.af1b07f0b7.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (name differs for 史萊姆)",
+   "evidence": "gfx-exact：Whale gfx 31 == Pipi catalog gfxId 31（Pipi 目錄名 布拉伯/變形怪/遺忘之島變形怪，motion name=slime）。Whale map0 史萊姆與 map53 布拉伯共用 gfx31，故同用此 sprites；名稱非完全一致（史萊姆 vs 布拉伯）已註記。"
+  },
+  "安普": {
+   "dirKey": "research/pipi-appearance/anim/g1152",
+   "sourceGfx": 1152,
+   "sourceName": "安普",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1152/m.bb29b794db.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1152/m.bb29b794db.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name-exact (gfx differs)",
+   "evidence": "name-exact：Whale map53 安普 名稱與 Pipi catalog 安普 完全相同；gfx 不同（Whale 3912 vs Pipi 1152），標 CHECK 待人工確認。"
+  },
+  "安普長老": {
+   "dirKey": "research/pipi-appearance/anim/g1158",
+   "sourceGfx": 1158,
+   "sourceName": "安普長老",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1158/m.bd9782f489.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1158/m.bd9782f489.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name-exact (gfx differs)",
+   "evidence": "name-exact：名稱完全相同；gfx 不同（Whale 3926 vs Pipi 1158），標 CHECK。"
+  },
+  "穴居人": {
+   "dirKey": "research/pipi-appearance/anim/g1614",
+   "sourceGfx": 1614,
+   "sourceName": "穴居人",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1614/m.839c878584.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1614/m.839c878584.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "卡司特": {
+   "dirKey": "research/pipi-appearance/anim/g255",
+   "sourceGfx": 255,
+   "sourceName": "卡司特",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/255/m.ef28ce64de.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/255/m.ef28ce64de.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name-exact (gfx differs)",
+   "evidence": "name-exact：名稱完全相同；gfx 不同（Whale 3928 vs Pipi 255），標 CHECK。"
+  },
+  "卡司特王": {
+   "dirKey": "research/pipi-appearance/anim/g257",
+   "sourceGfx": 257,
+   "sourceName": "卡司特王",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/257/m.ea70bc6104.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/257/m.ea70bc6104.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name-exact (gfx differs)",
+   "evidence": "name-exact：名稱完全相同；gfx 不同（Whale 3930 vs Pipi 257），標 CHECK。"
+  },
+  "海葵": {
+   "dirKey": "research/pipi-appearance/anim/g1586",
+   "sourceGfx": 1586,
+   "sourceName": "海葵",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1586/m.0230064b8e.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1586/m.0230064b8e.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact（Pipi monster-art-corrections.js 補丁條目；原版不走路，sets walk=idle）"
+  },
+  "寇拉坎": {
+   "dirKey": "research/pipi-appearance/anim/g1628",
+   "sourceGfx": 1628,
+   "sourceName": "寇拉坎",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1628/m.2866d47ba5.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1628/m.2866d47ba5.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "水母": {
+   "dirKey": "research/pipi-appearance/anim/g1636",
+   "sourceGfx": 1636,
+   "sourceName": "水母",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1636/m.0a351bf516.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1636/m.0a351bf516.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (伊娃水母 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1636 == Pipi corrections gfxId 1636（Pipi 名 水母）；伊娃水母 亦為 gfx 1636，按 gfx 精確對應。"
+  },
+  "伊娃水母": {
+   "dirKey": "research/pipi-appearance/anim/g1636",
+   "sourceGfx": 1636,
+   "sourceName": "水母",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1636/m.0a351bf516.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1636/m.0a351bf516.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (伊娃水母 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1636 == Pipi corrections gfxId 1636（Pipi 名 水母）；伊娃水母 亦為 gfx 1636，按 gfx 精確對應。"
+  },
+  "蟹人": {
+   "dirKey": "research/pipi-appearance/anim/g1610",
+   "sourceGfx": 1610,
+   "sourceName": "蟹人",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1610/m.18234ad8a6.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1610/m.18234ad8a6.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "鯊魚": {
+   "dirKey": "research/pipi-appearance/anim/g1644",
+   "sourceGfx": 1644,
+   "sourceName": "鯊魚",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1644/m.ab0bca5dfd.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1644/m.ab0bca5dfd.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "海星": {
+   "dirKey": "research/pipi-appearance/anim/g1646",
+   "sourceGfx": 1646,
+   "sourceName": "海星",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1646/m.47ed6539c9.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1646/m.47ed6539c9.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "希爾黛斯": {
+   "dirKey": "research/pipi-appearance/anim/g4017",
+   "sourceGfx": 4017,
+   "sourceName": "希爾黛斯",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/4017/m.664afa943f.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/4017/m.664afa943f.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name-exact (gfx differs)",
+   "evidence": "name-exact：名稱完全相同；gfx 不同（Whale 1603 vs Pipi 4017），標 CHECK。"
+  },
+  "龍龜": {
+   "dirKey": "research/pipi-appearance/anim/g1649",
+   "sourceGfx": 1649,
+   "sourceName": "龍龜",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1649/m.906de046d0.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1649/m.906de046d0.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "伊萊克頓": {
+   "dirKey": "research/pipi-appearance/anim/g1616",
+   "sourceGfx": 1616,
+   "sourceName": "伊萊克頓",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1616/m.6a58885413.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1616/m.6a58885413.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "奎斯坦修": {
+   "dirKey": "research/pipi-appearance/anim/g1632",
+   "sourceGfx": 1632,
+   "sourceName": "奎斯坦修",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1632/m.a6266a5d63.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1632/m.a6266a5d63.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "人魚": {
+   "dirKey": "research/pipi-appearance/anim/g1626",
+   "sourceGfx": 1626,
+   "sourceName": "人魚",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (受詛咒的人魚 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1626 == Pipi catalog gfxId 1626（Pipi 名 人魚）。受詛咒的人魚 名稱非完全一致但 gfx 精確相同，已註記。"
+  },
+  "受詛咒的人魚": {
+   "dirKey": "research/pipi-appearance/anim/g1626",
+   "sourceGfx": 1626,
+   "sourceName": "人魚",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (受詛咒的人魚 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1626 == Pipi catalog gfxId 1626（Pipi 名 人魚）。受詛咒的人魚 名稱非完全一致但 gfx 精確相同，已註記。"
+  },
+  "魚": {
+   "dirKey": "research/pipi-appearance/anim/g1634",
+   "sourceGfx": 1634,
+   "sourceName": "魚",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1634/m.430af1a90e.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1634/m.430af1a90e.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact（Pipi corrections 魚 gfx1634；原版無攻擊動作）"
+  }
+ },
+ "mobsByGfx": {
+  "31": {
+   "dirKey": "research/pipi-appearance/anim/g31",
+   "sourceGfx": 31,
+   "sourceName": "布拉伯",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/31/m.af1b07f0b7.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/31/m.af1b07f0b7.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (name differs for 史萊姆)",
+   "evidence": "gfx-exact：Whale gfx 31 == Pipi catalog gfxId 31（Pipi 目錄名 布拉伯/變形怪/遺忘之島變形怪，motion name=slime）。Whale map0 史萊姆與 map53 布拉伯共用 gfx31，故同用此 sprites；名稱非完全一致（史萊姆 vs 布拉伯）已註記。"
+  },
+  "1586": {
+   "dirKey": "research/pipi-appearance/anim/g1586",
+   "sourceGfx": 1586,
+   "sourceName": "海葵",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1586/m.0230064b8e.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1586/m.0230064b8e.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact（Pipi monster-art-corrections.js 補丁條目；原版不走路，sets walk=idle）"
+  },
+  "1610": {
+   "dirKey": "research/pipi-appearance/anim/g1610",
+   "sourceGfx": 1610,
+   "sourceName": "蟹人",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1610/m.18234ad8a6.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1610/m.18234ad8a6.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1614": {
+   "dirKey": "research/pipi-appearance/anim/g1614",
+   "sourceGfx": 1614,
+   "sourceName": "穴居人",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1614/m.839c878584.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1614/m.839c878584.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1616": {
+   "dirKey": "research/pipi-appearance/anim/g1616",
+   "sourceGfx": 1616,
+   "sourceName": "伊萊克頓",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1616/m.6a58885413.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1616/m.6a58885413.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1626": {
+   "dirKey": "research/pipi-appearance/anim/g1626",
+   "sourceGfx": 1626,
+   "sourceName": "人魚",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1626/m.cbe6d0619c.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (受詛咒的人魚 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1626 == Pipi catalog gfxId 1626（Pipi 名 人魚）。受詛咒的人魚 名稱非完全一致但 gfx 精確相同，已註記。"
+  },
+  "1628": {
+   "dirKey": "research/pipi-appearance/anim/g1628",
+   "sourceGfx": 1628,
+   "sourceName": "寇拉坎",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1628/m.2866d47ba5.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1628/m.2866d47ba5.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1632": {
+   "dirKey": "research/pipi-appearance/anim/g1632",
+   "sourceGfx": 1632,
+   "sourceName": "奎斯坦修",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1632/m.a6266a5d63.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1632/m.a6266a5d63.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1634": {
+   "dirKey": "research/pipi-appearance/anim/g1634",
+   "sourceGfx": 1634,
+   "sourceName": "魚",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1634/m.430af1a90e.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1634/m.430af1a90e.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact（Pipi corrections 魚 gfx1634；原版無攻擊動作）"
+  },
+  "1636": {
+   "dirKey": "research/pipi-appearance/anim/g1636",
+   "sourceGfx": 1636,
+   "sourceName": "水母",
+   "sourceKind": "corrections",
+   "v2": "/assets/motion-v2/1636/m.0a351bf516.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1636/m.0a351bf516.json",
+   "fetchedAt": "2026-12-30",
+   "level": "gfx-exact (伊娃水母 name differs)",
+   "evidence": "gfx-exact：Whale gfx 1636 == Pipi corrections gfxId 1636（Pipi 名 水母）；伊娃水母 亦為 gfx 1636，按 gfx 精確對應。"
+  },
+  "1644": {
+   "dirKey": "research/pipi-appearance/anim/g1644",
+   "sourceGfx": 1644,
+   "sourceName": "鯊魚",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1644/m.ab0bca5dfd.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1644/m.ab0bca5dfd.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1646": {
+   "dirKey": "research/pipi-appearance/anim/g1646",
+   "sourceGfx": 1646,
+   "sourceName": "海星",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1646/m.47ed6539c9.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1646/m.47ed6539c9.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  },
+  "1649": {
+   "dirKey": "research/pipi-appearance/anim/g1649",
+   "sourceGfx": 1649,
+   "sourceName": "龍龜",
+   "sourceKind": "catalog",
+   "v2": "/assets/motion-v2/1649/m.906de046d0.json",
+   "sourceUrl": "https://pipilineage.com/assets/motion-v2/1649/m.906de046d0.json",
+   "fetchedAt": "2026-12-30",
+   "level": "name+gfx-exact",
+   "evidence": "name-exact + gfx-exact"
+  }
+ },
+ "npcs": {
+  "940": {
+   "key": "px940",
+   "folder": "village-940",
+   "localPath": "research/pipi-appearance/npc/village-940/idle_0.png",
+   "width": 29,
+   "height": 56,
+   "source": "/assets/village-npc-v363/940.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v363/940.png",
+   "sha256": "005ff0e7c4ab0f9d73a669b8e54ce827dbbfcd3add1d3c96776900335c0c8ecf",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "莉莉",
+    "小柯",
+    "預言者"
+   ],
+   "maps": [
+    "0 莉莉",
+    "2005 小柯/預言者"
+   ],
+   "short": "Pipi village-npc 940"
+  },
+  "6377": {
+   "key": "px6377",
+   "folder": "village-6377",
+   "localPath": "research/pipi-appearance/npc/village-6377/idle_0.png",
+   "width": 33,
+   "height": 58,
+   "source": "/assets/village-npc-v363/6377.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v363/6377.png",
+   "sha256": "8d547859c50c3cb5a37558a63c505b5421fb247c71eb24666be0ea8e24c57086",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "盧卡斯"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 6377"
+  }
+ },
+ "npcsByKey": {
+  "px6377": {
+   "folder": "village-6377"
+  },
+  "px940": {
+   "folder": "village-940"
+  }
+ },
+ "npcLocalFallbacks": {
+  "335": {
+   "fallbackKey": "1222",
+   "fallbackId": "local-legal-guard-1222",
+   "source": "LOCAL_LEGAL: classic repo assets/npc/1222（js/11-world-map.js NPC_SPR_ROLE.castleguard=1222；非 Pipi 原圖）",
+   "note": "警衛 gfx335 → 既有 repo 守衛外型 1222"
+  }
+ }
+};
+window.WB_LOCAL_MANIFEST = {"research/pipi-appearance/anim/g31":{"d0/idle_":4,"d1/idle_":4,"d2/idle_":4,"d3/idle_":4,"d4/idle_":4,"d5/idle_":4,"d6/idle_":4,"d7/idle_":4,"d0/walk_":4,"d1/walk_":4,"d2/walk_":4,"d3/walk_":4,"d4/walk_":4,"d5/walk_":4,"d6/walk_":4,"d7/walk_":4,"d0/attack_":4,"d1/attack_":4,"d2/attack_":4,"d3/attack_":4,"d4/attack_":4,"d5/attack_":4,"d6/attack_":4,"d7/attack_":4,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":3,"d1/death_":3,"d2/death_":3,"d3/death_":3,"d4/death_":3,"d5/death_":3,"d6/death_":3,"d7/death_":3,"d0/skill_":4,"d1/skill_":4,"d2/skill_":4,"d3/skill_":4,"d4/skill_":4,"d5/skill_":4,"d6/skill_":4,"d7/skill_":4},"research/pipi-appearance/anim/g1152":{"d0/idle_":7,"d1/idle_":7,"d2/idle_":7,"d3/idle_":7,"d4/idle_":7,"d5/idle_":7,"d6/idle_":7,"d7/idle_":7,"d0/walk_":6,"d1/walk_":6,"d2/walk_":6,"d3/walk_":6,"d4/walk_":6,"d5/walk_":6,"d6/walk_":6,"d7/walk_":6,"d0/attack_":5,"d1/attack_":5,"d2/attack_":5,"d3/attack_":5,"d4/attack_":5,"d5/attack_":5,"d6/attack_":5,"d7/attack_":5,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":8,"d1/death_":8,"d2/death_":8,"d3/death_":8,"d4/death_":8,"d5/death_":8,"d6/death_":8,"d7/death_":8,"d0/skill_":5,"d1/skill_":5,"d2/skill_":5,"d3/skill_":5,"d4/skill_":5,"d5/skill_":5,"d6/skill_":5,"d7/skill_":5},"research/pipi-appearance/anim/g1158":{"d0/idle_":6,"d1/idle_":6,"d2/idle_":6,"d3/idle_":6,"d4/idle_":6,"d5/idle_":6,"d6/idle_":6,"d7/idle_":6,"d0/walk_":8,"d1/walk_":8,"d2/walk_":8,"d3/walk_":8,"d4/walk_":8,"d5/walk_":8,"d6/walk_":8,"d7/walk_":8,"d0/attack_":5,"d1/attack_":5,"d2/attack_":5,"d3/attack_":5,"d4/attack_":5,"d5/attack_":5,"d6/attack_":5,"d7/attack_":5,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":8,"d1/death_":8,"d2/death_":8,"d3/death_":8,"d4/death_":8,"d5/death_":8,"d6/death_":8,"d7/death_":8,"d0/skill_":7,"d1/skill_":7,"d2/skill_":7,"d3/skill_":7,"d4/skill_":7,"d5/skill_":7,"d6/skill_":7,"d7/skill_":7},"research/pipi-appearance/anim/g1614":{"d0/idle_":6,"d1/idle_":6,"d2/idle_":6,"d3/idle_":6,"d4/idle_":6,"d5/idle_":6,"d6/idle_":6,"d7/idle_":6,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":6,"d1/attack_":6,"d2/attack_":6,"d3/attack_":6,"d4/attack_":6,"d5/attack_":6,"d6/attack_":6,"d7/attack_":6,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":13,"d1/death_":13,"d2/death_":13,"d3/death_":13,"d4/death_":13,"d5/death_":13,"d6/death_":13,"d7/death_":13},"research/pipi-appearance/anim/g255":{"d0/idle_":6,"d1/idle_":6,"d2/idle_":6,"d3/idle_":6,"d4/idle_":6,"d5/idle_":6,"d6/idle_":6,"d7/idle_":6,"d0/walk_":9,"d1/walk_":9,"d2/walk_":9,"d3/walk_":9,"d4/walk_":9,"d5/walk_":9,"d6/walk_":9,"d7/walk_":9,"d0/attack_":6,"d1/attack_":6,"d2/attack_":6,"d3/attack_":6,"d4/attack_":6,"d5/attack_":6,"d6/attack_":6,"d7/attack_":6,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":6,"d1/death_":6,"d2/death_":6,"d3/death_":6,"d4/death_":6,"d5/death_":6,"d6/death_":6,"d7/death_":6,"d0/skill_":6,"d1/skill_":6,"d2/skill_":6,"d3/skill_":6,"d4/skill_":6,"d5/skill_":6,"d6/skill_":6,"d7/skill_":6},"research/pipi-appearance/anim/g257":{"d0/idle_":6,"d1/idle_":6,"d2/idle_":6,"d3/idle_":6,"d4/idle_":6,"d5/idle_":6,"d6/idle_":6,"d7/idle_":6,"d0/walk_":9,"d1/walk_":9,"d2/walk_":9,"d3/walk_":9,"d4/walk_":9,"d5/walk_":9,"d6/walk_":9,"d7/walk_":9,"d0/attack_":6,"d1/attack_":6,"d2/attack_":6,"d3/attack_":6,"d4/attack_":6,"d5/attack_":6,"d6/attack_":6,"d7/attack_":6,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":6,"d1/death_":6,"d2/death_":6,"d3/death_":6,"d4/death_":6,"d5/death_":6,"d6/death_":6,"d7/death_":6,"d0/skill_":6,"d1/skill_":6,"d2/skill_":6,"d3/skill_":6,"d4/skill_":6,"d5/skill_":6,"d6/skill_":6,"d7/skill_":6},"research/pipi-appearance/anim/g1586":{"d0/idle_":9,"d1/idle_":9,"d2/idle_":9,"d3/idle_":9,"d4/idle_":9,"d5/idle_":9,"d6/idle_":9,"d7/idle_":9,"d0/walk_":9,"d1/walk_":9,"d2/walk_":9,"d3/walk_":9,"d4/walk_":9,"d5/walk_":9,"d6/walk_":9,"d7/walk_":9,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":7,"d1/death_":7,"d2/death_":7,"d3/death_":7,"d4/death_":7,"d5/death_":7,"d6/death_":7,"d7/death_":7},"research/pipi-appearance/anim/g1628":{"d0/idle_":8,"d1/idle_":8,"d2/idle_":8,"d3/idle_":8,"d4/idle_":8,"d5/idle_":8,"d6/idle_":8,"d7/idle_":8,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":7,"d1/attack_":7,"d2/attack_":7,"d3/attack_":7,"d4/attack_":7,"d5/attack_":7,"d6/attack_":7,"d7/attack_":7,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":6,"d1/death_":6,"d2/death_":6,"d3/death_":6,"d4/death_":6,"d5/death_":6,"d6/death_":6,"d7/death_":6},"research/pipi-appearance/anim/g1636":{"d0/idle_":8,"d1/idle_":8,"d2/idle_":8,"d3/idle_":8,"d4/idle_":8,"d5/idle_":8,"d6/idle_":8,"d7/idle_":8,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":9,"d1/attack_":9,"d2/attack_":9,"d3/attack_":9,"d4/attack_":9,"d5/attack_":9,"d6/attack_":9,"d7/attack_":9,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":13,"d1/death_":13,"d2/death_":13,"d3/death_":13,"d4/death_":13,"d5/death_":13,"d6/death_":13,"d7/death_":13},"research/pipi-appearance/anim/g1610":{"d0/idle_":6,"d1/idle_":6,"d2/idle_":6,"d3/idle_":6,"d4/idle_":6,"d5/idle_":6,"d6/idle_":6,"d7/idle_":6,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":6,"d1/attack_":6,"d2/attack_":6,"d3/attack_":6,"d4/attack_":6,"d5/attack_":6,"d6/attack_":6,"d7/attack_":6,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":11,"d1/death_":11,"d2/death_":11,"d3/death_":11,"d4/death_":11,"d5/death_":11,"d6/death_":11,"d7/death_":11},"research/pipi-appearance/anim/g1644":{"d0/idle_":9,"d1/idle_":9,"d2/idle_":9,"d3/idle_":9,"d4/idle_":9,"d5/idle_":9,"d6/idle_":9,"d7/idle_":9,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":11,"d1/attack_":11,"d2/attack_":11,"d3/attack_":11,"d4/attack_":11,"d5/attack_":11,"d6/attack_":11,"d7/attack_":11,"d0/hurt_":5,"d1/hurt_":5,"d2/hurt_":5,"d3/hurt_":5,"d4/hurt_":5,"d5/hurt_":5,"d6/hurt_":5,"d7/hurt_":5,"d0/death_":16,"d1/death_":16,"d2/death_":16,"d3/death_":16,"d4/death_":16,"d5/death_":16,"d6/death_":16,"d7/death_":16},"research/pipi-appearance/anim/g1646":{"d0/idle_":9,"d1/idle_":9,"d2/idle_":9,"d3/idle_":9,"d4/idle_":9,"d5/idle_":9,"d6/idle_":9,"d7/idle_":9,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":9,"d1/attack_":9,"d2/attack_":9,"d3/attack_":9,"d4/attack_":9,"d5/attack_":9,"d6/attack_":9,"d7/attack_":9,"d0/hurt_":5,"d1/hurt_":5,"d2/hurt_":5,"d3/hurt_":5,"d4/hurt_":5,"d5/hurt_":5,"d6/hurt_":5,"d7/hurt_":5,"d0/death_":8,"d1/death_":8,"d2/death_":8,"d3/death_":8,"d4/death_":8,"d5/death_":8,"d6/death_":8,"d7/death_":8},"research/pipi-appearance/anim/g4017":{"d0/idle_":8,"d1/idle_":8,"d2/idle_":8,"d3/idle_":8,"d4/idle_":8,"d5/idle_":8,"d6/idle_":8,"d7/idle_":8,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":9,"d1/attack_":9,"d2/attack_":9,"d3/attack_":9,"d4/attack_":9,"d5/attack_":9,"d6/attack_":9,"d7/attack_":9,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":13,"d1/death_":13,"d2/death_":13,"d3/death_":13,"d4/death_":13,"d5/death_":13,"d6/death_":13,"d7/death_":13,"d0/skill_":9,"d1/skill_":9,"d2/skill_":9,"d3/skill_":9,"d4/skill_":9,"d5/skill_":9,"d6/skill_":9,"d7/skill_":9},"research/pipi-appearance/anim/g1649":{"d0/idle_":11,"d1/idle_":11,"d2/idle_":11,"d3/idle_":11,"d4/idle_":11,"d5/idle_":11,"d6/idle_":11,"d7/idle_":11,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":8,"d1/attack_":8,"d2/attack_":8,"d3/attack_":8,"d4/attack_":8,"d5/attack_":8,"d6/attack_":8,"d7/attack_":8,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":8,"d1/death_":8,"d2/death_":8,"d3/death_":8,"d4/death_":8,"d5/death_":8,"d6/death_":8,"d7/death_":8},"research/pipi-appearance/anim/g1616":{"d0/idle_":8,"d1/idle_":8,"d2/idle_":8,"d3/idle_":8,"d4/idle_":8,"d5/idle_":8,"d6/idle_":8,"d7/idle_":8,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":7,"d1/attack_":7,"d2/attack_":7,"d3/attack_":7,"d4/attack_":7,"d5/attack_":7,"d6/attack_":7,"d7/attack_":7,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":10,"d1/death_":10,"d2/death_":10,"d3/death_":10,"d4/death_":10,"d5/death_":10,"d6/death_":10,"d7/death_":10,"d0/skill_":8,"d1/skill_":8,"d2/skill_":8,"d3/skill_":8,"d4/skill_":8,"d5/skill_":8,"d6/skill_":8,"d7/skill_":8},"research/pipi-appearance/anim/g1632":{"d0/idle_":10,"d1/idle_":10,"d2/idle_":10,"d3/idle_":10,"d4/idle_":10,"d5/idle_":10,"d6/idle_":10,"d7/idle_":10,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":10,"d1/attack_":10,"d2/attack_":10,"d3/attack_":10,"d4/attack_":10,"d5/attack_":10,"d6/attack_":10,"d7/attack_":10,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":9,"d1/death_":9,"d2/death_":9,"d3/death_":9,"d4/death_":9,"d5/death_":9,"d6/death_":9,"d7/death_":9},"research/pipi-appearance/anim/g1626":{"d0/idle_":10,"d1/idle_":10,"d2/idle_":10,"d3/idle_":10,"d4/idle_":10,"d5/idle_":10,"d6/idle_":10,"d7/idle_":10,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12,"d0/attack_":8,"d1/attack_":8,"d2/attack_":8,"d3/attack_":8,"d4/attack_":8,"d5/attack_":8,"d6/attack_":8,"d7/attack_":8,"d0/hurt_":3,"d1/hurt_":3,"d2/hurt_":3,"d3/hurt_":3,"d4/hurt_":3,"d5/hurt_":3,"d6/hurt_":3,"d7/hurt_":3,"d0/death_":13,"d1/death_":13,"d2/death_":13,"d3/death_":13,"d4/death_":13,"d5/death_":13,"d6/death_":13,"d7/death_":13},"research/pipi-appearance/anim/g1634":{"d0/idle_":12,"d1/idle_":12,"d2/idle_":12,"d3/idle_":12,"d4/idle_":12,"d5/idle_":12,"d6/idle_":12,"d7/idle_":12,"d0/walk_":12,"d1/walk_":12,"d2/walk_":12,"d3/walk_":12,"d4/walk_":12,"d5/walk_":12,"d6/walk_":12,"d7/walk_":12}};

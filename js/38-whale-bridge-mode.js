@@ -1067,7 +1067,13 @@
   var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
   var WB_REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
+  var WB_MANIFEST = {};
+  if (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) Object.keys(ANIM_MANIFEST).forEach(function (k) { WB_MANIFEST[k] = ANIM_MANIFEST[k]; });
+  // 本機私有外觀覆蓋層（js/48-wb-local-appearance.js）：只補既有 assets/anim 沒有的怪物 manifest，
+  // 圖片只在 research/pipi-appearance/（本機、不入 Git、不部署）。enabled=false 或移除 js/48 即停用。
+  if (window.WB_LOCAL_APPEARANCE && window.WB_LOCAL_APPEARANCE.enabled === true && window.WB_LOCAL_MANIFEST) {
+    Object.keys(window.WB_LOCAL_MANIFEST).forEach(function (k) { if (!WB_MANIFEST[k]) WB_MANIFEST[k] = window.WB_LOCAL_MANIFEST[k]; });
+  }
   var WB_RT = {};          // entity key -> animation runtime
   // Monster step cadence learned from Whale's own `move` events: Whale sends exactly one `move`
   // per grid step and the step is tick-quantised (V1 measured 600 / 800 / 1200 ms for the
@@ -1095,6 +1101,19 @@
   //   986  (70517 卡斯 L1Merchant)   = list.spr #986 → 32=727  → assets/npc/727
   //   7868 (81256 修練場管理員)      = list.spr #7868 → 64=1222 → assets/npc/1222
   var WB_NPC_GFX_ALIAS = { 148: '51', 986: '727', 7868: '1222' };
+
+  // ── 本機私有外觀覆蓋層（js/48-wb-local-appearance.js；圖片只在 research/pipi-appearance/）──
+  // 只補缺圖：既有 assets/anim 或 assets/npc（含 WB_NPC_GFX_ALIAS / js/45 pilot fallback）優先，找無才查此層。
+  function wbLocalApp() {
+    var la = window.WB_LOCAL_APPEARANCE;
+    return (la && la.enabled === true) ? la : null;
+  }
+  function wbNpcAssetBase(key) {
+    var la = wbLocalApp();
+    var ent = la && la.npcsByKey && la.npcsByKey[key];
+    if (ent) return la.base + 'npc/' + ent.folder + '/';
+    return 'assets/npc/' + key + '/';
+  }
 
   // ── pilot 缺圖 NPC 外觀 fallback 白名單（C 提案 P1-b；資料在 js/45-wb-npc-fallback.js）──
   // 只作用在 window.WB_NPC_FALLBACK.scope.internal_maps 列出的內部地圖，且只換外觀：
@@ -1263,8 +1282,18 @@
     }
     if (e.kind === 'npc' && e.isMonster) {
       var mname = e.displayName || e.name || '';
-      var dirKey = 'assets/anim/' + mname;
-      if (mname && WB_MANIFEST[dirKey]) return { type: 'mob', name: mname, dirKey: dirKey, entityId: e.id, heading: num(e.heading) };
+      var origAnimKey = 'assets/anim/' + mname;
+      var laM = wbLocalApp();
+      var localMob = null;
+      if (laM) {
+        var mgfx = num(e.templateGfx || e.gfx);
+        localMob = (mname && laM.mobs && laM.mobs[mname]) || (mgfx && laM.mobsByGfx && laM.mobsByGfx[mgfx]) || null;
+      }
+      var dirKey = (mname && WB_MANIFEST[origAnimKey]) ? origAnimKey : (localMob ? localMob.dirKey : origAnimKey);
+      if (mname && WB_MANIFEST[dirKey]) {
+        return { type: 'mob', name: mname, dirKey: dirKey, entityId: e.id, heading: num(e.heading),
+          localAppearance: (localMob && dirKey === localMob.dirKey && !WB_MANIFEST[origAnimKey]) ? localMob : null };
+      }
       return { type: 'missing', kind: 'mob', name: mname, reason: 'missing_monster_anim', path: dirKey + '/idle_0.png', short: '缺怪物素材' };
     }
     if (e.kind === 'npc') {
@@ -1273,6 +1302,12 @@
       var key = alias || String(gfx);
       var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
       if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
+      // 本機私有 Pipi 公開村莊 NPC PNG（research/pipi-appearance/npc/village-<gfx>/）— 只按 gfx 精確對應。
+      var laN = wbLocalApp();
+      var locNpc = laN && laN.npcs ? laN.npcs[gfx] : null;
+      if (locNpc && locNpc.key) {
+        return { type: 'npc', gfx: gfx, key: locNpc.key, localAppearance: locNpc, name: entityLabel(e), short: locNpc.short || ('local→' + locNpc.key) };
+      }
       // 缺圖時才查 pilot 白名單（外觀暂代；仍計入 missingAssets，不會冒充原圖）。
       var fbEnt = wbNpcFallbackFor(gfx, WB.mapId);
       var fbSpr = fbEnt ? ((typeof NPC_SPR !== 'undefined' && NPC_SPR[String(fbEnt.fallbackKey)]) || null) : null;
@@ -1280,6 +1315,16 @@
         return { type: 'npc', gfx: gfx, key: String(fbEnt.fallbackKey), alias: alias, fallback: true,
           fallbackId: fbEnt.fallbackId, fallbackSource: fbEnt.source || '', name: entityLabel(e),
           short: 'fallback→' + fbEnt.fallbackKey + '（缺原圖）' };
+      }
+      // 本機合法通用 fallback（js/48 npcLocalFallbacks，LOCAL_LEGAL；非 Pipi 原圖；仍計入 missingAssets）。
+      if (laN && laN.npcLocalFallbacks) {
+        var lfb = laN.npcLocalFallbacks[String(gfx)] || laN.npcLocalFallbacks[gfx];
+        var lfbSpr = lfb ? ((typeof NPC_SPR !== 'undefined' && NPC_SPR[String(lfb.fallbackKey)]) || null) : null;
+        if (lfb && lfbSpr) {
+          return { type: 'npc', gfx: gfx, key: String(lfb.fallbackKey), alias: alias, fallback: true,
+            fallbackId: lfb.fallbackId, fallbackSource: lfb.source || 'LOCAL_LEGAL', localFallback: lfb, name: entityLabel(e),
+            short: 'fallback→' + lfb.fallbackKey + '（缺原圖）' };
+        }
       }
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: '素材未提供' };
     }
@@ -1302,7 +1347,7 @@
     var rec = { frames: (sp && sp.f) || 1, shadowFrames: 0, ready: false };
     WB_NPC_META[key] = rec;
     try {
-      fetch('assets/npc/' + key + '/meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      fetch(wbNpcAssetBase(key) + 'meta.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
         if (m && m.files && m.files.idle) {
           if (m.files.idle.frames) rec.frames = m.files.idle.frames;
           rec.shadowFrames = (m.files.idle_s && m.files.idle_s.frames) || 0;
@@ -1374,7 +1419,7 @@
       var npcKey = desc.key || String(desc.gfx);
       var meta = ensureNpcMeta(npcKey);
       if (!meta.frames) return null;
-      var nb = 'assets/npc/' + npcKey + '/';
+      var nb = wbNpcAssetBase(npcKey);
       return { body: seqUrls(nb + 'idle_', meta.frames), shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
     }
     return null;
@@ -1423,7 +1468,7 @@
     } else if (desc.type === 'npc') {
       var npcKey2 = desc.key || String(desc.gfx);
       var rec = ensureNpcMeta(npcKey2);
-      for (var i = 0; i < rec.frames; i++) preloadUrl('assets/npc/' + npcKey2 + '/idle_' + i + '.png');
+      for (var i = 0; i < rec.frames; i++) preloadUrl(wbNpcAssetBase(npcKey2) + 'idle_' + i + '.png');
     }
   }
 

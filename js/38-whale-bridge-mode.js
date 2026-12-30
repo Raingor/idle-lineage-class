@@ -186,7 +186,7 @@
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
       // 位置由 rAF 取樣器逐幀更新（Pipi frame-locked），CSS 不得再掛 left/top transition，否則每一步都被拖成獨立滑动。
-      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;}',
+      '.wb-tok{position:absolute;left:0;top:0;transform:translate3d(0,0,0) translate(-50%,-100%);will-change:transform;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;}',
       '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
       '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
@@ -1087,6 +1087,16 @@
   };
   var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
+  // Pipi motion-v2 每帧时长（frameUnitMs=40；assets/motion-v2/<gfx>/m.*.json action 3 = idle，逐方向相同）。
+  // 只列 js/48 内有對應本機外觀包的 gfx；用於待機呼吸幀（Pipi idleFrame = clipAt(now+seed mod clipMs)）。
+  var WB_LOCAL_IDLE_UNITS = {
+    31: [4, 4, 4, 4], 1152: [3, 3, 3, 3, 3, 3, 3], 1158: [6, 6, 6, 6, 6, 6], 1614: [4, 4, 4, 4, 4, 4],
+    255: [5, 5, 5, 5, 5, 5], 257: [5, 5, 5, 5, 5, 5], 1586: [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    1628: [4, 4, 4, 4, 4, 4, 4, 4], 1636: [6, 6, 6, 6, 6, 6, 6, 6], 1610: [4, 4, 4, 4, 4, 4],
+    1644: [2, 4, 4, 4, 4, 4, 4, 4, 4], 1646: [2, 5, 5, 5, 5, 5, 5, 5, 5], 4017: [4, 4, 4, 4, 4, 4, 4, 4],
+    1649: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], 1616: [4, 4, 4, 4, 4, 4, 4, 4],
+    1632: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5], 1626: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4], 1634: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+  };
   var WB_REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
   var WB_MANIFEST = {};
   if (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) Object.keys(ANIM_MANIFEST).forEach(function (k) { WB_MANIFEST[k] = ANIM_MANIFEST[k]; });
@@ -1428,13 +1438,15 @@
       var pref = action + '_';
       var sub = '';
       if (!ent[pref]) {
-        // Directional Classic monster packs (d0..d7 = NW,N,NE,E,SE,S,SW,W, same as class dirs).
+        // Directional packs d0..d7 = NW,N,NE,E,SE,S,SW,W。Whale heading 0..7 的 tile delta
+        // 在等距螢幕投影（x+y, y-x）下正好 NW,N,NE,E,SE,S,SW,W（Pipi ER_TERRAIN_MATH.facing +
+        // directions={nw:0..w:7}；Classic _vec2dir 同），所以 dir = heading，不再 +1 偏 45°。
         var mh = desc.fixedHeading != null ? desc.fixedHeading : desc.heading;
         if (desc.fixedHeading == null && desc.entityId != null) {
           var ment = WB.entities[String(desc.entityId)];
           if (ment && ment.heading != null) mh = ment.heading;
         }
-        var mdir = ((num(mh) + 1) % 8 + 8) % 8;
+        var mdir = ((num(mh) % 8) + 8) % 8;
         var trySub = 'd' + mdir + '/';
         if (ent[trySub + pref]) sub = trySub; else return null;
       }
@@ -1452,7 +1464,7 @@
         var hent = desc.entityId != null ? WB.entities[String(desc.entityId)] : null;
         classHeading = num(hent && hent.heading != null ? hent.heading : desc.heading);
       }
-      var dir = ((classHeading + 1) % 8 + 8) % 8;
+      var dir = ((classHeading % 8) + 8) % 8; // 同 Pipi/Classic：heading 0=(0,-1) 在等距畫面是 NW→dir0
       var folder = desc.avatar + CLASS_DIR_SUFFIX[dir];
       var dkey = 'assets/classanim/' + folder;
       var ce = WB_MANIFEST[dkey];
@@ -1539,7 +1551,8 @@
     return Math.abs(h) % 997 * 7; // Pipi seedOf：每隻怪物待機呼吸相位不同，站定不重播
   }
   function newActor(key, x, y, heading) {
-    return { restX: num(x), restY: num(y), facing: num(heading), cur: null, queue: [], snap: 0, lastDur: 0, seed: actorSeedMs(key) };
+    return { restX: num(x), restY: num(y), facing: num(heading), cur: null, queue: [], snap: 0, lastDur: 0, seed: actorSeedMs(key),
+      e: 0, perf: 0, waitSince: -Infinity, late: [], hold: 0 };
   }
   function actorOf(key, x, y, heading) {
     var a = WB_ACTORS[key];
@@ -1551,6 +1564,7 @@
     a.cur = null; a.queue.length = 0;
     a.restX = num(x); a.restY = num(y);
     if (heading != null) a.facing = num(heading);
+    a.e = 0; a.hold = 0; a.waitSince = -Infinity; a.late.length = 0; a.perf = nowMs();
     a.snap++;
   }
   function setActorFacing(key, heading) {
@@ -1558,35 +1572,49 @@
     var a = WB_ACTORS[key];
     if (a) a.facing = num(heading);
   }
-  // 入列一步（Pipi ingest）：起點與上一步終點差 1 格 → 補一步；>4.5 格 → 直接放置（teleport）；
-  // >1 格 → 不可走，清佇列直接放置。
+  function queueStart(a, now, dur) {
+    if (a.queue.length) { var q = a.queue[a.queue.length - 1]; return (q.start || 0) + (q.dur || dur); }
+    if (a.cur) return (a.cur.start || now) + (a.cur.dur || dur);
+    return now;
+  }
+  // 入列一步（Pipi createLockstepSampler.ingest）：起點與上一步終點差 1 格 → 補一步；>4.5 格 → 直接放置（teleport）；
+  // >1 格 → 不可走，清佇列直接放置。start 以本地時鐘逐段串接（Pipi stepStartedAt 的本地等價）。
   function feedStep(key, fromX, fromY, x, y, heading, dur) {
     if (x == null || y == null) return null;
     var now = nowMs();
     var a = WB_ACTORS[key] || actorOf(key, fromX != null ? fromX : x, fromY != null ? fromY : y, heading);
     x = num(x); y = num(y);
-    var tail = a.queue.length ? a.queue[a.queue.length - 1] : (a.cur || { x: a.restX, y: a.restY, facing: a.facing });
+    var tail = a.queue.length ? a.queue[a.queue.length - 1] : (a.cur || { x: a.restX, y: a.restY, facing: a.facing, dur: 0, start: now });
     var gap = Math.max(Math.abs(x - tail.x), Math.abs(y - tail.y));
     var d = Math.max(80, Math.min(1500, num(dur) || WB_ACTOR_STEP_MS));
     var h = heading != null ? num(heading) : walkDirBetween(tail.x, tail.y, x, y);
     if (h < 0) h = tail.facing != null ? num(tail.facing) : a.facing;
     if (gap > 4.5) { placeActor(a, x, y, h); return a; }
-    if (gap < 0.01) { if (heading != null && !a.cur && !a.queue.length) a.facing = h; return a; }
+    if (gap < 0.01) {
+      if (heading != null && !a.cur && !a.queue.length) a.facing = h;
+      return a;
+    }
     var sx = fromX != null ? num(fromX) : tail.x, sy = fromY != null ? num(fromY) : tail.y;
     var fgap = Math.max(Math.abs(sx - tail.x), Math.abs(sy - tail.y));
     if (fgap > 0.01 && fgap <= 1.01) {
       var fh = walkDirBetween(tail.x, tail.y, sx, sy);
       if (fh < 0) fh = h;
-      a.queue.push({ fromX: tail.x, fromY: tail.y, x: sx, y: sy, facing: fh, dur: d, start: 0 });
+      var bstart = queueStart(a, now, d);
+      a.queue.push({ fromX: tail.x, fromY: tail.y, x: sx, y: sy, facing: fh, dur: d, start: bstart });
     } else if (fgap > 1.01) {
       // 上一步沒對上（漏包或校正）：從上一已知點直接接到 from，不滑過中間格
-      a.cur = null; a.queue.length = 0;
+      a.cur = null; a.queue.length = 0; a.e = 0; a.hold = 0; a.waitSince = -Infinity;
       a.restX = tail.x; a.restY = tail.y;
       a.snap++;
     }
-    a.queue.push({ fromX: sx, fromY: sy, x: x, y: y, facing: h, dur: d, start: 0 });
+    var st = queueStart(a, now, d);
+    a.queue.push({ fromX: sx, fromY: sy, x: x, y: y, facing: h, dur: d, start: st });
+    a.late.push(Math.max(0, now - st));
+    while (a.late.length > 8) a.late.shift();
     while (a.queue.length > 16) a.queue.shift();
-    if (!a.cur && a.queue.length) { a.cur = a.queue.shift(); a.cur.start = now; }
+    if (!a.cur && a.queue.length) {
+      a.cur = a.queue.shift(); a.cur.start = now; a.e = 0; a.perf = now; a.hold = 0; a.waitSince = -Infinity;
+    }
     return a;
   }
   function feedStepFrom(key, x, y, heading, dur) {
@@ -1601,26 +1629,59 @@
     var n = (f && f.body) ? f.body.length : 0;
     return n >= 2 ? n : 4; // 同 Pipi walkCount：無走路幀（或僅 1 幀）用 4 子步移動
   }
-  function sampleActorState(a, key, now) {
-    var guard = 0;
-    while (a.cur && now >= a.cur.start + a.cur.dur && guard++ < 20) {
-      var c = a.cur;
-      a.restX = c.x; a.restY = c.y; a.facing = c.facing; a.lastDur = c.dur;
-      if (a.queue.length) {
-        var nx = a.queue.shift();
-        // 播放落後 >300ms（分頁凍結/長時間卡頓）就從現在起播，不追快造成瞬移。
-        nx.start = (now - (c.start + c.dur) > 300) ? now : (c.start + c.dur);
-        a.cur = nx;
-      } else {
-        a.cur = null;
+  // Pipi at()：本地時鐘 e += dt*rate（rate：backlog>2.5步 1.25、>1.5步或超過允許延遲 1.12、一般落後 1.06；
+  // 下一個轉向若排隊在隊首，依 turn.start-65 加速至多 2x）；dt>1000 且佇列有剩 → snap 到最後一步；
+  // backlog>4 步且 queue>2 → 丟前面整步；步末站立有 ≤200ms（或半步）的 hold（walking:true, sub 0）。
+  // x/y 依子步 k 鎖格（frame-locked），lx/ly 連續只給鏡頭。
+  function sampleActorState(a, key, now, pFacing) {
+    var dt = a.perf ? Math.max(0, now - a.perf) : 0;
+    a.perf = now;
+    if (dt > 1000 && a.queue.length) {
+      a.snap++;
+      a.cur = a.queue.pop(); a.queue.length = 0;
+      a.e = Math.max(0, Math.min(a.cur.dur - 1, now - a.cur.start));
+    }
+    if (!a.cur && a.queue.length) { a.cur = a.queue.shift(); a.e = 0; }
+    if (a.cur) {
+      // 自己點擊預測佇列（pred:1）是本地一次排完整段路徑；Pipi 的 >4 步丟步與 1.25x backlog 追速
+      // 是給伺服器逐步封包的佇列，若套在整段預測上會開頭直接跳掉 2 格並提前到達，故預測步維持 1x。
+      var predMode = !!a.cur.pred;
+      var backlog = a.cur.dur - a.e, qi;
+      for (qi = 0; qi < a.queue.length; qi++) backlog += a.queue[qi].dur;
+      if (!predMode) {
+        while (backlog > 4 * a.cur.dur && a.queue.length > 2) {
+          backlog -= a.cur.dur - a.e; a.cur = a.queue.shift(); a.e = 0; a.snap++;
+        }
+      }
+      var lag = now - (a.cur.start + a.e);
+      var allowed = a.late.length ? Math.max.apply(null, a.late) : Infinity;
+      var rate = predMode ? 1 : (backlog > 2.5 * a.cur.dur ? 1.25 : (backlog > 1.5 * a.cur.dur || lag > allowed + 60) ? 1.12 : (lag > allowed ? 1.06 : 1));
+      var turn = null;
+      for (qi = 0; qi < a.queue.length; qi++) { if (a.queue[qi].facing !== a.cur.facing) { turn = a.queue[qi]; break; } }
+      if (!predMode && turn && a.queue[0] === turn) {
+        rate = Math.max(rate, Math.min(2, (a.cur.dur - a.e) / Math.max(16, turn.start - 65 - now)));
+      }
+      if (a.hold > 0) { var hh = Math.min(a.hold, dt); a.hold -= hh; a.e += (dt - hh) * rate; }
+      else a.e += dt * rate;
+      var guard = 0;
+      while (a.cur && a.e >= a.cur.dur && guard++ < 20) {
+        if (a.queue.length) {
+          var prev = a.cur;
+          a.e -= prev.dur;
+          a.cur = a.queue.shift();
+          if (!(a.cur.start > prev.start)) a.cur.start = (prev.start || now) + prev.dur;
+        } else {
+          a.restX = a.cur.x; a.restY = a.cur.y; a.facing = a.cur.facing; a.lastDur = a.cur.dur;
+          a.cur = null; a.e = 0; a.waitSince = now;
+        }
       }
     }
     var cur = a.cur;
     if (cur) {
-      var u = Math.max(0, Math.min(1, (now - cur.start) / cur.dur));
+      var u = Math.min(1, a.e / cur.dur);
       var face = cur.facing;
       var n = walkFrameCount(key, face);
-      var k = Math.min(n - 1, Math.floor(u * n));
+      var k = Math.min(n - 1, Math.floor(a.e / cur.dur * n));
       var q = k / n;
       return {
         x: cur.fromX + (cur.x - cur.fromX) * q, y: cur.fromY + (cur.y - cur.fromY) * q,
@@ -1629,9 +1690,12 @@
         fromX: cur.fromX, fromY: cur.fromY, toX: cur.x, toY: cur.y
       };
     }
+    var hold = a.lastDur > 0 && (now - a.waitSince) < Math.min(200, (a.lastDur || 560) * 0.5);
+    if (!hold && pFacing != null) a.facing = num(pFacing);
+    var n2 = walkFrameCount(key, a.facing);
     return {
       x: a.restX, y: a.restY, lx: a.restX, ly: a.restY,
-      heading: a.facing, walking: false, sub: 0, n: walkFrameCount(key, a.facing),
+      heading: a.facing, walking: hold, sub: 0, n: n2,
       phase: 0, dur: a.lastDur || 0, snap: a.snap,
       fromX: a.restX, fromY: a.restY, toX: a.restX, toY: a.restY
     };
@@ -1641,15 +1705,13 @@
     if (!a) return { x: num(WB.self.x), y: num(WB.self.y), lx: num(WB.self.x), ly: num(WB.self.y),
       heading: num(WB.self.heading), walking: false, sub: 0, n: 4, phase: 0, dur: 0, snap: 0,
       fromX: num(WB.self.x), fromY: num(WB.self.y), toX: num(WB.self.x), toY: num(WB.self.y) };
-    if (!a.cur && !a.queue.length && WB.self.heading != null) a.facing = num(WB.self.heading);
-    return sampleActorState(a, '__self__', nowMs());
+    return sampleActorState(a, '__self__', nowMs(), WB.self.heading);
   }
   function entitySample(e) {
     if (!e) return { x: 0, y: 0, lx: 0, ly: 0, heading: 0, walking: false, sub: 0, n: 4, phase: 0, dur: 0, snap: 0 };
     var key = String(e.id);
     var a = WB_ACTORS[key] || actorOf(key, e.x, e.y, e.heading);
-    if (!a.cur && !a.queue.length && e.heading != null) a.facing = num(e.heading);
-    return sampleActorState(a, key, nowMs());
+    return sampleActorState(a, key, nowMs(), e.heading);
   }
   // Pipi followCamera（startup-core.js:719139）：鏡頭跟 lx/ly；跳躍 ≤ 1 格時把殘差留作 ox/oy 以
   // exp(-dt/120) 衰減；>1.01 格、超過 250ms 停頓、分頁隱藏或 snap 變更 → 直接貼齊。
@@ -1996,15 +2058,16 @@
         return;
       }
     }
-    var s = sampleActorState(WB_ACTORS[key] || actorOf(key, key === '__self__' ? WB.self.x : (WB.entities[key] || {}).x,
-      key === '__self__' ? WB.self.y : (WB.entities[key] || {}).y,
-      key === '__self__' ? WB.self.heading : (WB.entities[key] || {}).heading), key, now);
+    var eFor = WB.entities[key];
+    var pFacing = key === '__self__' ? WB.self.heading : (eFor ? eFor.heading : null);
+    var s = sampleActorState(WB_ACTORS[key] || actorOf(key, key === '__self__' ? WB.self.x : (eFor || {}).x,
+      key === '__self__' ? WB.self.y : (eFor || {}).y, pFacing), key, now, pFacing);
     var face = s.heading;
     if (s.walking) {
       var wf = framesAt(rt, 'walk', face);
-      if (wf && wf.body && wf.body.length >= 2) {
-        var wn = wf.body.length;
-        var wi = Math.min(wn - 1, Math.floor(s.phase * wn));
+      if (wf && wf.body && wf.body.length) {
+        // Pipi walkFrame(meta,face,motion.sub)：子步 index 與位移同鎖（1 幀 clip 也照播該幀）。
+        var wi = Math.min(wf.body.length - 1, s.sub != null ? s.sub : Math.floor(s.phase * wf.body.length));
         rt.action = 'walk'; rt.running = true; rt.loop = true; rt.holdLast = false;
         rt.frames = wf.body; rt.sframes = wf.shadow || null;
         applySprite(rt, 'walk', wf.body, wf.shadow, wi);
@@ -2014,9 +2077,23 @@
     var idf = framesAt(rt, 'idle', face);
     if (!idf || !idf.body || !idf.body.length) return;
     var nid = idf.body.length;
-    var ms = nid / (WB_ANIM_FPS.idle || 7) * 1000;
     var seed = (WB_ACTORS[key] && WB_ACTORS[key].seed) || (key === '__self__' ? 0 : actorSeedMs(key));
-    var idx = Math.floor((((now + seed) % ms + ms) % ms) / ms * nid);
+    var idx = 0, ms = 0;
+    var gfxSrc = rt.desc.localAppearance && rt.desc.localAppearance.sourceGfx;
+    var units = gfxSrc != null ? WB_LOCAL_IDLE_UNITS[gfxSrc] : null;
+    if (units && units.length === nid) {
+      // Pipi idleFrame/clipAt：各幀 duration(×40ms) 的 clip；seed 只平移相位。
+      var totalMs = 0, ui;
+      for (ui = 0; ui < units.length; ui++) totalMs += units[ui] * 40;
+      ms = totalMs;
+      var atMs = (((now + seed) % ms) + ms) % ms, acc = 0;
+      idx = units.length - 1;
+      for (ui = 0; ui < units.length; ui++) { acc += units[ui] * 40; if (atMs < acc) { idx = ui; break; } }
+    } else {
+      // 原版 Classic NPC（無 motion-v2 clip 時長資料）：沿用固定 idle 7fps 均分。
+      ms = nid / (WB_ANIM_FPS.idle || 7) * 1000;
+      idx = Math.floor((((now + seed) % ms + ms) % ms) / ms * nid);
+    }
     rt.action = 'idle'; rt.running = true; rt.loop = true; rt.holdLast = false;
     rt.frames = idf.body; rt.sframes = idf.shadow || null;
     applySprite(rt, 'idle', idf.body, idf.shadow, idx);
@@ -2091,9 +2168,10 @@
   }
   function setTokenPos(el, key, e, s, ss, now) {
     var p = posOf(e);
-    var lx = p.x.toFixed(2) + 'px', ly = p.y.toFixed(2) + 'px';
-    if (el._wbL !== lx) { el._wbL = lx; el.style.left = lx; }
-    if (el._wbT !== ly) { el._wbT = ly; el.style.top = ly; }
+    // Pipi place() 以角色座標變數移動、座標取 1/4px；這裡用同一原則把座標改走 transform（合成器位移，
+    // 不再每幀寫 left/top 觸發 layout/paint），小數保留 0.01px 與地形 subPixelTerrain 的連續鏡頭同步。
+    var tf = 'translate3d(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px,0) translate(-50%,-100%)';
+    if (el._wbTf !== tf) { el._wbTf = tf; el.style.transform = tf; }
     var z = String(tokenDepth(key, e, s, ss));
     if (el._wbZ !== z) { el._wbZ = z; el.style.zIndex = z; }
   }
@@ -2610,7 +2688,7 @@
       if (!srt || !srt.desc || srt.desc.type !== sd.type || srt.desc.avatar !== sd.avatar) {
         if (srt) delete WB_RT['__self__'];
         selfEl.innerHTML = '';
-        selfEl._wbL = selfEl._wbT = selfEl._wbZ = null;
+        selfEl._wbTf = null; selfEl._wbZ = null;
         initTokenInner(selfEl, sd);
         initRt('__self__', selfEl, sd, null);
       }
@@ -2659,7 +2737,7 @@
       } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx || rt.desc.key !== desc.key) {
         if (rt) delete WB_RT[k];
         el.innerHTML = '';
-        el._wbL = el._wbT = el._wbZ = null;
+        el._wbTf = null; el._wbZ = null;
         initTokenInner(el, desc);
         initRt(k, el, desc, e);
       }
@@ -3336,10 +3414,11 @@
     for (var i = 0; i < pts.length; i++) {
       var st = pts[i];
       a.queue.push({ fromX: i === 0 ? a.restX : pts[i - 1].x, fromY: i === 0 ? a.restY : pts[i - 1].y,
-        x: st.x, y: st.y, facing: st.heading, dur: WB_SELF_STEP_MS, start: 0 });
+        x: st.x, y: st.y, facing: st.heading, dur: WB_SELF_STEP_MS, start: now + i * WB_SELF_STEP_MS, pred: 1 });
     }
     a.cur = a.queue.shift();
     a.cur.start = now;
+    a.e = 0; a.perf = now; a.hold = 0; a.waitSince = -Infinity; a.late.length = 0;
     a.facing = a.cur.facing;
     var pred = { pts: pts, total: pts.length, acked: 0, finished: false, pendingFinish: null, startedAt: now };
     WB_PREDICTION = pred;

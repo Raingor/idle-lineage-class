@@ -596,7 +596,34 @@
     prepareCreationForWhale();
   }
   function bridgeLoadDeleteSelected() {
-    alert('這個模式不支援在選角畫面刪除角色。');
+    var c = charForDisplaySlot(_loadSelectedSlot);
+    if (!c || !c.name) return;
+    var nm = String(c.name);
+    if (!window.confirm('確定要移除角色「' + nm + '」嗎？\n\n移除後此角色將無法復原。')) return;
+    rpc('deleteCharacter', { charName: nm }).then(function (res) {
+      if (!res || !res.ok) {
+        var msg = '移除角色失敗，請稍後再試。';
+        if (res && res.error === 'delete_blocked') msg = '此角色為血盟君主，請先解散或轉移血盟後再移除。';
+        else if (res && res.error === 'not_logged_in') msg = '登入狀態已失效，請重新登入。';
+        else if (res && res.error === 'name_required') msg = '找不到要移除的角色。';
+        alert(msg);
+        return null;
+      }
+      var mode = res.mode || (Number(res.result) === 0x51 ? 'delayed' : 'immediate');
+      return rpc('listCharacters', {}).then(function (lres) {
+        if (lres && lres.ok) {
+          WB.characters = lres.characters || [];
+          WB.maxSlots = lres.maxSlots || WB.maxSlots;
+        } else {
+          WB.characters = (WB.characters || []).filter(function (x) { return String(x && x.name) !== nm; });
+        }
+        _loadLastClickSlot = 0; _loadLastClickAt = 0;
+        _loadSelectedSlot = 1;
+        for (var i = 0; i < 4; i++) { if (charForDisplaySlot(i + 1)) { _loadSelectedSlot = i + 1; break; } }
+        renderLoadSelect();
+        alert(mode === 'delayed' ? '角色已標記移除，將於 7 天後生效。' : '角色已移除。');
+      });
+    }).catch(function () { alert('移除角色失敗，請稍後再試。'); });
   }
   function bridgeLoadImportSelected() { alert('這個模式不使用本機存檔匯入，角色存在伺服器上。'); }
   function bridgeLoadExportSelected() { alert('這個模式不使用本機存檔匯出，角色存在伺服器上。'); }
@@ -3377,7 +3404,14 @@
     window.updateLoadInfo = (function (orig) {
       return function () {
         orig();
-        ['load-btn-import', 'load-btn-export', 'load-btn-delete'].forEach(function (id) { var e = $(id); if (e) e.classList.add('hidden'); });
+        ['load-btn-import', 'load-btn-export'].forEach(function (id) { var e = $(id); if (e) e.classList.add('hidden'); });
+        var del = $('load-btn-delete');
+        var selected = charForDisplaySlot(_loadSelectedSlot);
+        if (del) {
+          del.classList.toggle('hidden', !selected);
+          del.textContent = '刪除角色';
+          del.setAttribute('aria-label', selected ? ('移除角色 ' + (selected.name || '')) : '刪除角色');
+        }
         var info = $('load-info-pledge');
         if (info && WB.characters.length) info.innerText = '—';
       };

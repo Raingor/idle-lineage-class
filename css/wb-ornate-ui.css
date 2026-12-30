@@ -1,0 +1,506 @@
+/* =============================================================================
+   wb-ornate-ui.css — /play/ 華麗金雕按鈕與彈窗（僅 body.wb-mode）
+   -----------------------------------------------------------------------------
+   與登入卡（css/login-redesign/login-frame.png）同一套原創 AI 生成素材：
+   - css/ornate-ui/button-ornate.png（金雕鈕面原圖，2172×724）
+     衍生 btn-left.png / btn-right.png / btn-center.png，供按鈕多層背景使用
+     （左右金雕端飾不變形、中段酒紅琺瑯隨寬度延展）。
+   - css/ornate-ui/popup-frame.png（4:3 金雕彈窗框原圖）
+     以 border-image 疊在彈窗邊緣（不填滿中心，不遮內容），面板底另鋪
+     ornate-ui/popup-dark.webp 深咖紋理。
+   僅在 whale-bridge 模式（body.wb-mode）生效，/classic/ 單機不受影響。
+   全部素材為原創生成，非 Pipi／Lineage 原版素材。
+   ========================================================================== */
+
+body.wb-mode {
+    --orn-btn-l: url("ornate-ui/btn-left.png");
+    --orn-btn-r: url("ornate-ui/btn-right.png");
+    --orn-btn-c: url("ornate-ui/btn-center.png");
+}
+
+/* ── 1. 按鈕主體：金雕左右端飾 + 酒紅琺瑯中段 ───────────────────────────── */
+body.wb-mode #wb-login-card .wb-primary,
+body.wb-mode #wb-login-card .wb-secondary,
+body.wb-mode #wb-login-card #wb-auth-tabs button,
+body.wb-mode #wb-login-card details button,
+body.wb-mode .wb-btn-primary,
+body.wb-mode .wb-btn-secondary,
+body.wb-mode .wb-btn-danger,
+body.wb-mode #creation-panel :is(#btn-start, #creation-back-button),
+body.wb-mode #load-select-panel :is(#load-btn-create, #load-btn-back, #load-btn-import, #load-btn-export, #load-btn-delete, #load-btn-enter),
+body.wb-mode #wb-actionbar button,
+body.wb-mode #wb-dialog button,
+body.wb-mode #wb-name-row button,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-btn,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel button:not(#hud-drawer-close) {
+    background-color: #2a0707 !important;
+    background-image:
+        radial-gradient(ellipse 46% 88% at 50% 50%, rgba(18, 4, 4, .86) 0%, rgba(18, 4, 4, .72) 54%, rgba(18, 4, 4, 0) 100%),
+        var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: center center, left center, right center, center center !important;
+    background-size: 100% 100%, auto 100%, auto 100%, 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: transparent !important;
+    border-style: solid !important;
+    border-radius: 3px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .55) !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .85) !important;
+    transition: filter .15s ease, box-shadow .15s ease !important;
+}
+
+/* 登入卡按鈕：寬版鈕面，不需要中央暗紗（保留酒紅琺瑯光澤） */
+body.wb-mode #wb-login-card .wb-primary,
+body.wb-mode #wb-login-card .wb-secondary,
+body.wb-mode #wb-login-card #wb-auth-tabs button,
+body.wb-mode #wb-login-card details button {
+    background-image: var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: left center, right center, center center !important;
+    background-size: auto 100%, auto 100%, 100% 100% !important;
+}
+
+/* F11/F12（#btn-audit / #btn-collection）與右側快捷鍵：提高權重蓋過舊的 ID 專屬底色 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > :is(#btn-audit, #btn-collection, #btn-autosell, #btn-pvp, #btn-clan) {
+    background-color: #2a0707 !important;
+    background-image:
+        radial-gradient(ellipse 46% 88% at 50% 50%, rgba(18, 4, 4, .86) 0%, rgba(18, 4, 4, .72) 54%, rgba(18, 4, 4, 0) 100%),
+        var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: center center, left center, right center, center center !important;
+    background-size: 100% 100%, auto 100%, auto 100%, 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: transparent !important;
+    border-style: solid !important;
+    border-radius: 3px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .55) !important;
+}
+
+/* 懸停：提亮金雕與琺瑯 */
+body.wb-mode #wb-login-card .wb-primary:hover:not(:disabled),
+body.wb-mode #wb-login-card .wb-secondary:hover:not(:disabled),
+body.wb-mode #wb-login-card #wb-auth-tabs button:hover:not(:disabled),
+body.wb-mode #wb-login-card details button:hover:not(:disabled),
+body.wb-mode .wb-btn-primary:hover:not(:disabled),
+body.wb-mode .wb-btn-secondary:hover:not(:disabled),
+body.wb-mode .wb-btn-danger:hover:not(:disabled),
+body.wb-mode #creation-panel :is(#btn-start, #creation-back-button):hover:not(:disabled),
+body.wb-mode #load-select-panel :is(#load-btn-create, #load-btn-back, #load-btn-import, #load-btn-export, #load-btn-delete, #load-btn-enter):hover:not(:disabled),
+body.wb-mode #wb-actionbar button:hover:not(:disabled),
+body.wb-mode #wb-dialog button:hover:not(:disabled),
+body.wb-mode #wb-name-row button:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-btn:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn:hover:not(:disabled),
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel button:not(#hud-drawer-close):hover:not(:disabled) {
+    filter: brightness(1.16) saturate(1.06) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 16px rgba(232, 176, 86, .38) !important;
+}
+
+/* 選取／啟用中：更亮的金紅光暈 */
+body.wb-mode #wb-login-card #wb-auth-tabs button.wb-active,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn.active,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn.active,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab.active,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel button.active:not(#hud-drawer-close) {
+    filter: brightness(1.22) saturate(1.12) !important;
+    box-shadow: 0 0 14px rgba(244, 204, 126, .62), 0 2px 8px rgba(0, 0, 0, .5) !important;
+}
+
+/* 鍵盤焦點 */
+body.wb-mode #wb-login-card .wb-primary:focus-visible,
+body.wb-mode #wb-login-card .wb-secondary:focus-visible,
+body.wb-mode #wb-login-card #wb-auth-tabs button:focus-visible,
+body.wb-mode .wb-btn-primary:focus-visible,
+body.wb-mode .wb-btn-secondary:focus-visible,
+body.wb-mode #creation-panel :is(#btn-start, #creation-back-button):focus-visible,
+body.wb-mode #load-select-panel :is(#load-btn-create, #load-btn-back, #load-btn-import, #load-btn-export, #load-btn-delete, #load-btn-enter):focus-visible,
+body.wb-mode #wb-dialog button:focus-visible,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send:focus-visible,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-btn:focus-visible,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:focus-visible,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-nav .pipi-nav-btn:focus-visible,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel button:focus-visible {
+    outline: 2px solid rgba(236, 196, 118, .82) !important;
+    outline-offset: 2px !important;
+}
+
+/* 停用：保留雕花但降彩度 */
+body.wb-mode #creation-panel #btn-start:disabled,
+body.wb-mode #load-select-panel button:disabled,
+body.wb-mode #wb-actionbar button:disabled,
+body.wb-mode #wb-dialog button:disabled,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send:disabled,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right .pipi-ctrl-btn:disabled,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn:disabled,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) .pipi-chat-tab:disabled,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel button:disabled:not(#hud-drawer-close) {
+    filter: grayscale(.55) brightness(.78) !important;
+    opacity: .72 !important;
+    cursor: not-allowed !important;
+}
+
+/* ── 2. 緊湊小按鈕：改用金雕鈕面中央段（金軌 + 酒紅琺瑯）＋細金邊 ─────────
+   用於 28–56px 的小方鈕、頁籤、摺疊鈕，避免左右端飾在小尺寸下壓到文字。 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs .pipi-chat-tab,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-prefix,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-up,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-down,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-in,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-out,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-char-toggle,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop .pipi-pop-close,
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right #wb-right-autohunt,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel #hud-drawer-close,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel .classic-sort-button,
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel .classic-inventory-scroll,
+body.wb-mode #creation-panel .creation-stat-btn {
+    background-color: #2a0707 !important;
+    background-image: var(--orn-btn-c) !important;
+    background-position: center center !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: rgba(206, 162, 88, .72) !important;
+    border-style: solid !important;
+    border-radius: 4px !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 220, 150, .12) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .95) !important;
+    transition: filter .15s ease, box-shadow .15s ease !important;
+}
+
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs .pipi-chat-tab:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-up:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-down:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-in:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-out:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-loc-card #wb-loc-fold:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-char-toggle:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop .pipi-pop-close:hover:not(:disabled),
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right #wb-right-autohunt:hover:not(:disabled),
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel #hud-drawer-close:hover:not(:disabled),
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel .classic-sort-button:hover:not(:disabled),
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel .classic-inventory-scroll:hover:not(:disabled),
+body.wb-mode #creation-panel .creation-stat-btn:hover:not(:disabled) {
+    filter: brightness(1.22) saturate(1.1) !important;
+    border-color: #e7c27a !important;
+    box-shadow: 0 0 10px rgba(232, 176, 86, .45), 0 1px 4px rgba(0, 0, 0, .6) !important;
+}
+
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-chat-tabs .pipi-chat-tab.active {
+    border-color: #f2cf82 !important;
+    box-shadow: 0 0 10px rgba(244, 204, 126, .55), inset 0 0 0 1px rgba(255, 232, 170, .25) !important;
+}
+
+/* 掛機狀態（行進中）：保留紅光提示 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-right-strip.is-hunting #wb-right-autohunt {
+    border-color: #d07a70 !important;
+    box-shadow: 0 0 10px rgba(210, 96, 86, .5), 0 1px 4px rgba(0, 0, 0, .6) !important;
+}
+
+/* ── 3. 版面微調：讓新雕花不擋文字、不改變既有可點區域 ─────────────────── */
+body.wb-mode #wb-login-card .wb-primary,
+body.wb-mode #wb-login-card .wb-secondary {
+    letter-spacing: .14em;
+    min-height: 48px;
+}
+
+body.wb-mode #wb-login-card #wb-auth-tabs button {
+    min-height: 42px;
+}
+
+/* 世界頻道送出鈕（56×30）：保留既有尺寸，雕花端飾置於兩側 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #world-send {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    font-weight: 800 !important;
+}
+
+/* ── 4. 彈窗面板：沿用登入卡同一套金雕角花／紅寶石頂飾／深咖紋理 ──────────
+   角花、頂飾、底飾、深咖底紋取自 login-redesign 同一批原創生成素材
+   （自 login-frame.png 去背／裁切）；以多層背景鋪在面板上，任何尺寸都不變形。
+   內容區靠內距避開角花，不影響既有 DOM 與點擊。 */
+body.wb-mode #pipi-record-pop,
+body.wb-mode #wb-dialog,
+body.wb-mode #item-modal > div:not(#modal-compare),
+body.wb-mode #item-modal > #modal-compare:not(.hidden),
+body.wb-mode #card-book > div {
+    background-color: #1c0d08 !important;
+    background-image:
+        url("login-redesign/corner-tl.png"), url("login-redesign/corner-tr.png"),
+        url("login-redesign/corner-bl.png"), url("login-redesign/corner-br.png"),
+        url("login-redesign/crest-top.png"), url("login-redesign/crest-bottom.png"),
+        linear-gradient(270deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(90deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(0deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(180deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        url("login-redesign/panel-dark.webp") !important;
+    background-position: left top, right top, left bottom, right bottom, center top, center bottom, right center, left center, center bottom, center top, center !important;
+    background-size: 48px auto, 48px auto, 48px auto, 48px auto, 50px auto, 46px auto, 12px 100%, 12px 100%, 100% 12px, 100% 12px, cover !important;
+    background-repeat: no-repeat !important;
+    border-color: transparent !important;
+    border-radius: 3px !important;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, .74), inset 0 0 34px rgba(0, 0, 0, .34) !important;
+    color: #f2e6cd;
+}
+
+/* 右側抽屜面板（角色能力／背包／技能／社交／設定）：金雕外框 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden) {
+    padding: 34px 16px 16px 16px !important;
+    background-color: #1c0d08 !important;
+    background-image:
+        url("login-redesign/corner-tl.png"), url("login-redesign/corner-tr.png"),
+        url("login-redesign/corner-bl.png"), url("login-redesign/corner-br.png"),
+        url("login-redesign/crest-top.png"), url("login-redesign/crest-bottom.png"),
+        linear-gradient(270deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(90deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(0deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        linear-gradient(180deg, transparent 0 5px, rgba(201, 152, 74, .9) 5px 7px, transparent 7px 9px, rgba(240, 199, 119, .85) 9px 10px, transparent 10px 12px),
+        url("login-redesign/panel-dark.webp") !important;
+    background-position: left top, right top, left bottom, right bottom, center top, center bottom, right center, left center, center bottom, center top, center !important;
+    background-size: 50px auto, 50px auto, 50px auto, 50px auto, 52px auto, 48px auto, 14px 100%, 14px 100%, 100% 14px, 100% 14px, cover !important;
+    background-repeat: no-repeat !important;
+    border-color: transparent !important;
+    border-radius: 3px !important;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, .74), inset 0 0 30px rgba(0, 0, 0, .32) !important;
+}
+/* 大型（寬版）能力面板：角花略放大，避免空曠 */
+@media (min-width: 1100px) {
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel:not(.hidden):has(#tab-stats .ability-window-shell.pipi-stats-enhanced) {
+        background-size: 64px auto, 64px auto, 64px auto, 64px auto, 68px auto, 60px auto, 14px 100%, 14px 100%, 100% 14px, 100% 14px, cover !important;
+    }
+}
+
+/* 抽屜內層：半透明深底＋細金框，讓外層雕花與底紋透出 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #tab-content-panel #tab-stats .ability-window-shell.pipi-stats-enhanced {
+    background: rgba(16, 9, 7, .42) !important;
+    border-color: rgba(190, 145, 80, .38) !important;
+    box-shadow: inset 0 0 22px rgba(0, 0, 0, .45) !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(#wb-panel, .classic-skill-window, .wb-classic-skill) {
+    background: rgba(18, 10, 7, .34) !important;
+    background-image: none !important;
+    border-color: rgba(190, 145, 80, .34) !important;
+    border-radius: 4px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel #wb-settings-whale {
+    background: linear-gradient(180deg, rgba(44, 24, 15, .82), rgba(20, 12, 9, .88)) !important;
+    border-color: rgba(190, 145, 80, .42) !important;
+    border-radius: 4px !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(input[type=checkbox], input[type=radio], input[type=range]) {
+    accent-color: #d9a84e !important;
+}
+
+/* 狩獵戰績小彈窗：縮小角花、頂部留白避開紅寶石頂飾 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop {
+    padding: 26px 14px 16px 14px !important;
+    background-size: 38px auto, 38px auto, 38px auto, 38px auto, 40px auto, 36px auto, 10px 100%, 10px 100%, 100% 10px, 100% 10px, cover !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop .pipi-pop-head {
+    position: relative;
+    z-index: 4;
+    justify-content: center;
+    padding-right: 22px;
+    color: #f6d482;
+    border-bottom-color: rgba(190, 145, 80, .42);
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #pipi-record-pop .pipi-pop-close {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 5;
+}
+
+/* NPC 對話框：加大內距避開角花與頂飾 */
+body.wb-mode #wb-dialog {
+    padding: 38px 26px 24px 26px !important;
+}
+body.wb-mode #wb-dialog h3 {
+    text-align: center;
+    margin: 0 0 8px;
+    color: #f6d482;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+}
+body.wb-mode #wb-dialog .wb-dlg-close {
+    display: flex;
+    margin: 12px auto 0;
+    min-width: 96px;
+}
+
+/* 物品資訊彈窗：取代 inline slate 藍底，鋪金雕外框（#item-modal／#card-book 位於 #game-screen 之外，不可加 #game-screen 前綴） */
+body.wb-mode #item-modal > div:not(#modal-compare),
+body.wb-mode #item-modal > #modal-compare:not(.hidden) {
+    padding: 30px 22px 22px 22px !important;
+    color: #f2e6cd !important;
+}
+body.wb-mode #item-modal h3 {
+    color: #f6d482;
+    border-bottom-color: rgba(190, 145, 80, .42) !important;
+}
+body.wb-mode #item-modal #modal-item-desc {
+    color: #e6d5b5 !important;
+}
+body.wb-mode #card-book > div {
+    border: 0 !important;
+}
+
+/* 物品彈窗／交易／卡片收集冊內的按鈕：同一套金雕鈕面 */
+body.wb-mode #item-modal button,
+body.wb-mode #wb-trade button,
+body.wb-mode #card-book button {
+    background-color: #2a0707 !important;
+    background-image:
+        radial-gradient(ellipse 46% 88% at 50% 50%, rgba(18, 4, 4, .86) 0%, rgba(18, 4, 4, .72) 54%, rgba(18, 4, 4, 0) 100%),
+        var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: center center, left center, right center, center center !important;
+    background-size: 100% 100%, auto 100%, auto 100%, 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: transparent !important;
+    border-style: solid !important;
+    border-radius: 3px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .55) !important;
+    color: #fbe9c0 !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .95) !important;
+    transition: filter .15s ease, box-shadow .15s ease !important;
+}
+body.wb-mode #item-modal button:hover:not(:disabled),
+body.wb-mode #wb-trade button:hover:not(:disabled),
+body.wb-mode #card-book button:hover:not(:disabled) {
+    filter: brightness(1.16) saturate(1.06) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 16px rgba(232, 176, 86, .38) !important;
+}
+
+/* ── 5. 抽屜內舊 slate 藍灰卡片／輸入框 → 暖棕金框（社交、自動掛機設定、背包列） ── */
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(.bg-slate-800, .bg-slate-900) {
+    background: linear-gradient(180deg, rgba(44, 24, 15, .84) 0%, rgba(20, 12, 9, .9) 100%) !important;
+    border-color: rgba(190, 145, 80, .42) !important;
+    color: #ecd9b4 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(select, input[type=text], input[type=number], textarea) {
+    background-color: rgba(16, 9, 7, .74) !important;
+    border-color: rgba(170, 132, 74, .55) !important;
+    color: #f2e6cd !important;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35) !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel select option {
+    background-color: #1c0d08;
+    color: #f2e6cd;
+}
+/* 標籤式按鈕（NPC AI 對話等）也套金雕鈕面 */
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel label.btn {
+    background-color: #2a0707 !important;
+    background-image:
+        radial-gradient(ellipse 46% 88% at 50% 50%, rgba(18, 4, 4, .86) 0%, rgba(18, 4, 4, .72) 54%, rgba(18, 4, 4, 0) 100%),
+        var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: center center, left center, right center, center center !important;
+    background-size: 100% 100%, auto 100%, auto 100%, 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: transparent !important;
+    border-style: solid !important;
+    border-radius: 3px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .55) !important;
+    color: #f2e6cd !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .95) !important;
+    cursor: pointer;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel label.btn:has(input:checked) {
+    filter: brightness(1.2) saturate(1.1) !important;
+    box-shadow: 0 0 12px rgba(240, 200, 120, .55) !important;
+}
+
+/* ── 6. 高權重補強：聊天送出鈕（#combat-log-panel 前綴）、F 鍵金色字、slate 半透明卡片 ── */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send {
+    background-color: #2a0707 !important;
+    background-image:
+        radial-gradient(ellipse 46% 88% at 50% 50%, rgba(18, 4, 4, .86) 0%, rgba(18, 4, 4, .72) 54%, rgba(18, 4, 4, 0) 100%),
+        var(--orn-btn-l), var(--orn-btn-r), var(--orn-btn-c) !important;
+    background-position: center center, left center, right center, center center !important;
+    background-size: 100% 100%, auto 100%, auto 100%, 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: transparent !important;
+    border-style: solid !important;
+    border-radius: 3px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .55) !important;
+    color: #fbe9c0 !important;
+    font-weight: 800 !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .95) !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #world-send:hover:not(:disabled) {
+    filter: brightness(1.16) saturate(1.06) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 16px rgba(232, 176, 86, .38) !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #combat-log-panel #pipi-chat-prefix {
+    background-color: #2a0707 !important;
+    background-image: var(--orn-btn-c) !important;
+    background-position: center center !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+    border-color: rgba(206, 162, 88, .72) !important;
+    border-style: solid !important;
+    border-radius: 4px !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 220, 150, .12) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .95) !important;
+}
+
+/* F5–F12／1-2-3 鍵面大字：亮金漸層＋深陰影，避免金雕底上字體不清 */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-right > .tab-bar > .btn .pipi-hotkey {
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: #ffefc2 !important;
+    color: #ffefc2 !important;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .98)) drop-shadow(0 0 3px rgba(0, 0, 0, .9)) !important;
+}
+
+/* 社交／背包等半透明 slate 卡片（bg-slate-900/80 等） → 暖棕金框 */
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(div, p, span)[class*="bg-slate-"] {
+    background: linear-gradient(180deg, rgba(44, 24, 15, .84) 0%, rgba(20, 12, 9, .9) 100%) !important;
+    border-color: rgba(190, 145, 80, .42) !important;
+    color: #ecd9b4 !important;
+}
+body.wb-mode #game-screen:has(#wb-world) #tab-content-panel :is(div, p, span)[class*="bg-slate-"] :is(.text-slate-500, .text-slate-400) {
+    color: #b8a17c !important;
+}
+
+/* ── 7. 地圖縮放 +/− 鈕：pipi-hud 以「#wb-minimap-head .wb-minimap-tools button」較高權重蓋底色，
+   這裡用更高權重補上緊湊金雕鈕面（維持 26/24/22px 既有尺寸與可點區） ── */
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button:is(#wb-minimap-in, #wb-minimap-out) {
+    background-color: #2a0707 !important;
+    background-image: var(--orn-btn-c) !important;
+    background-position: center center !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    border-color: rgba(206, 162, 88, .72) !important;
+    border-style: solid !important;
+    border-radius: 4px !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 220, 150, .12) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .95) !important;
+    color: #ffe9b8 !important;
+    transition: filter .15s ease, box-shadow .15s ease !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button:is(#wb-minimap-in, #wb-minimap-out):hover:not(:disabled) {
+    filter: brightness(1.22) saturate(1.1) !important;
+    border-color: #e7c27a !important;
+    color: #fff6dd !important;
+    box-shadow: 0 0 10px rgba(232, 176, 86, .45), 0 1px 4px rgba(0, 0, 0, .6) !important;
+}
+body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-tools button:is(#wb-minimap-in, #wb-minimap-out):active:not(:disabled) {
+    filter: brightness(.95) saturate(1.05) !important;
+}

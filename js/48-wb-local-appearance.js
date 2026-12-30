@@ -393,6 +393,187 @@ window.WB_LOCAL_APPEARANCE = {
   }
  },
  "npcs": {
+  "234": {
+   "key": "px234",
+   "folder": "village-234",
+   "localPath": "research/pipi-appearance/npc/village-234/idle_0.png",
+   "width": 95,
+   "height": 95,
+   "source": "/assets/village-npc-v363/234.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v363/234.gif",
+   "sha256": "717acee79890bcf71860e566ccf89fb2f3a7b7a837bd6aae25e5ed353caec3fd",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "夢娜"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 234"
+  },
+  "695": {
+   "key": "px695",
+   "folder": "village-695",
+   "localPath": "research/pipi-appearance/npc/village-695/idle_0.png",
+   "width": 95,
+   "height": 95,
+   "source": "/assets/village-npc-v3414/695.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/695.gif",
+   "sha256": "ca5273bb11c037a2c8af14a41d5a354a417fa679242dee7fcb350baeb162d6b0",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "瑟琳娜"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 695"
+  },
+  "697": {
+   "key": "px697",
+   "folder": "village-697",
+   "localPath": "research/pipi-appearance/npc/village-697/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/697.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/697.gif",
+   "sha256": "4c4812450f2ffdb79910f517b1edfd7e405dbbf16151ec040bd0cf1612b510ad",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "詹森"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 697"
+  },
+  "704": {
+   "key": "px704",
+   "folder": "village-704",
+   "localPath": "research/pipi-appearance/npc/village-704/idle_0.png",
+   "width": 23,
+   "height": 57,
+   "source": "/assets/village-npc-lingo/457-front.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-lingo/457-front.png",
+   "sha256": "452bca3d6422871f48c9a6a27f504a1a49942ca1aabd346f51de20b6d1eb22af",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "林果"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 704"
+  },
+  "705": {
+   "key": "px705",
+   "folder": "village-705",
+   "localPath": "research/pipi-appearance/npc/village-705/idle_0.png",
+   "width": 95,
+   "height": 95,
+   "source": "/assets/village-npc-v3414/695.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/695.gif",
+   "sha256": "ca5273bb11c037a2c8af14a41d5a354a417fa679242dee7fcb350baeb162d6b0",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "芬"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 705"
+  },
+  "706": {
+   "key": "px706",
+   "folder": "village-706",
+   "localPath": "research/pipi-appearance/npc/village-706/idle_0.png",
+   "width": 95,
+   "height": 100,
+   "source": "/assets/village-npc-v3414/706.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/706.gif",
+   "sha256": "615da177d9ac821b02251c19c6b421ed539f236a8e72181ac4f207527c269541",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "茱迪思"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 706"
+  },
+  "725": {
+   "key": "px725",
+   "folder": "village-725",
+   "localPath": "research/pipi-appearance/npc/village-725/idle_0.png",
+   "width": 25,
+   "height": 44,
+   "source": "/assets/village-npc-all/725.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-all/725.png",
+   "sha256": "9c3c2be87d2622476c94b39c51e3470c4e210ce2595fdaf225d27f143b704d41",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "庫德"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 725"
+  },
+  "727": {
+   "key": "px727",
+   "folder": "village-727",
+   "localPath": "research/pipi-appearance/npc/village-727/idle_0.png",
+   "width": 25,
+   "height": 44,
+   "source": "/assets/village-npc-all/725.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-all/725.png",
+   "sha256": "9c3c2be87d2622476c94b39c51e3470c4e210ce2595fdaf225d27f143b704d41",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "多瑪"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 727"
+  },
+  "800": {
+   "key": "px800",
+   "folder": "village-800",
+   "localPath": "research/pipi-appearance/npc/village-800/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/800.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/800.gif",
+   "sha256": "2da2b8badcd7cccfdb14b92427cc6fd1b69fcb8d5a0ea542150e3f2cc803bd1a",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "競技場入場管理員",
+    "徽章販賣員"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 800"
+  },
+  "916": {
+   "key": "px916",
+   "folder": "village-916",
+   "localPath": "research/pipi-appearance/npc/village-916/idle_0.png",
+   "width": 24,
+   "height": 55,
+   "source": "/assets/village-npc-all/916.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-all/916.png",
+   "sha256": "09d44ce38b905e95f00230efff530c90094d847aecc2176b68b44bc279775ae9",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "巴尼亞"
+   ],
+   "maps": [
+    "2005"
+   ],
+   "short": "Pipi village-npc 916"
+  },
   "940": {
    "key": "px940",
    "folder": "village-940",
@@ -414,6 +595,132 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "short": "Pipi village-npc 940"
   },
+  "981": {
+   "key": "px981",
+   "folder": "village-981",
+   "localPath": "research/pipi-appearance/npc/village-981/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/981.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/981.gif",
+   "sha256": "eddf1e16dacc2ac95e1a0de1ab63f91f07690707a27473c3ccc78fbb758a6ee7",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "連"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 981"
+  },
+  "983": {
+   "key": "px983",
+   "folder": "village-983",
+   "localPath": "research/pipi-appearance/npc/village-983/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/983.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/983.gif",
+   "sha256": "bf3c4b9b9611dd628cfb25d1631e064706c18edbf56069289bcf6c47f01502a9",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "法林"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 983"
+  },
+  "984": {
+   "key": "px984",
+   "folder": "village-984",
+   "localPath": "research/pipi-appearance/npc/village-984/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/984.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/984.gif",
+   "sha256": "f82daeb699a0f812ab1a7496290754f82c839d104a2b0f203e6debe2aa60e0f5",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "凱瑟"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 984"
+  },
+  "988": {
+   "key": "px988",
+   "folder": "village-988",
+   "localPath": "research/pipi-appearance/npc/village-988/idle_0.png",
+   "width": 104,
+   "height": 86,
+   "source": "/assets/village-npc-v3414/988.gif",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v3414/988.gif",
+   "sha256": "e02a516cb2f0803c12d950bef7aa14b99a282134dcd02232e59a52b7aecbc602",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "拉達"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 988"
+  },
+  "1510": {
+   "key": "px1510",
+   "folder": "village-1510",
+   "localPath": "research/pipi-appearance/npc/village-1510/idle_0.png",
+   "width": 33,
+   "height": 58,
+   "source": "/assets/village-npc-v363/6377.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-v363/6377.png",
+   "sha256": "8d547859c50c3cb5a37558a63c505b5421fb247c71eb24666be0ea8e24c57086",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "傑諾"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 1510"
+  },
+  "2143": {
+   "key": "px2143",
+   "folder": "village-2143",
+   "localPath": "research/pipi-appearance/npc/village-2143/idle_0.png",
+   "width": 27,
+   "height": 69,
+   "source": "/assets/village-npc-all/2143.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-all/2143.png",
+   "sha256": "3b5bfd8b709dcced8ee9f7c4269dcbfc7564fd12ed19cc0f4350dd0ee40dc9e4",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "泰勒"
+   ],
+   "maps": [
+    "0"
+   ],
+   "short": "Pipi village-npc 2143"
+  },
+  "5913": {
+   "key": "px5913",
+   "folder": "village-5913",
+   "localPath": "research/pipi-appearance/npc/village-5913/idle_0.png",
+   "width": 32,
+   "height": 56,
+   "source": "/assets/village-npc-all/5913.png",
+   "sourceFull": "https://pipilineage.com/assets/village-npc-all/5913.png",
+   "sha256": "82d3ef880deac4302254b2b54dfe06d034322a01af46a17007784a1f02601f6d",
+   "fetchedAt": "2026-12-30",
+   "whaleNames": [
+    "新手導師"
+   ],
+   "maps": [
+    "2005"
+   ],
+   "short": "Pipi village-npc 5913"
+  },
   "6377": {
    "key": "px6377",
    "folder": "village-6377",
@@ -434,11 +741,62 @@ window.WB_LOCAL_APPEARANCE = {
   }
  },
  "npcsByKey": {
-  "px6377": {
-   "folder": "village-6377"
+  "px234": {
+   "folder": "village-234"
+  },
+  "px695": {
+   "folder": "village-695"
+  },
+  "px697": {
+   "folder": "village-697"
+  },
+  "px704": {
+   "folder": "village-704"
+  },
+  "px705": {
+   "folder": "village-705"
+  },
+  "px706": {
+   "folder": "village-706"
+  },
+  "px725": {
+   "folder": "village-725"
+  },
+  "px727": {
+   "folder": "village-727"
+  },
+  "px800": {
+   "folder": "village-800"
+  },
+  "px916": {
+   "folder": "village-916"
   },
   "px940": {
    "folder": "village-940"
+  },
+  "px981": {
+   "folder": "village-981"
+  },
+  "px983": {
+   "folder": "village-983"
+  },
+  "px984": {
+   "folder": "village-984"
+  },
+  "px988": {
+   "folder": "village-988"
+  },
+  "px1510": {
+   "folder": "village-1510"
+  },
+  "px2143": {
+   "folder": "village-2143"
+  },
+  "px5913": {
+   "folder": "village-5913"
+  },
+  "px6377": {
+   "folder": "village-6377"
   }
  },
  "npcLocalFallbacks": {

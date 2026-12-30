@@ -38,6 +38,12 @@
     autoHunt: { on: false, timer: null, busy: false, hits: 0, kills: 0, startedAt: 0 }
   };
   window.__whaleMode = WB;
+  // 皮皮地形圖集載完後回呼（js/47 呼叫）：重畫一次地形/鏡頭與 token。
+  WB.onTerrainReady = function () {
+    if (!WB.inWorld) return;
+    updateScenePan();
+    renderWorld();
+  };
 
   var CLASS_BY_TYPE = {
     0: { key: 'royal', label: '王族' },
@@ -836,6 +842,13 @@
       }
       WB.self = res.character || {};
       WB.mapId = (res.world && res.world.mapId) || WB.self.mapId || 0;
+      // 新 session：清掉上一輪的綁定知識，只信這一次伺服器回報的 world.mapBinding。
+      WB.mapBindings = {};
+      Object.keys(WB_PIPI_SCENES).forEach(function (k) {
+        var prev = WB_PIPI_PREV[k] || null;
+        if (prev) WB_SCENES[k] = prev; else delete WB_SCENES[k];
+      });
+      applyServerMapBinding(WB.mapId, res.world && res.world.mapBinding);
       WB.missingAssets = [];
       WB._castingSkill = null;
       WB.entities = {};
@@ -957,6 +970,78 @@
       if (!WB_SCENES[k] && reg.scenes[k] && reg.scenes[k].bg) WB_SCENES[k] = reg.scenes[k];
     });
   })();
+  // 皮皮公開原生地形（mapping_version 9：87 圖，js/46-wb-pipi-terrain-config.js，由
+  // L1JGO-Whale/tools/gen_wb_pipi_terrain_config.py 產生）：
+  // 這裡只註冊「這張圖有皮皮地形」與名稱/bounds/鏡頭夾法；真正的繪畫在 js/47-wb-pipi-terrain.js
+  // （讀本機 untracked 素材）。圖數完全由 config.maps 決定，不寫死任何 map id。
+  // 重要：這張圖只有在「伺服器實際回報的綁定」與 js/46 條目逐值一致時才註冊進 WB_SCENES
+  // （見 applyServerMapBinding/syncPipiScenes）；server 版本切片（L1JGO_MAP_BINDING_VERSION）
+  // 回退後，這張圖前端就不會畫皮皮地形，退回既有 v2 fallback 或「未命名地區」。
+  // 回退：window.WB_PIPI_TERRAIN_DISABLED=true 或移除 index.html 的 47 那行 → 回到 v2 Classic
+  // fallback 呈現（再移除 js/43-wb-map-fallback.js 就是 Whale 原生「尚未提供地圖」）。
+  var WB_PIPI_SCENES = {};   // mapId -> js/46 條目組成的場景（尚未掛進 WB_SCENES）
+  var WB_PIPI_PREV = {};     // mapId -> 未註冊前的 WB_SCENES[mapId]（通常是 js/43 的 v2 fallback）
+  (function () {
+    var reg = window.WB_PIPI_TERRAIN_CONFIG;
+    if (!reg || !reg.maps || window.WB_PIPI_TERRAIN_DISABLED === true) return;
+    if (!window.WB_PIPI_TERRAIN) return;   // 回退：地形渲染器不在 → 不註冊，回到「尚未提供地圖」
+    Object.keys(reg.maps).forEach(function (k) {
+      var e = reg.maps[k];
+      if (!e) return;
+      var cur = WB_SCENES[k];
+      // 版本規則：皮皮原生地形取代同圖較低版的 fallback；2005 基準沒有 bindingVersion → 不動。
+      if (cur && !(cur.bindingVersion && num(e.bindingVersion) > num(cur.bindingVersion))) return;
+      // coverage 的分母是皮皮自己的格網範圍（renderBounds，缺省 = bounds）：303/450 的皮皮
+      // 格網比 Whale bounds 大，用 Whale bounds 會 >100%。bounds 本身仍是 Whale 權威（走路/邊界）。
+      var cell = num(e.blockCells), b = e.renderBounds || e.bounds;
+      var total = (num(b.x1) - num(b.x0) + 1) * (num(b.y1) - num(b.y0) + 1);
+      WB_PIPI_PREV[k] = cur || null;
+      WB_PIPI_SCENES[k] = {
+        key: 'pipi-terrain-' + k, name: e.name, bg: null,
+        bounds: b, cameraClamp: e.cameraClamp || 'map_bounds',
+        terrain: e.sourceType,
+        coverage: { percent: total ? Math.round((e.blocks.length * cell * cell) / total * 10000) / 100 : 0 },
+        spawn: e.spawn, portals: e.portals || [],
+        status: e.status, sourceType: e.sourceType, pipiMapId: e.pipiMapId,
+        rollbackRef: e.rollbackRef, bindingId: e.bindingId, bindingVersion: e.bindingVersion
+      };
+    });
+  })();
+  // 伺服器回報的地圖綁定（selectCharacter 的 world.mapBinding / world 推播），
+  // mapId -> { bindingId, bindingVersion, sourceType, pipiMapId }；沒回報 = undefined/null。
+  WB.mapBindings = {};
+  // syncPipiScenes：依「伺服器實際回報的綁定」把皮皮場景掛上或拔掉，回傳是否有變動。
+  // 真正的比對規則在 js/47 的 handles()（同一份規則，前端只信伺服器）。
+  function syncPipiScenes() {
+    var T = window.WB_PIPI_TERRAIN, changed = false;
+    Object.keys(WB_PIPI_SCENES).forEach(function (k) {
+      var allow = !!(T && T.handles(k));
+      var want = allow ? WB_PIPI_SCENES[k] : (WB_PIPI_PREV[k] || null);
+      if (want) {
+        if (WB_SCENES[k] !== want) { WB_SCENES[k] = want; changed = true; }
+      } else if (WB_SCENES[k] !== undefined) {
+        delete WB_SCENES[k]; changed = true;
+      }
+    });
+    return changed;
+  }
+  // applyServerMapBinding：記下伺服器對這張圖回報的綁定，並重算皮皮場景是否可用。
+  // 回傳 true = 這張圖的地形判定有變（呼叫端要重跑 applyScene）。
+  function applyServerMapBinding(mapId, mb) {
+    var k = String(num(mapId));
+    var before = window.WB_PIPI_TERRAIN ? !!window.WB_PIPI_TERRAIN.handles(k) : false;
+    if (mb && mb.bindingId) {
+      WB.mapBindings[k] = {
+        bindingId: mb.bindingId, bindingVersion: num(mb.bindingVersion),
+        sourceType: mb.sourceType || '', pipiMapId: mb.pipiMapId == null ? '' : String(mb.pipiMapId)
+      };
+    } else {
+      delete WB.mapBindings[k];
+    }
+    syncPipiScenes();
+    var after = window.WB_PIPI_TERRAIN ? !!window.WB_PIPI_TERRAIN.handles(k) : false;
+    return before !== after;
+  }
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -1074,27 +1159,48 @@
     updateScenePan();
     renderWorld();
   }
+  // 等距投影（皮皮原生地形）：world cell (x,y) → 螢幕 ((x+y)*ts, (y-x)*ts/2)；
+  // 1 格 = 2*ts 寬 x ts 高的菱形（= 2 個 24x24 sprite），單一比例，不得拉伸。
+  function isoProj(x, y) {
+    var k = WB.iso;
+    return { x: (x + y) * k.ts, y: (y - x) * (k.ts / 2) };
+  }
   // 所有實體（自己、玩家、怪物、NPC、物品）共用同一個 world → screen 函數；
-  // 鏡頭 cam 只在場景圖邊界夾緊，屆時自己與其他實體一起在畫面上位移（不再有背景不動、怪物反向滑動）。
+  // 鏡頭 cam 只在場景邊界夾緊，屆時自己與其他實體一起在畫面上位移（不再有背景不動、怪物反向滑動）。
   function selfOnScreen() {
     var m = WB.metrics || {};
+    if (WB.iso) {
+      var p = isoProj(num(WB.self.x), num(WB.self.y));
+      return { x: m.cx + p.x - WB.iso.camPx.x, y: m.cy + p.y - WB.iso.camPx.y };
+    }
     var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
     return { x: m.cx + (num(WB.self.x) - cam.x) * cam.ts, y: m.cy + (num(WB.self.y) - cam.y) * cam.ts };
   }
   function posOf(e) {
     var m = WB.metrics;
+    if (WB.iso) {
+      var ip = isoProj(num(e.x), num(e.y));
+      var r = { x: m.cx + ip.x - WB.iso.camPx.x, y: m.cy + ip.y - WB.iso.camPx.y };
+      if (e.kind === 'item') { r.x += WB.iso.ts * 0.7; r.y += WB.iso.ts * 0.7; }
+      return r;
+    }
     var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var sx = m.cx + (num(e.x) - cam.x) * cam.ts;
     var sy = m.cy + (num(e.y) - cam.y) * cam.ts;
     if (e.kind === 'item') { sx += cam.ts * 0.7; sy += cam.ts * 0.7; }
     return { x: sx, y: sy };
   }
-  function tileToScreen(x, y) { return posOf({ x: x, y: y, kind: 'probe' }); }
   function screenToTile(sx, sy) {
-    var m = WB.metrics || {}, cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
-    var ts = cam.ts || m.ts || 44;
-    return { x: Math.round((sx - (m.cx || 0)) / ts + cam.x), y: Math.round((sy - (m.cy || 0)) / ts + cam.y) };
+    var m = WB.metrics || {};
+    if (WB.iso) {
+      var k = WB.iso;
+      var px = sx - m.cx + k.camPx.x, py = sy - m.cy + k.camPx.y;
+      return { x: Math.round(px / (2 * k.ts) - py / k.ts), y: Math.round(px / (2 * k.ts) + py / k.ts) };
+    }
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
+    return { x: Math.round(cam.x + (sx - m.cx) / cam.ts), y: Math.round(cam.y + (sy - m.cy) / cam.ts) };
   }
+  function tileToScreen(x, y) { return posOf({ x: x, y: y, kind: 'probe' }); }
   WB.tileToScreen = tileToScreen;
   WB.screenToTile = screenToTile;
 
@@ -1686,6 +1792,18 @@
     var sc = WB_SCENES[mapId];
     WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null,
       art: sc && sc.art ? sc.art : null, clamp: sc ? (sc.cameraClamp || 'art_rect') : null, loaded: false };
+    // 皮皮公開原生地形：呈現交給 js/47 的 canvas 地形層，不用單張 jpg。
+    if (window.WB_PIPI_TERRAIN) {
+      if (sc && sc.terrain && window.WB_PIPI_TERRAIN.handles(mapId)) {
+        if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
+        if (img && img.parentElement) { img.parentElement.style.backgroundImage = 'none'; img.parentElement._wbBg = ''; }
+        WB.scene.terrain = sc.terrain;
+        WB.scene.loaded = true;
+        updateScenePan();
+        return;
+      }
+      window.WB_PIPI_TERRAIN.release();
+    }
     if (!img) return;
     if (!sc) {
       img.style.display = 'none';
@@ -1731,6 +1849,13 @@
     if (!WB.self || (WB.self.x == null && WB.self.y == null)) return;
     var m = WB.metrics || {};
     var ts = m.ts || 44;
+    // 皮皮公開原生地形：鏡頭/夾緊/等距投影/繪製全交給 js/47。
+    // 下面的 Classic 場景圖（art_rect/map_bounds）計算在這些圖上不適用。
+    var tsc = WB_SCENES[num(WB.mapId)];
+    if (tsc && tsc.terrain && window.WB_PIPI_TERRAIN && window.WB_PIPI_TERRAIN.handles(num(WB.mapId))) {
+      if (window.WB_PIPI_TERRAIN.pan(WB, num(WB.mapId))) { renderMinimap(); return; }
+    }
+    if (WB.iso && window.WB_PIPI_TERRAIN) window.WB_PIPI_TERRAIN.release();
     if (!WB._sceneAnchor || WB._sceneAnchor.mapId !== num(WB.mapId)) {
       var scDef = WB_SCENES[num(WB.mapId)];
       var fixAnchor = scDef && scDef.anchor;
@@ -1996,6 +2121,13 @@
     ctx.fillStyle = '#18120c';
     ctx.fillRect(0, 0, cw, ch);
     var mt = $('wb-minimap-title'); if (mt) mt.textContent = sceneName(WB.mapId) || '小地圖';
+    // 皮皮原生地形（等距）：沒有單張場景圖 → 小地圖改畫 Whale 通行位元（非皮皮地形圖）。
+    var px = num(WB.self.x), py = num(WB.self.y);
+    var mapPt = null;
+    if (WB.iso && window.WB_PIPI_TERRAIN) {
+      mapPt = window.WB_PIPI_TERRAIN.minimap(WB, ctx, cw, ch, getWalkMap(WB.mapId));
+    }
+    if (!mapPt) {
     var img = $('wb-scene-img');
     var sr = WB.sceneRect || (WB._sceneAnchor ? sceneRectFor(WB._sceneAnchor) : null);
     if (!img || !img.complete || !img.naturalWidth || !sr) {
@@ -2006,7 +2138,6 @@
     var viewW = sr.w / zoom;
     var viewH = viewW * ch / cw;
     if (viewH > sr.h) { viewH = sr.h; viewW = viewH * cw / ch; }
-    var px = num(WB.self.x), py = num(WB.self.y);
     var vx0 = Math.max(sr.x0, Math.min(sr.x0 + sr.w - viewW, px - viewW / 2));
     var vy0 = Math.max(sr.y0, Math.min(sr.y0 + sr.h - viewH, py - viewH / 2));
     var sx0 = (vx0 - sr.x0) / sr.w * iw;
@@ -2016,7 +2147,9 @@
       ctx.drawImage(img, Math.max(0, sx0), Math.max(0, sy0), Math.min(iw - sx0, sw), Math.min(ih - sy0, sh), 0, 0, cw, ch);
     } catch (e) {}
     ctx.fillStyle = 'rgba(20,14,8,.14)'; ctx.fillRect(0, 0, cw, ch);
-    function mapPt(x, y) { return { x: (num(x) - vx0) / viewW * cw, y: (num(y) - vy0) / viewH * ch }; }
+    mapPt = function (x, y) { return { x: (num(x) - vx0) / viewW * cw, y: (num(y) - vy0) / viewH * ch }; };
+    }  // end non-iso minimap
+    if (!mapPt) return;
     Object.keys(WB.entities).forEach(function (k) {
       var e = WB.entities[k];
       if (!e || e.x == null || e.y == null || String(e.id) === String(WB.self.id)) return;
@@ -2130,7 +2263,11 @@
       el.style.top = p.y + 'px';
       if (jumped) { void el.offsetWidth; el.style.transitionDuration = ''; }
       el._wbPos = { x: p.x, y: p.y };
-      el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round((num(e.y) - num(WB.self.y)) * 10)));
+      // 遮擋順序：等距投影用螢幕 y（depth），平面格網用 y 差。
+      var depth = WB.iso
+        ? (isoProj(num(e.x), num(e.y)).y - isoProj(num(WB.self.x), num(WB.self.y)).y)
+        : Math.round((num(e.y) - num(WB.self.y)) * 10);
+      el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round(depth)));
       el.setAttribute('data-asset', desc.type);
       if (desc.type === 'missing') el.setAttribute('data-missing', '1'); else el.removeAttribute('data-missing');
       if (kind === 'npc' && e.isMonster && rtNow) ensureMobNamePull(rtNow);
@@ -2701,8 +2838,9 @@
       if (!e) return;
       // Feedback B：token 畫布有透明留白，原本整個長方形都攔截點擊，會讓附近地面很難點。
       // 只在可見名牌或腳底附近約 1.5 格寬、2.2 格高的範圍攔截；透明外圍交給地面點擊。
-      var feetX = m.cx + (num(e.x) - cam.x) * cam.ts;
-      var feetY = m.cy + (num(e.y) - cam.y) * cam.ts;
+      var feet = posOf(e);
+      var feetX = feet.x;
+      var feetY = feet.y;
       var ldx = ev.clientX - rect.left - feetX;
       var ldy = ev.clientY - rect.top - feetY;
       // 名牌通常 pointer-events:none（事件落在底層 token/canvas），所以用幾何 rect 判定，避免高怪/玩家
@@ -2721,11 +2859,9 @@
         return;
       }
     }
-    var dx = ev.clientX - rect.left - m.cx;
-    var dy = ev.clientY - rect.top - m.cy;
-    // 滑鼠/觸控共用：螢幕點 → 世界格（以鏡頭 cam 換算，邊界夾緊時仍對應指標下的格）。
-    var tx = Math.round(cam.x + dx / cam.ts);
-    var ty = Math.round(cam.y + dy / cam.ts);
+    // 滑鼠/觸控共用：螢幕點 → 世界格（與 posOf 同一條投影：iso 等距或平面格網）。
+    var hit = screenToTile(ev.clientX - rect.left, ev.clientY - rect.top);
+    var tx = hit.x, ty = hit.y;
     if (tx === num(WB.self.x) && ty === num(WB.self.y)) return;
     doMoveTo(tx, ty);
   }
@@ -3147,7 +3283,13 @@
       case 'world': {
         var mapChanged = num(WB.mapId) !== num(d.mapId);
         WB.mapId = d.mapId; WB.self.mapId = d.mapId;
-        if (WB.inWorld) { if (mapChanged) { WB.entities = {}; applyScene(); } renderHud(); renderWorld(); }
+        // 伺服器推播的 map 綁定（S_MapID 尾端）：沒回報/版本切片後沒綁定 → 不畫皮皮地形。
+        var bindingChanged = applyServerMapBinding(d.mapId, d.mapBinding);
+        if (WB.inWorld) {
+          if (mapChanged) WB.entities = {};
+          if (mapChanged || bindingChanged) applyScene();
+          renderHud(); renderWorld();
+        }
         break;
       }
       case 'entity': {

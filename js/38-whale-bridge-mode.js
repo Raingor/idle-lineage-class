@@ -53,8 +53,8 @@
   // Whale scripts/character/creation.lua CLASS_DATA (authoritative creation rules).
   var WHALE_CREATE_BASE = {
     royal:    { str: 13, dex: 10, con: 10, wis: 11, cha: 13, int: 10, pts: 8 },
-    knight:   { str: 16, dex: 12, con: 14, wis: 9,  cha: 12, int: 8,  pts: 4 },
-    elf:      { str: 11, dex: 12, con: 12, wis: 12, cha: 9,  int: 12, pts: 7 },
+    knight:   { str: 16, dex: 12, con: 14, wis: 9,  cha: 8,  int: 8,  pts: 8 },
+    elf:      { str: 11, dex: 12, con: 12, wis: 12, cha: 8,  int: 12, pts: 8 },
     mage:     { str: 8,  dex: 7,  con: 12, wis: 12, cha: 8,  int: 12, pts: 16 },
     dark:     { str: 12, dex: 15, con: 8,  wis: 10, cha: 9,  int: 11, pts: 10 },
     dragon:   { str: 13, dex: 11, con: 14, wis: 12, cha: 8,  int: 11, pts: 6 },
@@ -171,17 +171,20 @@
       '#wb-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:#0b1118;background-repeat:no-repeat;}',
       // 場景圖以「世界格」為單位定位（1 格 = 固定 art px），桌機與手機同一比例；由 updateScenePan 設定尺寸與平移。
       // 只有一張 Classic 原圖：object-fit:contain 保持 16:9 原比例，不重複平鋪。
-      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .21s linear;}',
+      '#wb-scene-img{position:absolute;left:0;top:0;width:100px;height:100px;max-width:none!important;max-height:none!important;object-fit:contain;object-position:0 0;pointer-events:none;user-select:none;will-change:transform;transition:transform .25s linear;}',
       '#wb-scene-missing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);color:#fecaca;font-size:13px;line-height:1.5;text-align:center;background:rgba(15,23,42,.88);border:1px solid #7f1d1d;border-radius:8px;padding:8px 12px;}',
+      // 場景圖只覆蓋部分地圖（fallback 試點）時，走出圖面覆蓋範圍就明說沒有圖，不偽造地形。
+      '#wb-scene-gap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#fde68a;font-size:12px;line-height:1.4;text-align:center;background:rgba(15,23,42,.86);border:1px solid #78350f;border-radius:8px;padding:5px 10px;max-width:80%;}',
       '#wb-world .wb-grid{display:none;}',
       '#wb-tokens{position:absolute;inset:0;z-index:1;}',
-      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .21s linear,top .21s linear;}',
+      '.wb-tok{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;user-select:none;pointer-events:auto;background:none;border:0;padding:0;min-width:0;font-size:11px;line-height:1.15;white-space:nowrap;transition:left .25s linear,top .25s linear;}',
       '.wb-tok .wb-spr{position:relative;display:inline-block;line-height:0;}',
       '.wb-tok .wb-spr img.wb-body{position:relative;z-index:1;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
       '.wb-tok .wb-spr img.wb-shadow{position:absolute;left:0;top:0;z-index:0;display:block;width:auto;height:calc(var(--wb-ts,44px) * 2.0);opacity:.5;pointer-events:none;}',
       '.wb-tok.wb-class-sized .wb-spr :is(img.wb-body,img.wb-shadow){height:calc(var(--wb-ts,44px) * var(--wb-class-size));}',
       '.wb-tok.wb-class-sized .wb-spr{margin-bottom:calc(-1 * var(--wb-ts,44px) * var(--wb-class-foot));}',
-      '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-ts,44px) * 1.5);}',
+      // Feedback B：sprites 統一原生像素密度（背景 art 24px/tile）：顯示高 = 原生像素高 * ts / 24。
+      '.wb-tok.wb-npc .wb-spr img.wb-body,.wb-tok.wb-npc .wb-spr img.wb-shadow{height:calc(var(--wb-npc-nat-h, 59) * var(--wb-ts,44px) / 24);}',
       // 怪物：同一原生素材像素比例（NPC 59px 原生高 = 1.5 格），並依量到的透明底邊對齊腳底。
       '.wb-tok.wb-mob .wb-spr img.wb-body,.wb-tok.wb-mob .wb-spr img.wb-shadow{height:var(--wb-mob-h,calc(var(--wb-ts,44px) * 2.0));}',
       '.wb-tok.wb-mob .wb-spr{margin-bottom:calc(-1 * var(--wb-mob-foot,0px));}',
@@ -192,6 +195,14 @@
       '.wb-tok.wb-item{color:#bbf7d0;}',
       '.wb-tok.wb-player{color:#93c5fd;}',
       '.wb-tok.wb-object{color:#94a3b8;}',
+      // Monster packs for the map-2005 monsters ship no walk frames, so a step's visible motion
+      // is the token crossing one tile: --wb-mob-step is that entity's Whale step cadence
+      // (set from noteMobStep) and falls back to the 210 ms the token has always used.
+      '.wb-tok.wb-mob{transition:left var(--wb-mob-step,210ms) linear,top var(--wb-mob-step,210ms) linear;}',
+      // removeEntity / entity pair (return-to-spawn): fade out, then fade back in.
+      '.wb-tok.wb-tok-leave{opacity:0!important;transition:opacity .18s linear,left var(--wb-mob-step,210ms) linear,top var(--wb-mob-step,210ms) linear;pointer-events:none;}',
+      '.wb-tok.wb-tok-enter{animation:wbTokEnter .22s ease-out;}',
+      '@keyframes wbTokEnter{from{opacity:0}to{opacity:1}}',
       '.wb-tok.wb-target .wb-spr img.wb-body{filter:drop-shadow(0 0 5px #fbbf24) drop-shadow(0 2px 2px rgba(0,0,0,.5));}',
       '.wb-tok.wb-dead{opacity:.32;filter:grayscale(1);}',
       '.wb-tok.wb-dying{opacity:1;filter:none;pointer-events:none;}',
@@ -604,12 +615,19 @@
       illusion: Object.assign({}, WHALE_CREATE_BASE.illusion),
       warrior: { str: 16, dex: 13, con: 16, int: 10, wis: 7, cha: 8, pts: 5 }
     };
-    var warriorBtn = $('btn-class-base-warrior');
-    // 戰士（classType 7）暫不開：Whale 3.80C createchar.go 拒絕 >6、creation.lua 無 [7]
-    // （無男女 gfx 與初始 HP/MP）、levelup.lua 無 [7] 成長表、spellshop 無 [7] 技能階層，
-    // 戰士技能 225-230 明確屬後續版本而未套入 3.80C（skill_list.yaml 無此六技）。
-    // 只放開前端會造出無技能表/無成長表的畸形角色，故保留禁用待補齊上游資料。
-    if (warriorBtn) { warriorBtn.disabled = true; warriorBtn.style.opacity = '.35'; warriorBtn.title = '3.80C 伺服器尚未支援戰士角色（缺戰士職業資料）'; }
+    // 首發只開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放（舊角色仍可登入/選擇）。
+    ['dark', 'illusionist', 'Dknight', 'warrior'].forEach(function (key) {
+      var btn = $('btn-class-base-' + key);
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '.35';
+        btn.title = '首發僅開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放';
+      }
+    });
+    ['royal', 'knight', 'elf', 'mage'].forEach(function (key) {
+      var btn = $('btn-class-base-' + key);
+      if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.title = ''; }
+    });
     var classicCtl = $('classic-mode-control');
     if (classicCtl) classicCtl.style.display = 'none';
     var startBtn = $('btn-start');
@@ -708,13 +726,15 @@
     var b = createBase[curCreate.cls];
     var spent = curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha;
     var left = b.pts - spent;
-    var capN = b[s] + b.pts;
+    // Classic 單項上限 20（與伺服器 createchar.go classical cap 同步），避免法師智力被無限加到 28。
+    var capN = Math.min(b[s] + b.pts, 20);
     if (v > 0 && left > 0 && (b[s] + curCreate[s]) < capN) curCreate[s]++;
     else if (v < 0 && curCreate[s] > 0) curCreate[s]--;
     updateCreateUI();
   }
+  var ALLOWED_CREATE_CLASSES = { royal: 1, knight: 1, elf: 1, mage: 1 };
   function bridgeSelectClassBase(base) {
-    if (base === 'warrior') { alert('3.80C 伺服器尚未支援建立戰士角色（缺戰士職業資料，如 gfx、初始 HP/MP、升級成長與戰士技能）。'); return; }
+    if (!ALLOWED_CREATE_CLASSES[base]) { alert('首發僅開放經典四職業（王族/騎士/妖精/法師）；其他職業暫不開放（既有舊角色不受影響）。'); return; }
     if (typeof window.__wbOrigSelectClassBase === 'function') window.__wbOrigSelectClassBase(base);
   }
   var creating = false;
@@ -849,7 +869,7 @@
     }
     var world = document.createElement('div');
     world.id = 'wb-world';
-    world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div></div>'
+    world.innerHTML = '<div id="wb-scene"><img id="wb-scene-img" alt="" draggable="false" style="display:none"><div id="wb-scene-missing" style="display:none"></div><div id="wb-scene-gap" style="display:none"></div></div>'
       + '<div id="wb-tokens"></div>'
       + '<span id="wb-map-label" style="display:none">' + esc(sceneName(WB.mapId)) + '</span>'
       + '<span id="wb-pos-label" style="display:none"></span>'
@@ -881,6 +901,10 @@
   var WB_SCENES = {
     2005: { key: 'training', name: '新兵修練場', bg: 'assets/area/1920x1080/新兵修練場.jpg',
             bounds: { x0: 32512, x1: 32895, y0: 32704, y1: 33087 },
+            // Feedback B：鏡頭改夾在 Whale 權威地圖邊界（map_bounds），玩家走出 80x45 場景圖覆蓋範圍時
+            // 鏡頭仍跟著角色並以缺口提示說明沒有圖，不再把角色卡在 art_rect 邊緣。
+            cameraClamp: 'map_bounds',
+            coverage: { x0: 32662, x1: 32742, y0: 32813, y1: 32858, percent: 2.44 },
             // P1-03：場景圖固定錨定出生點（見下方 anchorPx 註釋：x0=32662..32742, y0=32813..32858），
             // 不隨登入/存檔位置漂移，否則玩家在別處重登時鏡頭被 clamp、練習場 NPC 會被推出視口。
             anchor: { x: 32689, y: 32842 } }
@@ -895,6 +919,17 @@
   //  舊平鋪接縫 x32672.33 / y32830 都落在這唯一圖面內，不再有第二份重複圖）。
   // 鏡頭只在這張真實圖面內夾緊，不製造重複地形；圖外缺口如實列為素材限制。
   var WB_SCENE_ART = { pxPerTile: 24, anchorPx: { x: 648, y: 696 } };
+  // 版本化 fallback 綁定鏡射（js/43-wb-map-fallback.js，由
+  // L1JGO-Whale/tools/gen_wb_map_fallback.py 從 data/yaml/map_bindings.yaml 產生）：
+  // 只有 status=fallback_candidate 的內部地圖會補上場景；已經在上面宣告的 2005 基準不覆蓋。
+  // 每筆帶自己的 art（pxPerTile/anchorPx）、bounds（Whale 權威邊界）、cameraClamp 與 coverage。
+  (function () {
+    var reg = window.WB_MAP_BINDINGS;
+    if (!reg || !reg.scenes) return;
+    Object.keys(reg.scenes).forEach(function (k) {
+      if (!WB_SCENES[k] && reg.scenes[k] && reg.scenes[k].bg) WB_SCENES[k] = reg.scenes[k];
+    });
+  })();
   var CLASS_AVATAR = {
     0: ['王子', '公主'], 1: ['男騎士', '女騎士'], 2: ['男妖精', '女妖精'], 3: ['男法師', '女法師'],
     4: ['男黑暗妖精', '女黑暗妖精'], 5: ['男龍騎士', '女龍騎士'], 6: ['男幻術士', '女幻術士'], 7: ['男戰士', '女戰士']
@@ -919,8 +954,21 @@
   };
   var CLASS_DIR_SUFFIX = ['2', 'F', '', 'd3', 'd4', 'd5', 'd6', 'd7']; // dir 0=NW..7=W (js/09 ANIM_DIR_SFX8)
   var WB_ANIM_FPS = { idle: 7, walk: 8, attack: 10, hurt: 10, skill: 10, death: 9 };
+  var WB_REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
   var WB_MANIFEST = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST : {};
   var WB_RT = {};          // entity key -> animation runtime
+  // Monster step cadence learned from Whale's own `move` events: Whale sends exactly one `move`
+  // per grid step and the step is tick-quantised (V1 measured 600 / 800 / 1200 ms for the
+  // map-2005 monsters). Presentation only — the number is never predicted, only the gap between
+  // two moves that already arrived, and a gap that looks like a pause is not adopted.
+  var WB_MOB_STEP = {};    // entity key -> { at: time of the last move, gaps: recent gaps, stepMs: median }
+  var WB_STEP_MIN_MS = 300, WB_STEP_MAX_MS = 1500;
+  var WB_STEP_SAMPLES = 5; // a single missed beat (one 1200 ms pause on a 600 ms monster) must not retune it
+  // One 60 ms animTick plus Whale event jitter: keeps the walk window from closing a frame
+  // before the next `move` of the same run arrives.
+  var WB_STEP_GRACE_MS = 80;
+  // V1: npcTeleportHome sends removeEntity and then entity at the spawn tile ~200 ms later.
+  var WB_TOK_LEAVE_MS = 200, WB_TOK_ENTER_MS = 240;
   var WB_PRELOAD = {};     // url -> 1
   var WB_NPC_META = {};    // npc sprite key -> { frames, shadowFrames, ready }
   var WB_ANIM_TIMER = null;
@@ -935,6 +983,34 @@
   //   986  (70517 卡斯 L1Merchant)   = list.spr #986 → 32=727  → assets/npc/727
   //   7868 (81256 修練場管理員)      = list.spr #7868 → 64=1222 → assets/npc/1222
   var WB_NPC_GFX_ALIAS = { 148: '51', 986: '727', 7868: '1222' };
+
+  // ── pilot 缺圖 NPC 外觀 fallback 白名單（C 提案 P1-b；資料在 js/45-wb-npc-fallback.js）──
+  // 只作用在 window.WB_NPC_FALLBACK.scope.internal_maps 列出的內部地圖，且只換外觀：
+  // 名牌/身份/對話/功能仍用 Whale 原名，該 gfx 依舊計入 WB.missingAssets（fallbackId）。
+  // 回退：enabled=false、刪條目，或移除 js/45-wb-npc-fallback.js 的載入。
+  function wbNpcFallbackFor(gfx, mapId) {
+    var fb = window.WB_NPC_FALLBACK;
+    if (!fb || fb.enabled !== true || !fb.entries || !fb.entries.length) return null;
+    var maps = (fb.scope && fb.scope.internal_maps) || [];
+    if (maps.indexOf(num(mapId)) < 0) return null;
+    for (var i = 0; i < fb.entries.length; i++) {
+      var en = fb.entries[i];
+      if (!en || num(en.gfx) !== num(gfx) || num(en.internal_map_id) !== num(mapId)) continue;
+      if (!en.fallbackKey) continue;
+      // collision_guard：同圖已有人用這個 fallback 外觀就不替（寧可顯示缺素材，不撞臉）。
+      var ents = WB.entities || {};
+      var taken = false;
+      Object.keys(ents).forEach(function (k) {
+        var o = ents[k];
+        if (!o || o.kind !== 'npc' || num(o.id) === num(en.npc_id)) return;
+        var og = num(o.templateGfx || o.gfx);
+        if (og === num(en.fallbackKey) || WB_NPC_GFX_ALIAS[og] === String(en.fallbackKey)) taken = true;
+      });
+      if (taken) continue;
+      return en;
+    }
+    return null;
+  }
 
   function layoutWorld() {
     var world = $('wb-world');
@@ -986,6 +1062,15 @@
     if (e.kind === 'item') { sx += cam.ts * 0.7; sy += cam.ts * 0.7; }
     return { x: sx, y: sy };
   }
+  function tileToScreen(x, y) { return posOf({ x: x, y: y, kind: 'probe' }); }
+  function screenToTile(sx, sy) {
+    var m = WB.metrics || {}, cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts || 44 };
+    var ts = cam.ts || m.ts || 44;
+    return { x: Math.round((sx - (m.cx || 0)) / ts + cam.x), y: Math.round((sy - (m.cy || 0)) / ts + cam.y) };
+  }
+  WB.tileToScreen = tileToScreen;
+  WB.screenToTile = screenToTile;
+
   function entityLabel(e) {
     if (e.kind === 'npc') return e.displayName || e.name || '未知人物';
     if (e.kind === 'item') return e.name || '未知物品';
@@ -1005,6 +1090,8 @@
       reason: desc.reason || 'missing_asset',
       path: desc.path || null
     };
+    if (desc.fallbackId) rec.fallbackId = desc.fallbackId;
+    if (desc.fallbackSource) rec.fallbackSource = desc.fallbackSource;
     var key = [rec.kind, rec.name, rec.gfx, rec.path].join('|');
     for (var i = 0; i < WB.missingAssets.length; i++) { if (WB.missingAssets[i]._key === key) return; }
     rec._key = key;
@@ -1053,6 +1140,14 @@
       var key = alias || String(gfx);
       var sp = (typeof NPC_SPR !== 'undefined' && (alias || gfx > 0)) ? NPC_SPR[key] : null;
       if (sp) return { type: 'npc', gfx: gfx, key: key, alias: alias, name: entityLabel(e), short: 'gfx ' + gfx + (alias ? '→' + alias : '') };
+      // 缺圖時才查 pilot 白名單（外觀暂代；仍計入 missingAssets，不會冒充原圖）。
+      var fbEnt = wbNpcFallbackFor(gfx, WB.mapId);
+      var fbSpr = fbEnt ? ((typeof NPC_SPR !== 'undefined' && NPC_SPR[String(fbEnt.fallbackKey)]) || null) : null;
+      if (fbEnt && fbSpr) {
+        return { type: 'npc', gfx: gfx, key: String(fbEnt.fallbackKey), alias: alias, fallback: true,
+          fallbackId: fbEnt.fallbackId, fallbackSource: fbEnt.source || '', name: entityLabel(e),
+          short: 'fallback→' + fbEnt.fallbackKey + '（缺原圖）' };
+      }
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: '素材未提供' };
     }
     if (e.kind === 'player') {
@@ -1201,6 +1296,41 @@
 
   // ── Sprite animation runtime ─────────────────────────────────────────────
   function rtKey(id) { return String(id) === String(WB.self.id) ? '__self__' : String(id); }
+  // Record the gap since this entity's previous `move` and return the adopted step cadence
+  // (median of the last few gaps that look like steps). 0 = not known yet.
+  function noteMobStep(id) {
+    var key = String(id), now = Date.now();
+    var c = WB_MOB_STEP[key];
+    if (!c) { WB_MOB_STEP[key] = { at: now, gaps: [], stepMs: 0 }; return 0; }
+    var dt = now - c.at;
+    c.at = now;
+    if (dt >= WB_STEP_MIN_MS && dt <= WB_STEP_MAX_MS) {
+      c.gaps.push(dt);
+      if (c.gaps.length > WB_STEP_SAMPLES) c.gaps.shift();
+      var sorted = c.gaps.slice().sort(function (a, b) { return a - b; });
+      c.stepMs = sorted[sorted.length >> 1];
+    }
+    return c.stepMs;
+  }
+  function mobStepMs(id) {
+    var c = WB_MOB_STEP[String(id)];
+    return (c && c.stepMs) ? c.stepMs : 0;
+  }
+  // Fade a token in when it (re)appears: Whale's return-to-spawn is removeEntity followed by
+  // entity at the spawn tile, so without this the monster blinks back. Presentation only —
+  // the tile is Whale's and no respawn delay is invented here.
+  function markTokenEnter(el) {
+    if (!el) return;
+    el._wbEnterUntil = Date.now() + WB_TOK_ENTER_MS;
+    el.classList.remove('wb-tok-enter');
+    void el.offsetWidth;                     // restart the fade-in on a reused token
+    el.classList.add('wb-tok-enter');
+  }
+  function dropToken(el) {
+    var id = el.getAttribute('data-entity-id');
+    if (el.parentNode) el.parentNode.removeChild(el);
+    if (id) { delete WB_RT[id]; delete WB_MOB_STEP[id]; }
+  }
   function initTokenInner(el, desc) {
     if (desc.type === 'item') {
       el.innerHTML = '<span class="wb-spr"><img class="wb-body wb-item-icon" alt="" draggable="false"></span><span class="wb-name"></span><span class="wb-sub"></span>';
@@ -1221,9 +1351,33 @@
       el.style.setProperty('--wb-class-head', size[1]);
       el.style.setProperty('--wb-class-foot', size[2]);
     }
+    // Feedback B 統一原生像素密度：NPC 用實際圖面 naturalHeight*ts/24；角色以實際 canvas 高度換算 tiles
+    // （保留原 avatar 頭/腳透明比例 CLASS_BODY_METRICS），與背景 24 art-px/tile 同一密度。
+    if (desc.type === 'npc' && body) {
+      var applyNpcNat = function () { if (body.naturalHeight > 0) el.style.setProperty('--wb-npc-nat-h', String(body.naturalHeight)); };
+      body.addEventListener('load', applyNpcNat);
+      if (body.complete && body.naturalHeight > 0) applyNpcNat();
+    }
+    if (size && body) {
+      var applyClassScale = function () {
+        if (!body.naturalHeight) return;
+        var natTiles = body.naturalHeight / 24;
+        var k = natTiles / size[0];
+        el.style.setProperty('--wb-class-size', (size[0] * k).toFixed(4));
+        el.style.setProperty('--wb-class-head', (size[1] * k).toFixed(4));
+        el.style.setProperty('--wb-class-foot', (size[2] * k).toFixed(4));
+      };
+      body.addEventListener('load', applyClassScale);
+      if (body.complete && body.naturalHeight > 0) applyClassScale();
+    }
     // Remote tokens have their classes rebuilt on world updates below.
     el.classList.toggle('wb-class-sized', !!size);
     if (desc.type === 'missing') { recordMissing(e, desc); return rt; }
+    // fallback 只是外觀暂代：原圖仍缺，所以要留 missing 記錄（帶 fallbackId）。
+    if (desc.type === 'npc' && desc.fallback) {
+      recordMissing(e, { reason: 'missing_npc_sprite', path: 'assets/npc/' + desc.gfx + '/idle_0.png',
+        fallbackId: desc.fallbackId, fallbackSource: desc.fallbackSource });
+    }
     if (desc.type === 'item') {
       if (body) {
         if (!desc.iconUrl) {
@@ -1297,8 +1451,8 @@
     var meta = WB_MOB_META[rt.desc && rt.desc.dirKey];
     if (!meta || meta.pending) return;
     var ts = (WB.metrics && WB.metrics.ts) || 44;
-    // 所有怪物用同一原生素材密度：59px 原生高 = 1.5 格（人形 NPC／角色同一基準）。
-    var h = Math.max(1, Math.round(meta.h * (1.5 * ts / 59) * 10) / 10);
+    // Feedback B 原生素材密度：背景 art 24px/tile → 顯示高 = 原生像素高 * ts / 24。
+    var h = Math.max(1, Math.round(meta.h * (ts / 24) * 10) / 10);
     var foot = Math.round((meta.botFrac * h + 2) * 10) / 10;
     var pull = Math.max(0, Math.round(meta.topFrac * h) - 4);
     if (rt._mobH === h && rt._mobPull === pull) return;
@@ -1332,6 +1486,48 @@
     if (meta && meta.pending) return;
     applyMobMetrics(rt);
   }
+  // Animate the sprite layer only, keeping the token and its nameplate anchored to Whale's tile.
+  function animateMobSprite(id, keyframes, duration) {
+    var rt = WB_RT[rtKey(id)];
+    if (!rt || rt.desc.type !== 'mob' || !rt.body) return;
+    if (rt.spriteMotion) rt.spriteMotion.cancel();
+    var sprite = rt.body.parentElement;
+    if (!keyframes || WB_REDUCED_MOTION.matches || !sprite || !sprite.animate) return;
+    rt.spriteMotion = sprite.animate(keyframes, { duration: duration });
+    return rt.spriteMotion;
+  }
+  function presentMobStep(id, stepMs) {
+    var rt = WB_RT[rtKey(id)];
+    var walking = playAction(id, 'walk', { walkMs: stepMs ? stepMs + WB_STEP_GRACE_MS : 0 });
+    // Idle-only packs get a subtle lift over each confirmed step.
+    if (!walking && rt && rt.action === 'idle' && (!rt.strikeMotion || rt.strikeMotion.playState !== 'running')) {
+      animateMobSprite(id, [
+        { transform: 'translateY(0)', easing: 'ease-out' },
+        { transform: 'translateY(-2px)', easing: 'ease-in' },
+        { transform: 'translateY(0)' }
+      ], stepMs || 210);
+    }
+  }
+  function presentMobStrike(attacker, target) {
+    if (!target) { animateMobSprite(attacker.id); return; }
+    var origin = posOf(attacker), destination = posOf(target);
+    var dx = destination.x - origin.x, dy = destination.y - origin.y;
+    var length = Math.hypot(dx, dy);
+    if (!length) { animateMobSprite(attacker.id); return; }
+    var separation = Math.max(Math.abs(num(attacker.x) - num(target.x)), Math.abs(num(attacker.y) - num(target.y)));
+    // Close strikes lean forward; a distant strike recoils inside the same tile.
+    var travel = (separation > 1 ? -1 : 1) * Math.min(6, length * 0.16);
+    dx *= travel / length;
+    dy *= travel / length;
+    var rt = WB_RT[rtKey(attacker.id)];
+    if (!rt) return;
+    rt.strikeMotion = animateMobSprite(attacker.id, [
+      { transform: 'translate(0,0)', easing: 'ease-in' },
+      { transform: 'translate(' + (-dx * 0.3) + 'px,' + (-dy * 0.3) + 'px)', offset: 0.30, easing: 'ease-out' },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px)', offset: 0.53, easing: 'ease-out' },
+      { transform: 'translate(0,0)' }
+    ], 300);
+  }
   function startAnim(key, action, opts) {
     opts = opts || {};
     var rt = WB_RT[key];
@@ -1345,30 +1541,36 @@
       if (!f) return false;
     }
     if (!f.body || !f.body.length) return false;
+    // Monster walk window follows the cadence Whale reported for this entity (see noteMobStep);
+    // without a cadence the historical fixed window stays. Players never pass opts.walkMs.
+    var walkHold = opts.walkMs || 520;
+    var now = Date.now();
     // A running one-shot action (attack / skill / hurt) keeps its frames: Classic plays the action
     // sequence through, then returns to the walk layer if the player is still moving. A walk
     // request from a movement event must not cut the action mid-sequence.
     if (action === 'walk' && !opts.force && rt.running && !rt.loop && (rt.action === 'attack' || rt.action === 'skill' || rt.action === 'hurt')) {
-      rt.walkUntil = Date.now() + 520;
+      rt.walkUntil = now + walkHold;
       return true;
     }
-    // Continuous walking: same facing/walk sequence → just extend the walk window.
-    if (action === 'walk' && rt.action === 'walk' && rt.running && rt.frames && rt.frames[0] === f.body[0]) {
-      rt.walkUntil = Date.now() + 340;
+    // Keep the walk cycle's phase across a change of facing.
+    var continuingWalk = action === 'walk' && rt.action === 'walk' && rt.running;
+    if (continuingWalk && rt.frames && rt.frames[0] === f.body[0]) {
+      rt.walkUntil = now + (opts.walkMs || 340);
       return true;
     }
     rt.action = action;
     rt.frames = f.body;
     rt.sframes = f.shadow || null;
     rt.idx = -1;
-    rt.started = Date.now();
+    if (!continuingWalk) rt.started = now;
     rt.running = true;
     rt.fading = false;
     rt.fps = WB_ANIM_FPS[action] || 8;
     rt.loop = (action === 'idle' || action === 'walk');
     rt.holdLast = (action === 'death');
-    rt.walkUntil = (action === 'walk') ? Date.now() + 520 : 0;
-    applyFrame(rt, 0);
+    rt.walkUntil = (action === 'walk') ? now + walkHold : 0;
+    var firstFrame = continuingWalk ? Math.floor((now - rt.started) * rt.fps / 1000) % f.body.length : 0;
+    applyFrame(rt, firstFrame);
     return true;
   }
   function onDeathAnimDone(key, rt) {
@@ -1436,7 +1638,7 @@
   // instead of the 340ms inter-step hold.
   function trimSelfWalk(ms) {
     var rt = WB_RT['__self__'];
-    if (rt && rt.action === 'walk') rt.walkUntil = Math.min(rt.walkUntil || 0, Date.now() + ms);
+    if (rt && rt.walkUntil) rt.walkUntil = Math.min(rt.walkUntil, Date.now() + ms);
   }
   // [lineC] remote players keep their own facing state; re-render their idle
   // frames on a heading change without touching the local self facing.
@@ -1452,15 +1654,17 @@
     if (rt && rt.desc && rt.desc.type === 'mob' && rt.action === 'idle') startAnim(rk, 'idle', { force: true });
   }
   function applyScene() {
-    var img = $('wb-scene-img'), miss = $('wb-scene-missing');
+    var img = $('wb-scene-img'), miss = $('wb-scene-missing'), gap = $('wb-scene-gap');
     var mapId = num(WB.mapId);
     var sc = WB_SCENES[mapId];
-    WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null, loaded: false };
+    WB.scene = { mapId: mapId, key: sc ? sc.key : null, name: sc ? sc.name : null, bg: sc ? sc.bg : null,
+      art: sc && sc.art ? sc.art : null, clamp: sc ? (sc.cameraClamp || 'art_rect') : null, loaded: false };
     if (!img) return;
     if (!sc) {
       img.style.display = 'none';
       img.removeAttribute('src');
       if (img.parentElement) { img.parentElement.style.backgroundImage = 'none'; img.parentElement._wbBg = ''; }
+      if (gap) { gap.style.display = 'none'; gap.textContent = ''; }
       if (miss) { miss.style.display = 'block'; miss.textContent = '此區域尚未提供地圖。'; }
       return;
     }
@@ -1484,13 +1688,14 @@
     updateScenePan();
   }
   function sceneRectFor(a) {
-    var art = WB_SCENE_ART;
+    // 場景圖比例：有帶 art 的綁定（fallback 試點）用它自己的 pxPerTile/anchorPx，否則用 2005 基準。
+    var art = (WB.scene && WB.scene.art) || WB_SCENE_ART;
     var nat = (WB.scene && WB.scene.natural) || { w: 1920, h: 1080 };
     return {
-      x0: a.x - art.anchorPx.x / art.pxPerTile,
-      y0: a.y - art.anchorPx.y / art.pxPerTile,
-      w: nat.w / art.pxPerTile,
-      h: nat.h / art.pxPerTile
+      x0: a.x - num(art.anchorPx.x) / num(art.pxPerTile),
+      y0: a.y - num(art.anchorPx.y) / num(art.pxPerTile),
+      w: nat.w / num(art.pxPerTile),
+      h: nat.h / num(art.pxPerTile)
     };
   }
   function updateScenePan() {
@@ -1524,9 +1729,17 @@
     var sy0 = sr.y0 - (ih - sr.h) / 2;
     var minX = sx0 + cx / ts, maxX = (sx0 + iw) - (W - cx) / ts;
     var minY = sy0 + cy / ts, maxY = (sy0 + ih) - (H - cy) / ts;
+    // 版本化映射的 cameraClamp：fallback 試點只覆蓋部分地圖，鏡頭夾在 Whale 權威 bounds
+    // （map_bounds）而不是那張圖，否則玩家一走就出不了圖面；2005 基準維持原本的 art_rect。
+    var scNow = WB_SCENES[num(WB.mapId)];
+    var cb = (scNow && scNow.cameraClamp === 'map_bounds' && scNow.bounds) ? scNow.bounds : null;
+    if (cb) {
+      minX = num(cb.x0) + cx / ts; maxX = num(cb.x1) + 1 - (W - cx) / ts;
+      minY = num(cb.y0) + cy / ts; maxY = num(cb.y1) + 1 - (H - cy) / ts;
+    }
     var camX, camY;
-    if (minX > maxX) camX = sx0 + iw / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
-    if (minY > maxY) camY = sy0 + ih / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
+    if (minX > maxX) camX = cb ? (num(cb.x0) + num(cb.x1) + 1) / 2 : sx0 + iw / 2; else camX = Math.max(minX, Math.min(maxX, num(WB.self.x)));
+    if (minY > maxY) camY = cb ? (num(cb.y0) + num(cb.y1) + 1) / 2 : sy0 + ih / 2; else camY = Math.max(minY, Math.min(maxY, num(WB.self.y)));
     WB.cam = { x: camX, y: camY, ts: ts };
     WB.cameraClamp = { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
     WB.sceneImage = { x0: sx0, x1: sx0 + iw, y0: sy0, y1: sy0 + ih, w: iw, h: ih, cssW: drawW, cssH: drawH, cover: cover, copies: 1 };
@@ -1543,6 +1756,19 @@
     img.style.width = drawW.toFixed(2) + 'px';
     img.style.height = drawH.toFixed(2) + 'px';
     img.style.transform = 'translate(' + imgLeft.toFixed(2) + 'px,' + imgTop.toFixed(2) + 'px)';
+    // 走出場景圖覆蓋範圍就明說沒圖（僅 fallback 試點地圖；2005 行為不變）。
+    var gapEl = $('wb-scene-gap');
+    if (gapEl) {
+      if (cb) {
+        var outside = !(num(WB.self.x) >= sr.x0 && num(WB.self.x) <= sr.x0 + sr.w - 1 &&
+                        num(WB.self.y) >= sr.y0 && num(WB.self.y) <= sr.y0 + sr.h - 1);
+        gapEl.style.display = outside ? 'block' : 'none';
+        gapEl.textContent = outside ? '此處沒有場景圖（本圖僅部分覆蓋，約 ' + (scNow.coverage ? scNow.coverage.percent : 0) + '%）。' : '';
+      } else {
+        gapEl.style.display = 'none';
+        gapEl.textContent = '';
+      }
+    }
     renderMinimap();
   }
 
@@ -1838,6 +2064,7 @@
         host.appendChild(el);
         initTokenInner(el, desc);
         initRt(k, el, desc, e);
+        markTokenEnter(el);
       } else if (!rt || !rt.desc || rt.desc.type !== desc.type || rt.desc.name !== desc.name || rt.desc.gfx !== desc.gfx || rt.desc.key !== desc.key) {
         if (rt) delete WB_RT[k];
         el.innerHTML = '';
@@ -1854,10 +2081,28 @@
         else cls += ' wb-dead';
       }
       if (WB.targetUid != null && String(WB.targetUid) === k) cls += ' wb-target';
+      if (el._wbEnterUntil && el._wbEnterUntil > Date.now()) cls += ' wb-tok-enter';
       el.className = cls;
+      // The entity came back while its token was fading out (return-to-spawn): keep the same
+      // token and fade it back in instead of recreating it.
+      if (el._wbLeave) { clearTimeout(el._wbLeave); el._wbLeave = 0; markTokenEnter(el); }
       var p = posOf(e);
+      // Monster tokens cross one tile at the cadence Whale reported for this entity, so the
+      // sprite arrives just as the next `move` is due; every update still re-targets Whale's
+      // authoritative tile. A jump of more than one tile is a teleport / return to spawn, not a
+      // step, so it must not slide across the map.
+      if (kind === 'npc' && e.isMonster) {
+        var stepMs = mobStepMs(k);
+        if (stepMs && el._wbStepMs !== stepMs) { el._wbStepMs = stepMs; el.style.setProperty('--wb-mob-step', stepMs + 'ms'); }
+      }
+      var tilePx = (WB.cam && WB.cam.ts) || (WB.metrics && WB.metrics.ts) || 44;
+      // Chebyshev distance: a diagonal step is one tile (1,1), not √2 tiles.
+      var jumped = el._wbPos && (Math.abs(p.x - el._wbPos.x) > tilePx * 1.01 || Math.abs(p.y - el._wbPos.y) > tilePx * 1.01);
+      if (jumped) el.style.transitionDuration = '0ms';
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
+      if (jumped) { void el.offsetWidth; el.style.transitionDuration = ''; }
+      el._wbPos = { x: p.x, y: p.y };
       el.style.zIndex = String(4000 + (e.kind === 'item' ? 5000 : Math.round((num(e.y) - num(WB.self.y)) * 10)));
       el.setAttribute('data-asset', desc.type);
       if (desc.type === 'missing') el.setAttribute('data-missing', '1'); else el.removeAttribute('data-missing');
@@ -1866,6 +2111,7 @@
       if (nameEl) nameEl.textContent = entityLabel(e);
       var sub = '';
       if (desc.type === 'missing') sub = desc.short || '素材未提供';
+      else if (desc.type === 'npc' && desc.fallback) sub = desc.short || ('fallback→' + desc.key + '（缺原圖）');
       else if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
       else if (e.kind === 'item') sub = '×' + num(e.count);
       else if (e.kind === 'player') sub = '玩家';
@@ -1884,8 +2130,14 @@
       if (!seen[id]) {
         var rt = WB_RT[id];
         if (rt && rt.action === 'death' && (rt.running || rt.fading)) return; // let death frames finish
-        el.remove();
-        if (rt) delete WB_RT[id];
+        if (el._wbLeave) return;                                             // already fading out
+        if (!WB.inWorld) { dropToken(el); return; }
+        // Whale dropped the entity (V1: npcTeleportHome → removeEntity, then entity at the spawn
+        // tile ~200 ms later). Fade the token out instead of deleting it so the respawn reads as
+        // a transition rather than a flash; the timer drops it if the entity stays gone.
+        el.classList.add('wb-tok-leave');
+        el._wbLeave = setTimeout(function () { el._wbLeave = 0; dropToken(el); }, WB_TOK_LEAVE_MS);
+        return;
       }
     });
     if (!WB_PORTRAIT_DRAWN) {
@@ -2376,23 +2628,38 @@
   function onWorldClick(ev) {
     if (!WB.inWorld) return;
     if (ev.target.closest && ev.target.closest('#wb-dialog')) return;
+    var world = $('wb-world');
+    var rect = world.getBoundingClientRect();
+    var m = WB.metrics;
+    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var tok = ev.target.closest ? ev.target.closest('.wb-tok') : null;
     if (tok) {
       if (tok.getAttribute('data-self')) return;
       var id = tok.getAttribute('data-entity-id');
       var e = WB.entities[String(id)];
       if (!e) return;
-      if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
-      if (e.kind === 'npc') {
-        if (e.isMonster) { selectTarget(num(e.id)); }
-        else { doInteractNpc(num(e.id)); }
+      // Feedback B：token 畫布有透明留白，原本整個長方形都攔截點擊，會讓附近地面很難點。
+      // 只在可見名牌或腳底附近約 1.5 格寬、2.2 格高的範圍攔截；透明外圍交給地面點擊。
+      var feetX = m.cx + (num(e.x) - cam.x) * cam.ts;
+      var feetY = m.cy + (num(e.y) - cam.y) * cam.ts;
+      var ldx = ev.clientX - rect.left - feetX;
+      var ldy = ev.clientY - rect.top - feetY;
+      // 名牌通常 pointer-events:none（事件落在底層 token/canvas），所以用幾何 rect 判定，避免高怪/玩家
+      // 名牌中心被誤判成地面點擊。
+      var labelEl = tok.querySelector ? tok.querySelector('.wb-name,.wb-tag,.wb-sub,.wb-missing-asset') : null;
+      var labelRect = labelEl ? labelEl.getBoundingClientRect() : null;
+      var labelHit = !!labelRect && ev.clientX >= labelRect.left && ev.clientX <= labelRect.right && ev.clientY >= labelRect.top && ev.clientY <= labelRect.bottom;
+      var tightHit = labelHit || (Math.abs(ldx) <= cam.ts * 0.75 && ldy >= -cam.ts * 2.2 && ldy <= cam.ts * 0.35);
+      if (!tightHit) { tok = null; }
+      else {
+        if (e.kind === 'item') { doPickUpDrop(num(e.id)); return; }
+        if (e.kind === 'npc') {
+          if (e.isMonster) { selectTarget(num(e.id)); }
+          else { doInteractNpc(num(e.id)); }
+        }
+        return;
       }
-      return;
     }
-    var world = $('wb-world');
-    var rect = world.getBoundingClientRect();
-    var m = WB.metrics;
-    var cam = WB.cam || { x: num(WB.self.x), y: num(WB.self.y), ts: m.ts };
     var dx = ev.clientX - rect.left - m.cx;
     var dy = ev.clientY - rect.top - m.cy;
     // 滑鼠/觸控共用：螢幕點 → 世界格（以鏡頭 cam 換算，邊界夾緊時仍對應指標下的格）。
@@ -2435,10 +2702,10 @@
     }
     return pts;
   }
-  // 點擊後立即顯示走路位移：用同一條已以 Whale 通行位元驗證的路徑、每格 200ms（貼近 bridge
-  // C_MOVE 210ms 節奏）推進本地預測；真正封包仍由 movePathStep → whale-bridge → Whale 發送，
-  // 任何一步被 Whale 拒絕（rejected）或校正時立刻停預測並貼回權威座標；RPC 完成時一律採用
-  // res.character 最終權威座標。此為即時回饋，不替代 Whale 權威結果。
+  // 點擊後立即顯示走路位移：用同一條已以 Whale 通行位元驗證的路徑、每格 250ms（對齊 bridge
+  // C_MOVE 210ms pacing + collect 的實際節奏，以及 4 幀 @8fps=500ms 走 2 格的步態）推進本地預測；
+  // 真正封包仍由 movePathStep → whale-bridge → Whale 發送，任何一步被 Whale 拒絕（rejected）或
+  // 校正時立刻停預測並貼回權威座標；RPC 完成時一律採用 res.character 最終權威座標。此為即時回饋，不替代 Whale 權威結果。
   function stopMovePrediction() {
     var p = WB_PREDICTION;
     if (!p) return;
@@ -2468,7 +2735,7 @@
         }
         updateScenePan(); renderHud(); renderWorld();
       }
-      if (pred.i < pred.pts.length) pred.timer = setTimeout(stepPrediction, 200);
+      if (pred.i < pred.pts.length) pred.timer = setTimeout(stepPrediction, 250);
       else { pred.finished = true; pred.timer = null; }
     }
     // 第一個預測步 30ms 內開始，消除 400ms+ 公網 RTT 造成的「點了不動」感。
@@ -2501,7 +2768,7 @@
       WB.self.heading = startH;
       var srt = WB_RT['__self__'];
       if (srt) {
-        startAnim('__self__', 'walk', { force: true });
+        startAnim('__self__', 'walk');
         if (srt.action === 'walk') srt.walkUntil = Math.max(srt.walkUntil || 0, Date.now() + 900);
       }
     }
@@ -2840,6 +3107,9 @@
           if (d.heading != null) WB.self.heading = d.heading;
           if (existed && d.heading != null && prevHeading !== d.heading) refreshSelfFacing();
           updateScenePan();
+          // self entity after a GM teleport / server correction: the coordinate label is part of
+          // the normal HUD (renderHud), which this branch used to skip (V1: HUD stayed stale).
+          if (WB.inWorld) renderHud();
         } else if (existed && WB.inWorld && d.heading != null && num(prevEntHeading) !== num(d.heading) && WB.entities[k].kind === 'player') {
           // [lineC] remote player re-sent with a new heading → re-face idle frames
           refreshRemoteFacing(d.id);
@@ -2859,13 +3129,21 @@
       }
       case 'move': {
         var e = WB.entities[String(d.id)];
+        var step = e && Math.max(Math.abs(num(d.x) - num(e.x)), Math.abs(num(d.y) - num(e.y))) === 1;
         if (e) { e.x = d.x; e.y = d.y; e.heading = d.heading; }
         var isSelfMove = String(d.id) === String(WB.self.id);
         if (isSelfMove) {
           WB.self.x = d.x; WB.self.y = d.y; WB.self.heading = d.heading;
           if (WB.inWorld) { renderHud(); playAction(WB.self.id, 'walk'); updateScenePan(); }
         } else if (e && WB.inWorld) {
-          playAction(d.id, 'walk');
+          if (e.kind === 'npc' && e.isMonster) {
+            // One Whale `move` = one grid step; its gap to the previous step is this monster's
+            // cadence (walks the token across the tile, and the walk window when its pack has
+            // walk frames). Nothing is predicted: the target is always Whale's new tile.
+            if (step) presentMobStep(d.id, noteMobStep(d.id));
+          } else {
+            playAction(d.id, 'walk');
+          }
         }
         if (WB.inWorld) renderWorld();
         break;
@@ -2918,17 +3196,25 @@
         var isSkillAtk = num(d.actionId) === 18;
         // [lineC] Whale S_Attack carries the attacker's facing heading: apply it to
         // a remote player entity so its attack frames use the right direction.
-        if (d.heading != null && atk !== String(WB.self.id)) {
-          var atkEnt = WB.entities[atk];
-          if (atkEnt && (atkEnt.kind === 'player' || (atkEnt.kind === 'npc' && atkEnt.isMonster))) atkEnt.heading = d.heading;
+        var atkEnt = WB.entities[atk];
+        var mobAttack = atkEnt && atkEnt.kind === 'npc' && atkEnt.isMonster;
+        if (d.heading != null && atk !== String(WB.self.id) && atkEnt && (atkEnt.kind === 'player' || mobAttack)) {
+          atkEnt.heading = d.heading;
         }
+        if (mobAttack) animateMobSprite(d.attackerId);
         playAction(d.attackerId, isSkillAtk ? 'skill' : 'attack');
+        animateMobSprite(d.targetId);
         playAction(d.targetId, 'hurt');
         if (isSkillAtk) {
           var castNm = (WB._castingSkill && Date.now() - WB._castingSkill.at < 2500) ? WB._castingSkill.name : '';
           if (castNm) spawnSkillFx(castNm, d.attackerId, d.targetId);
         }
-        pulse(d.attackerId, 'wb-lunge', 320);
+        if (mobAttack && !isSkillAtk) {
+          var target = tgt === String(WB.self.id) ? WB.self : WB.entities[tgt];
+          presentMobStrike(atkEnt, target);
+        } else {
+          pulse(d.attackerId, 'wb-lunge', 320);
+        }
         pulse(d.targetId, 'wb-hit', 360);
         var tp = tokenPos(d.targetId);
         floatText(tp.x, tp.y - 12, '-' + num(d.damage), 'wb-dmg');
@@ -2971,6 +3257,7 @@
         if (num(d.action) === 8) {
           if (ae) { ae.status = 8; }
           if (String(d.id) === String(WB.self.id) && WB.self) WB.self._dead = true;
+          animateMobSprite(d.id);
           playAction(d.id, 'death', { force: true });
           pulse(d.id, 'wb-hit', 500);
           if (WB.inWorld) { renderWorld(); renderTargetBar(); }
@@ -3132,7 +3419,19 @@
     // Stop local world-channel idle chatter (single-player simulation).
     try { if (typeof _wcIdleTimer !== 'undefined' && _wcIdleTimer) { clearInterval(_wcIdleTimer); _wcIdleTimer = null; } } catch (e) {}
     // Creation UI: name input & Whale class stat tables when panel opens.
-    window.addEventListener('resize', function () { if (WB.inWorld) layoutWorld(); });
+    function syncWbViewportHeight() {
+      try {
+        var vv = window.visualViewport;
+        var h = vv && vv.height ? vv.height : window.innerHeight;
+        if (h > 0) document.documentElement.style.setProperty('--wb-vvh', Math.round(h) + 'px');
+      } catch (e) {}
+    }
+    window.addEventListener('resize', function () { syncWbViewportHeight(); if (WB.inWorld) layoutWorld(); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncWbViewportHeight);
+      window.visualViewport.addEventListener('scroll', syncWbViewportHeight);
+    }
+    syncWbViewportHeight();
   }
 
   function init() {

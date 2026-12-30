@@ -257,14 +257,15 @@
       cv.style.display = 'none';
       cv.style.pointerEvents = 'none';
       cv.style.willChange = 'transform';
-      // 與 .wb-tok 相同的滑動節奏，讓地形與 token 一起移動（走路時不會一個跳一個滑）。
-      cv.style.transition = 'transform .21s linear';
+      // 逐幀由 camera 連續位置換算位移（Pipi subPixelTerrain 同法：整數像素繪製、小數位移交給合成器），
+      // 不再用 CSS transition 追趕，避免與 token 的節奏不同步。
+      cv.style.transition = 'none';
       scene.appendChild(cv);
     }
     return cv;
   }
 
-  function paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr) {
+  function paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr, cx, cy) {
     var cfg = st.cfg, b = renderBoundsOf(cfg);
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
     var cssW = W + 2 * Mpx, cssH = H + 2 * Mpx;
@@ -282,7 +283,8 @@
     ctx.fillStyle = '#0b1118';
     ctx.fillRect(0, 0, cssW, cssH);
 
-    var centerX = Mpx + W / 2, centerY = Mpx + H / 2;
+    // 世界座標中心與 js/38 的 posOf 相同（m.cx/m.cy），地形與 token 才不會整體偏移。
+    var centerX = Mpx + (cx != null ? num(cx) : W / 2), centerY = Mpx + (cy != null ? num(cy) : H / 2);
     // 畫布（含預留邊）在格網空間的範圍：|u+v| <= P、|v-u| <= Q
     var P = cssW / (2 * ts), Q = cssH / ts;
     var camPxX = (camCol + camRow) * ts;
@@ -366,7 +368,8 @@
     st.cellsDrawn = cells;
     st.missingAtlasDraws = missingAtlas;
     st.lastPaintMs = ((window.performance && performance.now) ? performance.now() : Date.now()) - t0;
-    st.paint = { camPxX: camPxX, camPxY: camPxY, ts: ts, Mpx: Mpx, dpr: dpr, W: W, H: H };
+    st.paint = { camPxX: camPxX, camPxY: camPxY, ts: ts, Mpx: Mpx, dpr: dpr, W: W, H: H,
+      cx: (cx != null ? num(cx) : W / 2), cy: (cy != null ? num(cy) : H / 2) };
     return true;
   }
 
@@ -380,7 +383,11 @@
     var ts = num(m.ts) || 44;
     var cfg = st.cfg, b = cfg.bounds, rb = renderBoundsOf(cfg);
     var self = WB.self || {};
-    var sx = num(self.x), sy = num(self.y);
+    var selfX = num(self.x), selfY = num(self.y);
+    // 連續鏡頭目標（Pipi walk-smooth：camera 跟 continuous logical position，而不是逐格 tile）。
+    var view = WB.view;
+    var sx = (view && view.ready && view.camX != null) ? num(view.camX) : selfX;
+    var sy = (view && view.ready && view.camY != null) ? num(view.camY) : selfY;
     if (!st.solid) st.solid = largestSolidRect(cfg.blocks, cfg.blockCells, rb);
     var solid = st.solid;
 
@@ -453,18 +460,21 @@
       return true;
     }
 
-    // 需要重畫：第一次 / 尺寸或比例變 / 鏡頭偏離已畫範圍 / 有問題要標
+    // 需要重畫：第一次 / 尺寸或比例變 / 中心變 / 鏡頭偏離已畫範圍。
+    // 重畫以整數 tile 為中心（paintRegion 的格網迴圈需要整數），其餘小數位移每幀交給 translate。
+    var cx = (m.cx != null) ? num(m.cx) : W / 2;
+    var cy = (m.cy != null) ? num(m.cy) : H / 2;
     var need = !st.paint || st.paint.ts !== ts || st.paint.W !== W || st.paint.H !== H ||
-      Math.abs(camPxX - st.paint.camPxX) > Mpx || Math.abs(camPxY - st.paint.camPxY) > Mpx;
+      st.paint.cx !== cx || st.paint.cy !== cy ||
+      Math.abs(camPxX - st.paint.camPxX) > Mpx * 0.75 || Math.abs(camPxY - st.paint.camPxY) > Mpx * 0.75;
     if (need) {
       var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-      paintRegion(st, cv, camCol, camRow, ts, W, H, Mpx, dpr);
-      cv.style.transform = 'translate(0px,0px)';
-    } else {
-      // 已畫好的地形依鏡頭位移滑動（≤ 2 格，仍在預留範圍內）
-      var dx = st.paint.camPxX - camPxX, dy = st.paint.camPxY - camPxY;
-      cv.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      paintRegion(st, cv, Math.round(camCol), Math.round(camRow), ts, W, H, Mpx, dpr, cx, cy);
     }
+    // 已畫好的地形依鏡頭連續位移做小數平移（無 CSS transition；每幀同一個 transform 不重寫）。
+    var dx = st.paint.camPxX - camPxX, dy = st.paint.camPxY - camPxY;
+    var tf = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)';
+    if (cv._wbTf !== tf) { cv._wbTf = tf; cv.style.transform = tf; }
     WB.terrain.canvas = true;
     WB.terrain.sprites = st.spriteDraws;
     WB.terrain.cells = st.cellsDrawn;
@@ -475,8 +485,8 @@
 
     // 玩家走出有 block 的範圍時明說沒地形（不偽造）
     if (gap) {
-      var outside = !(sx >= rb.x0 && sx <= rb.x1 && sy >= rb.y0 && sy <= rb.y1) ||
-        !blockAt(st, sx, sy);
+      var outside = !(selfX >= rb.x0 && selfX <= rb.x1 && selfY >= rb.y0 && selfY <= rb.y1) ||
+        !blockAt(st, selfX, selfY);
       gap.style.display = (outside || st.problems.length) ? 'block' : 'none';
       gap.textContent = outside
         ? ('此處沒有皮皮地形（block 覆蓋 ' + WB.iso.coverage.percent + '%）')
@@ -499,7 +509,7 @@
   // 不是皮皮地形圖時清掉殘留（回 2005 / fallback / 未提供地圖）
   function release() {
     var cv = document.getElementById('wb-terrain-canvas');
-    if (cv) { cv.style.display = 'none'; cv.style.transform = 'translate(0px,0px)'; }
+    if (cv) { cv.style.display = 'none'; cv.style.transform = 'translate(0px,0px)'; cv._wbTf = ''; }
     var WB = window.__whaleMode;
     if (WB) { WB.iso = null; WB.terrain = null; }
   }

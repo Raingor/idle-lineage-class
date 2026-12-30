@@ -124,6 +124,34 @@
         #login-update-notes b { color: #f7df91; font-weight: 700; }
       }
     </style>
+    <style>
+      /* 登入說明：內容區可獨立捲動，標題／標語／底部備註不隨內容捲動 */
+      #login-title-layer { display: flex; flex-direction: column; min-height: 0; }
+      #login-title-layer h1,
+      #login-tagline,
+      #login-testnote { flex: 0 0 auto; }
+      #login-update-notes {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #b08a4a rgba(20, 14, 8, .55);
+      }
+      #login-update-notes > li { flex: 0 0 auto; }
+      #login-update-notes::-webkit-scrollbar { width: 5px; }
+      #login-update-notes::-webkit-scrollbar-thumb { background: #b08a4a; border-radius: 3px; }
+      #login-update-notes::-webkit-scrollbar-track { background: rgba(20, 14, 8, .45); }
+      @media (max-width: 600px) and (orientation: portrait) {
+        #login-title-layer {
+          height: 93.84cqw;             /* 金框內底線 120.84cqw − 標題起點 27cqw */
+          bottom: auto;
+          overflow: hidden;
+        }
+      }
+    </style>
 </head>
 <body class="h-screen w-screen overflow-hidden">
 

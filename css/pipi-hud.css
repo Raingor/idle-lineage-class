@@ -2103,6 +2103,23 @@ body.wb-mode.pipi-hud #mobile-vitals .pipi-mv-name { display: none; }
         border-radius: 4px;
         box-shadow: 0 8px 26px rgba(0, 0, 0, .75) !important;
     }
+
+    /* 橫屏收合：左下角只留狀態列（上方空黑面板收掉），地圖延伸到畫面底部 */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-world { bottom: 0 !important; }
+    /* 橫屏 dock 高度固定 188px（--wb-dock-h 會被手機樣式表的 !important 蓋成 140px 左右，故寫實值） */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-scene-gap { bottom: 202px; }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-dialog { top: calc((100% - 188px) / 2); }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-scene-missing { top: calc((100% - 188px) * 0.44); }
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #col-left {
+        height: 42px !important;
+        background: transparent !important;
+        border-top: 0 !important;
+    }
+    /* 第 1 列（空）壓成 0；row-gap 需 !important 蓋過 wb-classic-restore.css 的 gap:5px !important */
+    body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-classic-status {
+        row-gap: 0 !important;
+        padding: 2px 5px 4px 5px !important;
+    }
 }
 
 /* ══════════════════════════════════════════════════════════════════════

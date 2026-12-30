@@ -796,7 +796,7 @@ body.wb-mode #main-menu.wb-entry {
     max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 body.wb-mode #main-menu.wb-entry #wb-login-card {
-    padding: 8px 12px;
+    padding: 27px 18px 30px;
     line-height: 1.2;
 }
 body.wb-mode #wb-login-card h2 {

@@ -506,37 +506,62 @@ body.wb-mode.pipi-hud #game-screen:has(#wb-world) #wb-minimap-head .wb-minimap-t
 }
 
 /* ── 5. 登入畫面左側公告欄：原創金雕公告板背景（login-redesign/notice-frame.png） ──
-   原創 AI 生成素材（1122×1402，與 login-frame.png 同批風格；外圍黑底去背成透明），
-   深咖底 #180700 墊在生成圖下，透明邊角不露 310.png 原版左框。
-   面板尺寸覆蓋 310.png 原左金框（4:3 舞台座標 x 2.5%–35.2%、y 8.1%–63.5%）：
-     桌機 left 1.5% / top 7.1% / width 35.0% / bottom 35.5%
-     矮橫 landscape（舞台 100cqw 寬、底圖 75cqw 高）left 1.5% / top 4.8cqw / 35.0% / 高 44.3cqw
-     直向 portrait（底圖放大 265%，金框 x 6.6–93.2cqw、y art-y+16.2–126.3cqw）
-       left 5.2% / top art-y+14.3cqw / width 89.4% / 高 113.6cqw（底 art-y+127.9cqw，不壓選單）
-   內距避開金雕邊框、紅寶石頂飾與底部花飾；文字仍為既有 DOM，僅在 body.wb-mode（/play/）生效。 */
+   原創 AI 生成素材（1122×1402，與 login-frame.png 同批風格；外圍黑底去背成透明）。
+   背景改由獨立層 #wb-notice-frame 呈現（z-index 2，位於文字層之下）：不再墊 #180700 底色，
+   PNG 透明邊角直接露出 310.png 原背景，外圍只保留金色雕框（深咖面板僅存在金框內側）。
+   不透明範圍需完全蓋住 310.png 原左金框（金框外輪廓 x 2.5%–35.2%、y 8.1%–63.5%；半透明邊不可露舊金框）：
+     桌機／矮橫 landscape（舞台 100cqw 寬、底圖 100cqw×75cqw）框 x 1.4%–36.4%、y 4.5–49.1cqw
+     直向 portrait（底圖放大 265%，舊金框 x 6.6–93.2cqw、y art-y+16.2–126.3cqw）
+       框 left 4.6% / top art-y+13.1cqw / width 91.0% / 高 115.4cqw
+       （框底 art-y+128.5cqw，但不透明底緣僅到 art-y+127.2cqw，仍在選單 art-y+128cqw 之上）
+   文字層 #login-title-layer 尺寸另維持原內距避開金雕邊框、紅寶石頂飾與底部花飾；
+   （桌機 4:3 舞台 #login-art-stage 無 container-type，cqw 會落到視窗寬，故以舞台百分比換算：
+     top 4.5cqw＝6.0%、height 44.6cqw＝59.4667%；矮橫／直向舞台才有 container-type，直接用 cqw）
+   僅在 body.wb-mode（/play/）生效。 */
+body.wb-mode #wb-notice-frame {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: 1.4%;
+    top: 6.0%;
+    width: 35.0%;
+    height: 59.4667%;
+    background: transparent url("login-redesign/notice-frame.png") center / 100% 100% no-repeat;
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .5));
+    pointer-events: none;
+}
+body:not(.wb-mode) #wb-notice-frame { display: none; }
 body.wb-mode #login-title-layer {
     box-sizing: border-box !important;
-    left: 1.5% !important;
-    top: 7.1% !important;
-    bottom: 35.5% !important;
+    left: 1.4% !important;
+    top: 6.0% !important;
+    bottom: auto !important;
     width: 35.0% !important;
+    height: 59.4667% !important;
     padding: 3.9% 3.0% 4.1% 3.0% !important;
-    background: #180700 url("login-redesign/notice-frame.png") center / 100% 100% no-repeat !important;
+    background: transparent !important;
     border: 0 !important;
     border-radius: 0 !important;
-    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .5));
+    filter: none !important;
 }
 @media (max-height: 480px) and (orientation: landscape) {
+    body.wb-mode #wb-notice-frame {
+        top: 4.5cqw;
+        height: 44.6cqw;
+    }
     body.wb-mode #login-title-layer {
-        left: 1.5% !important;
-        top: 4.8cqw !important;
-        bottom: auto !important;
-        width: 35.0% !important;
-        height: 44.3cqw !important;
+        top: 4.5cqw !important;
+        height: 44.6cqw !important;
         padding: 4.0cqw 3.0cqw 4.2cqw 3.0cqw !important;
     }
 }
 @media (max-width: 600px) and (orientation: portrait) {
+    body.wb-mode #wb-notice-frame {
+        left: 4.6%;
+        top: calc(var(--art-y) + 13.1cqw);
+        width: 91.0%;
+        height: 115.4cqw;
+    }
     body.wb-mode #login-title-layer {
         left: 5.2% !important;
         top: calc(var(--art-y) + 14.3cqw) !important;

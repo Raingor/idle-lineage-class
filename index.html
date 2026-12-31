@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="css/pipi-first-fixes.css?v=1">
     <link rel="stylesheet" href="css/pipi-hud.css?v=4">
     <!-- 👑 金雕按鈕／彈窗（原創 imagegen 素材；僅 body.wb-mode，載入順序最後） -->
-    <link rel="stylesheet" href="css/wb-ornate-ui.css?v=2">
+    <link rel="stylesheet" href="css/wb-ornate-ui.css?v=3">
     <!-- 📌 登入畫面：版本號貼齊金框底部（只改垂直錨定，水平位置沿用原設定不動）。
          金框實測（310.png 像素掃描）：上 8.75%、內框底線 60.8%（底部花紋到 62.9%）；
          #login-meta-layer 原 left:5.8% / width:25.4%（桌機）不變。 -->
@@ -165,6 +165,7 @@
       <div id="login-art-stage">
         <img id="login-bg-image" fetchpriority="high" src="public/assets/login/310.png" alt="登入畫面背景">
         <img id="login-anim-image" src="public/assets/login/273.png" alt="登入畫面動畫">
+        <div id="wb-notice-frame" aria-hidden="true"></div>
         <div id="login-title-layer" class="text-center">
             <h1 class="text-4xl font-bold text-yellow-400 mb-2">放置天堂</h1>
             <p id="login-tagline">Whale 權威聯機 · Pipi 說話之島原版重現</p>

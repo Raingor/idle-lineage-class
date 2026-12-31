@@ -21,11 +21,14 @@ Pipi / Lineage original game assets, and they must not be represented as origina
   `imagegen`, same gold-filigree / ruby-crest / dark espresso style; session
   `01a2c907-2897-7f52-bfcb-1e4937d914de`, raw output
   `~/.codex/generated_images/01a2c907-2897-7f52-bfcb-1e4937d914de/exec-2f6223f6-1de8-49d6-8c08-3e1f7455b562.png`).
-  Used as the background of the login screen's left announcement panel (`#login-title-layer`,
-  desktop / portrait / short-landscape rules in `css/wb-ornate-ui.css` §5, scoped to
-  `body.wb-mode`). Outer black surround keyed to alpha=0 (6.67% of pixels, flood-fill from the
-  border, threshold max RGB ≤ 40, leaked interior 0); an opaque `#180700` backdrop under the
-  image hides the original `310.png` left gold frame across the whole panel box. RGB original kept
+  Drawn by a dedicated transparent layer `#wb-notice-frame` (`index.html`, desktop / portrait /
+  short-landscape rules in `css/wb-ornate-ui.css` §5, scoped to `body.wb-mode`, z-index 2 under
+  the text layer `#login-title-layer`). Outer black surround keyed to alpha=0 (6.67% of pixels,
+  flood-fill from the border, threshold max RGB ≤ 40, leaked interior 0); there is no backdrop
+  colour behind the image, so the transparent margins reveal the `310.png` artwork and only the
+  gold frame silhouette remains. The layer box is sized per breakpoint so every opaque notice
+  pixel still covers the original `310.png` left gold frame (old-gold peek check in
+  `qa/pipi-login-map-evidence/login-left-panel/verify-left-panel.mjs`). RGB original kept
   out of the repo at `qa/pipi-login-map-evidence/login-left-panel/originals/notice-frame-original-rgb.png`;
   keying script `qa/pipi-login-map-evidence/login-left-panel/key-notice-frame.py`; full prompt
   `qa/pipi-login-map-evidence/login-left-panel/notice-prompt.txt`.

@@ -655,7 +655,9 @@
         if (x1 >= x0) box = { x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1 };
       } catch (e) { box = null; }
     }
-    im._wbFrontSrc = key; im._wbFrontBox = box;
+    // 只在圖片真正解碼後才快取：公開站（較慢網路）角色幀剛切換時 naturalWidth=0，
+    // 若把 null 依 src 快取，之後同 src 載入完成仍永遠回傳 null（遮擋框退化成整張 CSS 框）。
+    if (nw > 0 && nh > 0) { im._wbFrontSrc = key; im._wbFrontBox = box; }
     return box;
   }
   // 屋頂透視門檻：前景遮擋物實際蓋住角色不透明像素的比例 ≥60% 視為「人在建築/屋頂下」，
@@ -758,6 +760,9 @@
     var camPx = wb.iso.camPx || { x: 0, y: 0 };
     var ts = num(wb.iso.ts) || 44, scale = ts / SPRITE_PX;
     var mcx = num(m.cx), mcy = num(m.cy);
+    var blocks = st.paintBlocks, atlases = st.atlases;
+    var loadedAtl = 0;
+    for (var aci = 0; aci < atlases.length; aci++) { var ati = atlases[aci]; if (ati && ati.complete && ati.naturalWidth) loadedAtl++; }
     var actors = [], sigParts = [];
     for (var ti = 0; ti < toks.length; ti++) {
       var el = toks[ti];
@@ -787,11 +792,14 @@
       if (bx0 > W || by0 > H || bx0 + bwv < 0 || by0 + bhv < 0) continue;
       var depthArt = (fy - mcy + camPx.y) * (SPRITE_PX / ts);
       var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt,
-        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh };
+        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh, el: el, nw: nw };
       actors.push(box);
-      sigParts.push(Math.round(fx * 100), Math.round(fy * 100), Math.round(bx0), Math.round(by0), Math.round(bwv), Math.round(bhv), Math.round(depthArt * 100));
+      // sig 必須包含角色幀 src 與載入狀態：公開站（較慢網路）若在幀尚未解碼時算過一次遮擋，
+      // 之後同位置 sig 不變就不重畫，鬼影永遠不會出現（黑暗屋頂蓋住角色）。
+      sigParts.push(Math.round(fx * 100), Math.round(fy * 100), Math.round(bx0), Math.round(by0), Math.round(bwv), Math.round(bhv), Math.round(depthArt * 100),
+        (im.currentSrc || im.src || ''), (nw > 0 ? 1 : 0), (fb ? 1 : 0));
     }
-    var sig = [st.mapId, Math.round(camPx.x * 100), Math.round(camPx.y * 100), ts, W, H, Math.round(mcx * 10), Math.round(mcy * 10), actors.length, sigParts.join(',')].join('|');
+    var sig = [st.mapId, Math.round(camPx.x * 100), Math.round(camPx.y * 100), ts, W, H, Math.round(mcx * 10), Math.round(mcy * 10), loadedAtl, actors.length, sigParts.join(',')].join('|');
     if (cv._sig === sig && cv.style.display === 'block') return;
     cv._sig = sig;
     var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
@@ -805,13 +813,15 @@
     ctx.imageSmoothingEnabled = false;
     ctx.mozImageSmoothingEnabled = false;
     ctx.webkitImageSmoothingEnabled = false;
-    var blocks = st.paintBlocks, atlases = st.atlases;
+    function drawFrontSprite(sd) {
+      var simg = atlases[sd.code >>> 8];
+      if (!simg || !simg.complete || !simg.naturalWidth) return;
+      var sidx = sd.code & 0xff;
+      ctx.drawImage(simg, (sidx & 15) * SPRITE_PX, (sidx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, sd.px, sd.py, ts, ts);
+    }
+    // 1) 先為每個角色算前景 sprite 清單與是否鬼影（規則不變：覆蓋率 ≥60%，或 50–60% 且屋頂延展 ≥0.45）。
     for (var ai = 0; ai < actors.length; ai++) {
       var a = actors[ai];
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(Math.floor(a.x), Math.floor(a.y), Math.ceil(a.w), Math.ceil(a.h));
-      ctx.clip();
       var sel = [];
       for (var bi = 0; bi < blocks.length; bi++) {
         var blk = blocks[bi];
@@ -846,18 +856,66 @@
       // 角色之上，讓屋內/屋簷下的角色可透過屋頂看到；只局部露出（樹葉、牆角等 <60% 不透明像素被蓋）
       // 維持原本不透明遮擋；離開屋下後 sel 不再覆蓋角色，屋頂自動恢復不透明（底層地形畫布本來就是
       // 不透明的，前景 overlay 只是重畫同一批 sprite）。
-      var occRatio = frontOpaqueCoverage(a, sel, atlases, ts);
-      if (occRatio >= FRONT_PERSPECTIVE_MIN ||
-          (occRatio >= FRONT_INDOOR_MIN && frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) >= FRONT_ROOF_EXTENT_MIN)) {
-        ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
+      // 幀圖剛切換、尚未解碼（naturalWidth=0）的那一兩幀無法量測遮擋：沿用這位角色上一個已量測的
+      // 鬼影判定（el._wbGhost），避免每次換幀都瞬間閃回不透明屋頂；解碼後 sig 變更會自動重算。
+      if (a.nw > 0) {
+        var occRatio = frontOpaqueCoverage(a, sel, atlases, ts);
+        a.ghost = !!(occRatio >= FRONT_PERSPECTIVE_MIN ||
+            (occRatio >= FRONT_INDOOR_MIN && frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) >= FRONT_ROOF_EXTENT_MIN));
+        el._wbGhost = a.ghost;
+      } else {
+        a.ghost = !!el._wbGhost;
       }
-      for (var si = 0; si < sel.length; si++) {
-        var sd = sel[si], simg = atlases[sd.code >>> 8];
-        if (!simg || !simg.complete || !simg.naturalWidth) continue;
-        var sidx = sd.code & 0xff;
-        ctx.drawImage(simg, (sidx & 15) * SPRITE_PX, (sidx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, sd.px, sd.py, ts, ts);
-      }
+      a.sel = sel;
+    }
+    // 2) 非鬼影角色：在自己的 alpha 框內以不透明（alpha 1）重畫前景 sprite（原本遮擋行為）。
+    for (var ni = 0; ni < actors.length; ni++) {
+      var na = actors[ni];
+      if (na.ghost) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.floor(na.x), Math.floor(na.y), Math.ceil(na.w), Math.ceil(na.h));
+      ctx.clip();
+      ctx.globalAlpha = 1;
+      for (var nsi = 0; nsi < na.sel.length; nsi++) drawFrontSprite(na.sel[nsi]);
       ctx.restore();
+    }
+    // 3) 鬼影角色：同一 sprite (code, px, py) 全幀只畫一次 alpha 0.38，裁切到「以它為前景的鬼影角色框聯集」。
+    //    舊做法逐 actor 各畫一次 0.38：多個角色/室內 NPC 的 alpha 框重疊時，同一屋頂 sprite 被疊畫 k 次
+    //    （1-0.62^k → k=4 時 0.85，看起來幾乎不透明），公開站室內外角色、NPC 靠近時就失去鬼影。
+    var ghostMap = {}, ghostKeys = [];
+    for (var gi = 0; gi < actors.length; gi++) {
+      var ga = actors[gi];
+      if (!ga.ghost) continue;
+      for (var gsi = 0; gsi < ga.sel.length; gsi++) {
+        var gs = ga.sel[gsi];
+        var gkey = gs.code + '|' + gs.px + '|' + gs.py;
+        var ge = ghostMap[gkey];
+        if (!ge) { ge = ghostMap[gkey] = { sp: gs, actors: [] }; ghostKeys.push(gkey); }
+        if (ge.actors.indexOf(gi) < 0) ge.actors.push(gi);
+      }
+    }
+    if (ghostKeys.length) {
+      ghostKeys.sort(function (k1, k2) {
+        var p = ghostMap[k1].sp, q = ghostMap[k2].sp;
+        if (p.dep !== q.dep) return p.dep - q.dep;
+        if (p.layer !== q.layer) return p.layer - q.layer;
+        if (p.oy !== q.oy) return p.oy - q.oy;
+        return p.ox - q.ox;
+      });
+      for (var gk = 0; gk < ghostKeys.length; gk++) {
+        var gEnt = ghostMap[ghostKeys[gk]];
+        ctx.save();
+        ctx.beginPath();
+        for (var gai = 0; gai < gEnt.actors.length; gai++) {
+          var gActor = actors[gEnt.actors[gai]];
+          ctx.rect(Math.floor(gActor.x), Math.floor(gActor.y), Math.ceil(gActor.w), Math.ceil(gActor.h));
+        }
+        ctx.clip();
+        ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
+        drawFrontSprite(gEnt.sp);
+        ctx.restore();
+      }
     }
   }
 

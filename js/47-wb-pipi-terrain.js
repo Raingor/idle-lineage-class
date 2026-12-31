@@ -742,8 +742,10 @@
       for (var p = 0, n = cw * ch; p < n; p++) {
         if (dA[p * 4 + 3] > 24) { actorPx++; if (dO[p * 4 + 3] > 16) hitPx++; }
       }
-      return actorPx ? hitPx / actorPx : 0;
-    } catch (e) { return 0; }
+      // 取樣無效（圖片尚未真正可繪、或框與實際影格未對齊）回傳 -1，呼叫端沿用上一個已量測判定，
+      // 不可當成「沒有被遮擋（0）」而把室內角色畫回不透明屋頂。
+      return actorPx >= 24 ? hitPx / actorPx : -1;
+    } catch (e) { return -1; }
   }
   function paintFront(wb, mapId) {
     if (!wb || !wb.iso || !wb.metrics) { hideFront(); return; }
@@ -791,8 +793,11 @@
       if (!(bwv > 0 && bhv > 0)) continue;
       if (bx0 > W || by0 > H || bx0 + bwv < 0 || by0 + bhv < 0) continue;
       var depthArt = (fy - mcy + camPx.y) * (SPRITE_PX / ts);
+      // 影格換圖瞬間（NPC／角色依 load 事件更新 --wb-npc-nat-h/--wb-class-size），naturalWidth 已更新
+      // 但 CSS 尺寸尚未跟上時，rr 與 natural 比例不一致；此時不能量遮擋，沿用上一判定。
+      var aspectOk = !!(nw > 0 && nh > 0 && bw > 0 && bh > 0 && Math.abs(bw * nh - bh * nw) <= 0.02 * bh * nw);
       var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt,
-        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh, el: el, nw: nw };
+        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh, el: el, nw: nw, fbOk: !!fb, aspectOk: aspectOk };
       actors.push(box);
       // sig 必須包含角色幀 src 與載入狀態：公開站（較慢網路）若在幀尚未解碼時算過一次遮擋，
       // 之後同位置 sig 不變就不重畫，鬼影永遠不會出現（黑暗屋頂蓋住角色）。
@@ -856,15 +861,21 @@
       // 角色之上，讓屋內/屋簷下的角色可透過屋頂看到；只局部露出（樹葉、牆角等 <60% 不透明像素被蓋）
       // 維持原本不透明遮擋；離開屋下後 sel 不再覆蓋角色，屋頂自動恢復不透明（底層地形畫布本來就是
       // 不透明的，前景 overlay 只是重畫同一批 sprite）。
-      // 幀圖剛切換、尚未解碼（naturalWidth=0）的那一兩幀無法量測遮擋：沿用這位角色上一個已量測的
-      // 鬼影判定（el._wbGhost），避免每次換幀都瞬間閃回不透明屋頂；解碼後 sig 變更會自動重算。
-      if (a.nw > 0) {
+      // 幀圖剛切換、尚未解碼（naturalWidth=0）的那一兩幀無法量測遮擋：沿用「這位角色」上一個已量測的
+      // 鬼影判定（a.el._wbGhost，必須用 actor 自己的 token；不可用上方建表迴圈殘留的 el，
+      // 那是清單最後一個 token，會讓所有 NPC 在換幀未解碼時誤用別人的 false 而畫成不透明屋頂），
+      // 解碼後 sig 變更會自動重算。
+      if (a.nw > 0 && a.fbOk && a.aspectOk) {
         var occRatio = frontOpaqueCoverage(a, sel, atlases, ts);
-        a.ghost = !!(occRatio >= FRONT_PERSPECTIVE_MIN ||
-            (occRatio >= FRONT_INDOOR_MIN && frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) >= FRONT_ROOF_EXTENT_MIN));
-        el._wbGhost = a.ghost;
+        if (occRatio < 0) {
+          a.ghost = !!a.el._wbGhost;
+        } else {
+          a.ghost = !!(occRatio >= FRONT_PERSPECTIVE_MIN ||
+              (occRatio >= FRONT_INDOOR_MIN && frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) >= FRONT_ROOF_EXTENT_MIN));
+          a.el._wbGhost = a.ghost;
+        }
       } else {
-        a.ghost = !!el._wbGhost;
+        a.ghost = !!a.el._wbGhost;
       }
       a.sel = sel;
     }

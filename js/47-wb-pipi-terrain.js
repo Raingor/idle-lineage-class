@@ -41,6 +41,7 @@
 
   var states = {};             // mapId(string) -> state
   var mirrors = {};            // mapId(string) -> minimap offscreen canvas
+  var ghostScratch = null;     // 鬼影前景合成用離屏層（每幀先畫不透明聯集，再整層合成一次 0.38）
 
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function cfgOf(mapId) { return CFG[String(mapId)] || null; }
@@ -262,11 +263,22 @@
     }
     if (!total) { st.loading = false; st.ready = true; return; }
     loadIds.forEach(function (id) {
-      var img = new Image();
-      img.onload = tick;
-      img.onerror = function () { st.problems.push('atlas_' + id + '_load_failed'); tick(); };
-      img.src = st.cfg.assetBase + 'tiles/' + id + '.webp';
-      st.atlases[id] = img;
+      var tries = 0;
+      function start() {
+        var img = new Image();
+        img.onload = function () { st.atlases[id] = img; tick(); };
+        img.onerror = function () {
+          tries++;
+          // 公開站鏈路偶發單一 atlas 連線中斷：重試 2 次（250ms/750ms）後才記警告，避免 transient 失敗
+          // 讓地形卡在 atlas_xxx_load_failed（舊碼只試一次，警告文字會一直留在畫面上）。
+          if (tries <= 2) { setTimeout(start, 250 * tries); return; }
+          st.problems.push('atlas_' + id + '_load_failed');
+          tick();
+        };
+        img.src = st.cfg.assetBase + 'tiles/' + id + '.webp' + (tries ? '?retry=' + tries : '');
+        st.atlases[id] = img;
+      }
+      start();
     });
   }
 
@@ -655,9 +667,10 @@
         if (x1 >= x0) box = { x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1 };
       } catch (e) { box = null; }
     }
-    // 只在圖片真正解碼後才快取：公開站（較慢網路）角色幀剛切換時 naturalWidth=0，
-    // 若把 null 依 src 快取，之後同 src 載入完成仍永遠回傳 null（遮擋框退化成整張 CSS 框）。
-    if (nw > 0 && nh > 0) { im._wbFrontSrc = key; im._wbFrontBox = box; }
+    // 只在圖片真正解碼且量到 alpha 框時才快取：公開站（較慢網路）角色幀剛切換時 naturalWidth=0，
+    // 若把 null 依 src 快取，之後同 src 載入完成仍永遠回傳 null（該幀永遠被當無效跳過）；
+    // 剛解碼瞬間 drawImage 也可能尚未可讀（掃到空白）→ box=null 同樣不快取，下一幀重掃。
+    if (nw > 0 && nh > 0 && box) { im._wbFrontSrc = key; im._wbFrontBox = box; }
     return box;
   }
   // 屋頂透視門檻：前景遮擋物實際蓋住角色不透明像素的比例 ≥60% 視為「人在建築/屋頂下」，
@@ -780,24 +793,27 @@
       if (!(bw > 0 && bh > 0)) continue;
       var fb = frontSpriteBox(im);
       var nw = im.naturalWidth || 0, nh = im.naturalHeight || 0;
-      var bx0, by0, bwv, bhv;
-      if (fb && nw > 0 && nh > 0) {
+      // 影格換圖瞬間（NPC／角色依 load 事件更新 --wb-npc-nat-h/--wb-class-size），naturalWidth 已更新
+      // 但 CSS 尺寸尚未跟上時，rr 與 natural 比例不一致；此時不能量遮擋，沿用上一判定。
+      var aspectOk = !!(nw > 0 && nh > 0 && bw > 0 && bh > 0 && Math.abs(bw * nh - bh * nw) <= 0.02 * bh * nw);
+      var bx0, by0, bwv, bhv, rrL = rr.left - worldRect.left, rrT = rr.top - worldRect.top;
+      if (!fb || !(nw > 0 && nh > 0)) continue; // 幀圖未解碼／量不到 alpha 框：img 尚空，本幀不畫，底層屋頂自然透出
+      if (aspectOk) {
         var kx = bw / nw, ky = bh / nh;
-        bx0 = rr.left - worldRect.left + fb.x0 * kx;
-        by0 = rr.top - worldRect.top + fb.y0 * ky;
-        bwv = (fb.x1 - fb.x0) * kx;
-        bhv = (fb.y1 - fb.y0) * ky;
+        bx0 = rrL + fb.x0 * kx; by0 = rrT + fb.y0 * ky;
+        bwv = (fb.x1 - fb.x0) * kx; bhv = (fb.y1 - fb.y0) * ky;
+        el._wbRel = { ox: bx0 - rrL, oy: by0 - rrT, w: bwv, h: bhv };
+      } else if (el._wbRel) {
+        // 比例未跟上（CSS var 尚未更新）：沿用上一有效幀相對 <img> 左上角的 alpha 框，不再用整張 CSS 框。
+        bx0 = rrL + el._wbRel.ox; by0 = rrT + el._wbRel.oy; bwv = el._wbRel.w; bhv = el._wbRel.h;
       } else {
-        bx0 = rr.left - worldRect.left; by0 = rr.top - worldRect.top; bwv = bw; bhv = bh;
+        continue; // 尚無可靠幾何：等下一幀有效尺寸再畫
       }
       if (!(bwv > 0 && bhv > 0)) continue;
       if (bx0 > W || by0 > H || bx0 + bwv < 0 || by0 + bhv < 0) continue;
       var depthArt = (fy - mcy + camPx.y) * (SPRITE_PX / ts);
-      // 影格換圖瞬間（NPC／角色依 load 事件更新 --wb-npc-nat-h/--wb-class-size），naturalWidth 已更新
-      // 但 CSS 尺寸尚未跟上時，rr 與 natural 比例不一致；此時不能量遮擋，沿用上一判定。
-      var aspectOk = !!(nw > 0 && nh > 0 && bw > 0 && bh > 0 && Math.abs(bw * nh - bh * nw) <= 0.02 * bh * nw);
       var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt,
-        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh, el: el, nw: nw, fbOk: !!fb, aspectOk: aspectOk };
+        im: im, rrx: rrL, rry: rrT, rrw: bw, rrh: bh, el: el, nw: nw, fbOk: !!fb, aspectOk: aspectOk };
       actors.push(box);
       // sig 必須包含角色幀 src 與載入狀態：公開站（較慢網路）若在幀尚未解碼時算過一次遮擋，
       // 之後同位置 sig 不變就不重畫，鬼影永遠不會出現（黑暗屋頂蓋住角色）。
@@ -880,6 +896,8 @@
       a.sel = sel;
     }
     // 2) 非鬼影角色：在自己的 alpha 框內以不透明（alpha 1）重畫前景 sprite（原本遮擋行為）。
+    //    actors 只包含本幀已解碼或持有上一有效相對幾何的角色；未解碼（img 空）與 fallback 整張 CSS 框
+    //    都不畫，避免把大量前景不透明地灑到鄰近角色身上（公開站慢網每幀 abort 換圖）。
     for (var ni = 0; ni < actors.length; ni++) {
       var na = actors[ni];
       if (na.ghost) continue;
@@ -914,19 +932,37 @@
         if (p.oy !== q.oy) return p.oy - q.oy;
         return p.ox - q.ox;
       });
+      // 先在離屏層以 alpha 1 畫所有鬼影 sprite（各自裁切到選中它的鬼影角色框），再整層以
+      // FRONT_PERSPECTIVE_ALPHA 合成一次：同一像素即使同時被兩個不同屋頂/遮擋 sprite 或
+      // 多個鬼影角色清單覆蓋（公開站 雷德斯 140≈兩層 0.38 疊加），也只呈現單層 0.38 透明，
+      // 不會累積成近乎不透明。
+      var gcv = ghostScratch || (ghostScratch = document.createElement('canvas'));
+      if (gcv.width !== cw || gcv.height !== ch) { gcv.width = cw; gcv.height = ch; }
+      var gx = gcv.getContext('2d');
+      gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      gx.clearRect(0, 0, W, H);
+      gx.imageSmoothingEnabled = false;
+      gx.globalAlpha = 1;
       for (var gk = 0; gk < ghostKeys.length; gk++) {
         var gEnt = ghostMap[ghostKeys[gk]];
-        ctx.save();
-        ctx.beginPath();
+        var gimg = atlases[gEnt.sp.code >>> 8];
+        if (!gimg || !gimg.complete || !gimg.naturalWidth) continue;
+        var gidx = gEnt.sp.code & 0xff;
+        gx.save();
+        gx.beginPath();
         for (var gai = 0; gai < gEnt.actors.length; gai++) {
           var gActor = actors[gEnt.actors[gai]];
-          ctx.rect(Math.floor(gActor.x), Math.floor(gActor.y), Math.ceil(gActor.w), Math.ceil(gActor.h));
+          gx.rect(Math.floor(gActor.x), Math.floor(gActor.y), Math.ceil(gActor.w), Math.ceil(gActor.h));
         }
-        ctx.clip();
-        ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
-        drawFrontSprite(gEnt.sp);
-        ctx.restore();
+        gx.clip();
+        gx.drawImage(gimg, (gidx & 15) * SPRITE_PX, (gidx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, gEnt.sp.px, gEnt.sp.py, ts, ts);
+        gx.restore();
       }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
+      ctx.drawImage(gcv, 0, 0);
+      ctx.restore();
     }
   }
 

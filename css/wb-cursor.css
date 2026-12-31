@@ -1,0 +1,65 @@
+/* ============================================================================
+ * CLS3 whale-bridge UI guard — 遊戲世界介面自訂游標（卡片 c_xkcnq8「鼠标设置」）
+ * 只在 html.wb-cursor-guard（由 js/49-wb-ui-guard.js 於 whale-bridge 模式 inWorld
+ * 時加上）生效；/classic/ 單機與登入頁不套用。
+ * 游標圖檔：css/cursors/wb-cursor-default.png（金銅箭頭，hotspot 3 2）、
+ *           css/cursors/wb-cursor-pointer.png（金甲護手，hotspot 11 2）。
+ * 來源：原創，由本機 scripts/make-cursors.py（Pillow 幾何繪製）產生；無第三方素材。
+ * 保留：可點擊目標 → 護手 pointer 圖；文字輸入 → text；停用 → not-allowed；
+ *       魔法娃娃游標（body.has-doll-cursor 的 !important 規則）不受影響。
+ * 用 !important 是因為既有 HUD 規則（如 body.wb-mode.pipi-hud #game-screen:has(#wb-world)
+ * #pipi-char-toggle）以高特異度設 cursor:pointer，需在守衛開啟時統一換成自訂游標圖。
+ * ============================================================================ */
+html.wb-cursor-guard,
+html.wb-cursor-guard body {
+    cursor: url("cursors/wb-cursor-default.png?v=1") 3 2, default;
+}
+
+html.wb-cursor-guard body:not(.has-doll-cursor) * {
+    cursor: url("cursors/wb-cursor-default.png?v=1") 3 2, default !important;
+}
+
+/* 可點擊目標：金甲護手 pointer（維持 pointer 語義，圖檔為自訂游標） */
+html.wb-cursor-guard body:not(.has-doll-cursor) a[href],
+html.wb-cursor-guard body:not(.has-doll-cursor) button,
+html.wb-cursor-guard body:not(.has-doll-cursor) [role="button"],
+html.wb-cursor-guard body:not(.has-doll-cursor) [role="link"],
+html.wb-cursor-guard body:not(.has-doll-cursor) [role="tab"],
+html.wb-cursor-guard body:not(.has-doll-cursor) [role="option"],
+html.wb-cursor-guard body:not(.has-doll-cursor) [role="menuitem"],
+html.wb-cursor-guard body:not(.has-doll-cursor) [onclick],
+html.wb-cursor-guard body:not(.has-doll-cursor) [data-uid],
+html.wb-cursor-guard body:not(.has-doll-cursor) [class*="cursor-pointer"],
+html.wb-cursor-guard body:not(.has-doll-cursor) label,
+html.wb-cursor-guard body:not(.has-doll-cursor) summary,
+html.wb-cursor-guard body:not(.has-doll-cursor) select,
+html.wb-cursor-guard body:not(.has-doll-cursor) .wb-tok,
+html.wb-cursor-guard body:not(.has-doll-cursor) .tab-btn,
+html.wb-cursor-guard body:not(.has-doll-cursor) .list-item,
+html.wb-cursor-guard body:not(.has-doll-cursor) .cf-pill,
+html.wb-cursor-guard body:not(.has-doll-cursor) .pipi-btn,
+html.wb-cursor-guard body:not(.has-doll-cursor) .pipi-chat-tab,
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="button"],
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="submit"],
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="reset"],
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="checkbox"],
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="radio"],
+html.wb-cursor-guard body:not(.has-doll-cursor) input[type="range"] {
+    cursor: url("cursors/wb-cursor-pointer.png?v=1") 11 2, pointer !important;
+}
+
+/* 文字輸入：保留原生打字游標 */
+html.wb-cursor-guard body:not(.has-doll-cursor) input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:disabled),
+html.wb-cursor-guard body:not(.has-doll-cursor) textarea:not(:disabled),
+html.wb-cursor-guard body:not(.has-doll-cursor) [contenteditable="true"] {
+    cursor: text !important;
+}
+
+/* 停用元素：保留原生 not-allowed */
+html.wb-cursor-guard body:not(.has-doll-cursor) [disabled],
+html.wb-cursor-guard body:not(.has-doll-cursor) .cursor-not-allowed,
+html.wb-cursor-guard body:not(.has-doll-cursor) .wb-disabled,
+html.wb-cursor-guard body:not(.has-doll-cursor) button:disabled,
+html.wb-cursor-guard body:not(.has-doll-cursor) input:disabled {
+    cursor: not-allowed !important;
+}

@@ -658,6 +658,39 @@
     im._wbFrontSrc = key; im._wbFrontBox = box;
     return box;
   }
+  // 屋頂透視門檻：前景遮擋物實際蓋住角色不透明像素的比例 ≥60% 視為「人在建築/屋頂下」，
+  // 以前景半透明（globalAlpha 0.38）重畫遮擋 sprite，角色可透出；局部遮擋（樹葉/牆角）維持不透明。
+  var FRONT_PERSPECTIVE_MIN = 0.6;
+  var FRONT_PERSPECTIVE_ALPHA = 0.38;
+  // 在角色 alpha bbox 大小的離屏畫布上，實際量測「角色不透明像素中被 sel 前景 sprite 不透明像素蓋住的比例」。
+  // 只在 sig 變更（角色/鏡頭移動）時呼叫，成本限於幾個 ~100×130 px 小畫布。
+  function frontOpaqueCoverage(a, sel, atlases, ts) {
+    if (!sel.length || !a.im) return 0;
+    var ox0 = Math.floor(a.x), oy0 = Math.floor(a.y);
+    var cw = Math.max(1, Math.ceil(a.x + a.w - ox0)), ch = Math.max(1, Math.ceil(a.y + a.h - oy0));
+    if (cw > 400 || ch > 400) return 0;
+    var cA, xA, cO, xO;
+    try {
+      cA = document.createElement('canvas'); cA.width = cw; cA.height = ch;
+      xA = cA.getContext('2d', { willReadFrequently: true });
+      xA.drawImage(a.im, a.rrx - ox0, a.rry - oy0, a.rrw, a.rrh);
+      cO = document.createElement('canvas'); cO.width = cw; cO.height = ch;
+      xO = cO.getContext('2d', { willReadFrequently: true });
+      xO.imageSmoothingEnabled = false;
+      for (var i = 0; i < sel.length; i++) {
+        var s = sel[i], img = atlases[s.code >>> 8];
+        if (!img || !img.complete || !img.naturalWidth) continue;
+        var idx = s.code & 0xff;
+        xO.drawImage(img, (idx & 15) * SPRITE_PX, (idx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, s.px - ox0, s.py - oy0, ts, ts);
+      }
+      var dA = xA.getImageData(0, 0, cw, ch).data, dO = xO.getImageData(0, 0, cw, ch).data;
+      var actorPx = 0, hitPx = 0;
+      for (var p = 0, n = cw * ch; p < n; p++) {
+        if (dA[p * 4 + 3] > 24) { actorPx++; if (dO[p * 4 + 3] > 16) hitPx++; }
+      }
+      return actorPx ? hitPx / actorPx : 0;
+    } catch (e) { return 0; }
+  }
   function paintFront(wb, mapId) {
     if (!wb || !wb.iso || !wb.metrics) { hideFront(); return; }
     var st = pipiState(mapId);
@@ -701,7 +734,8 @@
       if (!(bwv > 0 && bhv > 0)) continue;
       if (bx0 > W || by0 > H || bx0 + bwv < 0 || by0 + bhv < 0) continue;
       var depthArt = (fy - mcy + camPx.y) * (SPRITE_PX / ts);
-      var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt };
+      var box = { x: bx0 - 1, y: by0 - 1, w: bwv + 2, h: bhv + 2, depth: depthArt,
+        im: im, rrx: rr.left - worldRect.left, rry: rr.top - worldRect.top, rrw: bw, rrh: bh };
       actors.push(box);
       sigParts.push(Math.round(fx * 100), Math.round(fy * 100), Math.round(bx0), Math.round(by0), Math.round(bwv), Math.round(bhv), Math.round(depthArt * 100));
     }
@@ -756,6 +790,12 @@
         if (p.oy !== q.oy) return p.oy - q.oy;
         return p.ox - q.ox;
       });
+      // 屋頂透視：角色被前景物件（屋頂/建物）幾乎整個人蓋住時，把這些前景 sprite 以半透明畫在
+      // 角色之上，讓屋內/屋簷下的角色可透過屋頂看到；只局部露出（樹葉、牆角等 <60% 不透明像素被蓋）
+      // 維持原本不透明遮擋；離開屋下後 sel 不再覆蓋角色，屋頂自動恢復不透明（底層地形畫布本來就是
+      // 不透明的，前景 overlay 只是重畫同一批 sprite）。
+      var occRatio = frontOpaqueCoverage(a, sel, atlases, ts);
+      if (occRatio >= FRONT_PERSPECTIVE_MIN) ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
       for (var si = 0; si < sel.length; si++) {
         var sd = sel[si], simg = atlases[sd.code >>> 8];
         if (!simg || !simg.complete || !simg.naturalWidth) continue;

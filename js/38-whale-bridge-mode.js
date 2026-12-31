@@ -1493,8 +1493,16 @@
       if (action !== 'idle') return null;
       var npcKey = desc.key || String(desc.gfx);
       var meta = ensureNpcMeta(npcKey);
-      if (!meta.frames) return null;
       var nb = wbNpcAssetBase(npcKey);
+      // [bug-6] Pipi village-npc GIFs (js/48 npcs[].idleFrames): frames 0-2 = walk-in, 3-7 = standing
+      // idle, 8-14 = collapse/death (red blood). Only the standing idle range is looped so NPCs no
+      // longer cycle stand-up/fall-down. meta.json still counts all 15 converted GIF frames.
+      var idleIdx = desc.localAppearance && desc.localAppearance.idleFrames;
+      if (idleIdx && idleIdx.length) {
+        return { body: idleIdx.map(function (fi) { return nb + 'idle_' + fi + '.png'; }),
+          shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
+      }
+      if (!meta.frames) return null;
       return { body: seqUrls(nb + 'idle_', meta.frames), shadow: meta.shadowFrames ? seqUrls(nb + 'idle_s_', meta.shadowFrames) : null };
     }
     return null;
@@ -1543,7 +1551,12 @@
     } else if (desc.type === 'npc') {
       var npcKey2 = desc.key || String(desc.gfx);
       var rec = ensureNpcMeta(npcKey2);
-      for (var i = 0; i < rec.frames; i++) preloadUrl(wbNpcAssetBase(npcKey2) + 'idle_' + i + '.png');
+      var idleIdx2 = desc.localAppearance && desc.localAppearance.idleFrames;
+      if (idleIdx2 && idleIdx2.length) {
+        idleIdx2.forEach(function (fi) { preloadUrl(wbNpcAssetBase(npcKey2) + 'idle_' + fi + '.png'); });
+      } else {
+        for (var i = 0; i < rec.frames; i++) preloadUrl(wbNpcAssetBase(npcKey2) + 'idle_' + i + '.png');
+      }
     }
   }
 

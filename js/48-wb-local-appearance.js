@@ -409,6 +409,13 @@ window.WB_LOCAL_APPEARANCE = {
    "maps": [
     "0"
    ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
    "short": "Pipi village-npc 234"
   },
   "695": {
@@ -427,6 +434,13 @@ window.WB_LOCAL_APPEARANCE = {
    "maps": [
     "0"
    ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
    "short": "Pipi village-npc 695"
   },
   "697": {
@@ -444,6 +458,13 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "maps": [
     "0"
+   ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
    ],
    "short": "Pipi village-npc 697"
   },
@@ -481,6 +502,13 @@ window.WB_LOCAL_APPEARANCE = {
    "maps": [
     "0"
    ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
    "short": "Pipi village-npc 705"
   },
   "706": {
@@ -498,6 +526,13 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "maps": [
     "0"
+   ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
    ],
    "short": "Pipi village-npc 706"
   },
@@ -553,6 +588,13 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "maps": [
     "0"
+   ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
    ],
    "short": "Pipi village-npc 800"
   },
@@ -611,6 +653,13 @@ window.WB_LOCAL_APPEARANCE = {
    "maps": [
     "0"
    ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
    "short": "Pipi village-npc 981"
   },
   "983": {
@@ -628,6 +677,13 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "maps": [
     "0"
+   ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
    ],
    "short": "Pipi village-npc 983"
   },
@@ -647,6 +703,13 @@ window.WB_LOCAL_APPEARANCE = {
    "maps": [
     "0"
    ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
    "short": "Pipi village-npc 984"
   },
   "988": {
@@ -664,6 +727,13 @@ window.WB_LOCAL_APPEARANCE = {
    ],
    "maps": [
     "0"
+   ],
+    "idleFrames": [
+    3,
+    4,
+    5,
+    6,
+    7
    ],
    "short": "Pipi village-npc 988"
   },

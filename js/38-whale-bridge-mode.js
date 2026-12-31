@@ -435,6 +435,9 @@
   }
 
   var loggingIn = false;
+  // 「選擇角色」需要重新向 Whale 認證以取得權威角色列表；帳密只保留在本次頁面
+  // 記憶體（不寫入 localStorage/sessionStorage/表單），登出或斷線即清除。
+  var sessionCredentials = null;
   function doLogin() {
     if (loggingIn) return;
     var account = ($('wb-login-account').value || '').trim();
@@ -449,6 +452,7 @@
         return;
       }
       WB.account = account;
+      sessionCredentials = { account: account, password: password };
       WB.characters = res.characters || res.characterSlots || [];
       WB.maxSlots = res.maxSlots || 6;
       WB.connection.reloginRequired = false;
@@ -518,6 +522,7 @@
       // 理由：註冊與登入是兩個意圖，直接跳進遊戲會讓使用者無法分辨「註冊成功」與「已登入」；
       // 這裡只在 Whale 已回傳合法 session 的前提下才進選角，不做任何前端偽造。
       WB.account = account;
+      sessionCredentials = { account: account, password: password };
       WB.characters = res.characters || res.characterSlots || [];
       WB.maxSlots = res.maxSlots || 6;
       $('wb-reg-password').value = '';
@@ -3283,12 +3288,17 @@
       + '<div class="border-t border-slate-700 pt-2"><div class="text-sm text-slate-300 font-bold mb-1">特效設定</div><div id="wb-vfx-slot" class="flex flex-col gap-1"></div></div>'
       + '<div class="border-t border-slate-700 pt-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-slate-200 font-bold">登出</div>'
       + '<div class="text-xs text-slate-400">離開世界回到登入畫面（伺服器會存檔）</div></div>'
-      + '<button type="button" id="wb-btn-logout" class="btn px-3 py-1 text-sm font-bold bg-red-900 border-red-600 text-red-100">登出</button></div>';
+      + '<button type="button" id="wb-btn-logout" class="btn px-3 py-1 text-sm font-bold bg-red-900 border-red-600 text-red-100">登出</button></div>'
+      + '<div class="border-t border-slate-700 pt-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm text-slate-200 font-bold">選擇角色</div>'
+      + '<div class="text-xs text-slate-400">回到角色選擇畫面（可切換其他角色；伺服器會存檔）</div></div>'
+      + '<button type="button" id="wb-btn-charselect" class="btn px-3 py-1 text-sm font-bold bg-slate-700 border-slate-500 text-slate-100" style="white-space:nowrap">選擇角色</button></div>';
     el.appendChild(sec);
     var a = $('wb-btn-autohunt');
     if (a) a.addEventListener('click', function () { toggleAutoHunt(); });
     var b = $('wb-btn-logout');
     if (b) b.addEventListener('click', function () { leaveToLogin(); });
+    var c = $('wb-btn-charselect');
+    if (c) c.addEventListener('click', function () { leaveToCharSelect(); });
     var slot = $('wb-vfx-slot');
     [vfxBtn, vfxNumBtn].forEach(function (btn) {
       if (btn && slot) slot.appendChild(btn);
@@ -3934,6 +3944,7 @@
     if (btn) { try { btn.focus(); } catch (e) {} }
   }
   function resetToLoginAfterDisconnect(message) {
+    sessionCredentials = null;
     stopAutoHunt('斷線');
     stopAutoAttack('斷線');
     resetMotionState();
@@ -3975,6 +3986,7 @@
   }
 
   function leaveToLogin() {
+    sessionCredentials = null;
     stopMovePrediction();
     stopAutoHunt('登出');
     stopAutoAttack('登出');
@@ -3991,6 +4003,69 @@
       logSysSafe('已登出，請重新登入。');
       showLoginCard();
     });
+  }
+
+  // 「選擇角色」：先登出釋放線上角色（Whale 關閉連線時存檔），再用本次連線
+  // 記憶體中的帳密重新向 Whale 登入，取得權威角色列表後回到既有選角畫面。
+  var charSelectBusy = false;
+  function leaveToCharSelect() {
+    if (charSelectBusy) return;
+    var creds = sessionCredentials;
+    if (!creds || !creds.account || !creds.password) {
+      // 沒有本次連線的憑證時，退回登出到登入畫面（不偽造角色列表）。
+      leaveToLogin();
+      return;
+    }
+    charSelectBusy = true;
+    var btn = $('wb-btn-charselect');
+    if (btn) { btn.disabled = true; btn.textContent = '切換中…'; }
+    stopMovePrediction();
+    stopAutoHunt('選擇角色');
+    stopAutoAttack('選擇角色');
+    function fail(msg) {
+      charSelectBusy = false;
+      resetToLoginAfterDisconnect(msg || '返回角色選擇失敗，請重新登入。');
+    }
+    rpc('logout', {}).then(function () {
+      // Whale 斷線清理是非同步的：Online 旗標尚未清除時登入會回 reason 7，
+      // 短暫重試（上限 16 次 × 250ms），其餘錯誤不重試。
+      var attempt = 0;
+      function tryLogin() {
+        attempt++;
+        return rpc('login', { account: creds.account, password: creds.password }).then(function (res) {
+          if (res && res.ok) return res;
+          var reason = res && res.reason != null ? String(res.reason) : '';
+          var onlineRace = (res && res.error === 'login_rejected' && reason === '7') || (res && res.error === 'account_already_online');
+          if (onlineRace && attempt < 16) {
+            return new Promise(function (resolve) { setTimeout(resolve, 250); }).then(tryLogin);
+          }
+          return res;
+        });
+      }
+      return tryLogin();
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        var msg = '返回角色選擇失敗，請重新登入。';
+        if (res && res.error === 'login_rejected' && String(res.reason) === '7') msg = '角色仍在線，請稍候再試或重新登入。';
+        fail(msg);
+        return;
+      }
+      charSelectBusy = false;
+      WB.account = res.account || creds.account;
+      WB.characters = res.characters || res.characterSlots || [];
+      WB.maxSlots = res.maxSlots || 6;
+      WB.connection.reloginRequired = false;
+      hideReconnectOverlay();
+      resetMotionState();
+      WB.inWorld = false; WB.entities = {}; WB.inventory = {}; WB.skills = []; WB.self = {}; WB.targetUid = null;
+      var gs = $('game-screen'); if (gs) gs.classList.add('hidden');
+      var cs = $('creation-screen'); if (cs) cs.classList.remove('hidden');
+      var cp = $('creation-panel'); if (cp) cp.classList.add('hidden');
+      document.body.classList.remove('game-bg-dim');
+      if ($('wb-dialog')) $('wb-dialog').style.display = 'none';
+      showWhaleLoadSelect();
+      logSysSafe('<span class="wb-log-ok">已回到角色選擇（伺服器已存檔）。</span>');
+    }).catch(function () { fail('返回角色選擇失敗，請重新登入。'); });
   }
 
   // ── Push events from Whale (via bridge) ─────────────────────────────────

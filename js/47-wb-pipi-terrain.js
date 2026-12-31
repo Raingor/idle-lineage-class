@@ -662,6 +662,58 @@
   // 以前景半透明（globalAlpha 0.38）重畫遮擋 sprite，角色可透出；局部遮擋（樹葉/牆角）維持不透明。
   var FRONT_PERSPECTIVE_MIN = 0.6;
   var FRONT_PERSPECTIVE_ALPHA = 0.38;
+  // 室內補強（參考 Pipi：角色在屋頂下時呈淡色鬼影、屋頂保持不透明）：大屋屋簷/室內靠邊格
+  // 前景覆蓋率落在 50–60%（例如室內 NPC 下方一排約 51–57%），只靠 ≥60% 會讓角色被屋頂裁掉。
+  // 50–60% 這一段改用「屋頂延展度」判定：以角色為中心 7×7 格（±3.5 tile）窗內、所有在角色前方
+  // 的前景 sprite 不透明覆蓋率 ≥45% 才算室內（連續大屋面：大屋 49–73%，茅草屋 46–82%）；
+  // 棕櫚/樹冠邊緣 17–43%（棕櫚 ≤0.40、覆蓋率 50–60% 的樹冠邊緣 ≤0.38），不會被誤判成室內
+  // 而維持原本不透明遮擋；樹冠中心（≥45%）本身覆蓋率已 ≥60%，沿用原本規則。
+  var FRONT_INDOOR_MIN = 0.5;
+  var FRONT_ROOF_WINDOW_TILES = 3.5;
+  var FRONT_ROOF_EXTENT_MIN = 0.45;
+  // 以角色為中心量測 ±3.5 tile 窗內前景 sprite 的實際不透明像素比例（只取柱底在角色前方者，
+  // 與 sel 同一組 sprite 與排序條件；2px 取樣）。只在覆蓋率落在 50–60% 窄帶時呼叫。
+  function frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) {
+    var half = Math.round(FRONT_ROOF_WINDOW_TILES * ts);
+    var cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+    var wx0 = Math.round(cx - half), wy0 = Math.round(cy - half), ww = half * 2, wh = half * 2;
+    if (!(ww > 0 && wh > 0) || ww > 1600 || wh > 1600) return 0;
+    try {
+      var cW = document.createElement('canvas'); cW.width = ww; cW.height = wh;
+      var xW = cW.getContext('2d', { willReadFrequently: true });
+      xW.imageSmoothingEnabled = false;
+      var drew = false;
+      for (var bi = 0; bi < blocks.length; bi++) {
+        var blk = blocks[bi];
+        var bx0s = Math.round(mcx + blk.baseX * scale - camPx.x), by0s = Math.round(mcy + blk.baseY * scale - camPx.y);
+        if (bx0s - 4 * ts > wx0 + ww || bx0s + 140 * ts < wx0 || by0s - 34 * ts > wy0 + wh || by0s + 34 * ts < wy0) continue;
+        var ox = blk.ox, oy = blk.oy, oc = blk.oc, ol = blk.ol, og = blk.og, baseY = blk.baseY;
+        for (var oi = 0; oi < oc.length; oi++) {
+          var code = oc[oi];
+          if (!code || ol[oi] <= 1) continue;
+          if (baseY + og[oi] <= a.depth) continue;
+          var px = bx0s + Math.round(ox[oi] * scale);
+          if (px + ts <= wx0 || px >= wx0 + ww) continue;
+          var py = by0s + Math.round(oy[oi] * scale);
+          if (py + ts <= wy0 || py >= wy0 + wh) continue;
+          var img = atlases[code >>> 8];
+          if (!img || !img.complete || !img.naturalWidth) continue;
+          var idx = code & 255;
+          xW.drawImage(img, (idx & 15) * SPRITE_PX, (idx >>> 4) * SPRITE_PX, SPRITE_PX, SPRITE_PX, px - wx0, py - wy0, ts, ts);
+          drew = true;
+        }
+      }
+      if (!drew) return 0;
+      var dW = xW.getImageData(0, 0, ww, wh).data, op = 0, tot = 0;
+      for (var yy = 0; yy < wh; yy += 2) {
+        for (var xx = 0; xx < ww; xx += 2) {
+          tot++;
+          if (dW[(yy * ww + xx) * 4 + 3] > 16) op++;
+        }
+      }
+      return tot ? op / tot : 0;
+    } catch (e) { return 0; }
+  }
   // 在角色 alpha bbox 大小的離屏畫布上，實際量測「角色不透明像素中被 sel 前景 sprite 不透明像素蓋住的比例」。
   // 只在 sig 變更（角色/鏡頭移動）時呼叫，成本限於幾個 ~100×130 px 小畫布。
   function frontOpaqueCoverage(a, sel, atlases, ts) {
@@ -795,7 +847,10 @@
       // 維持原本不透明遮擋；離開屋下後 sel 不再覆蓋角色，屋頂自動恢復不透明（底層地形畫布本來就是
       // 不透明的，前景 overlay 只是重畫同一批 sprite）。
       var occRatio = frontOpaqueCoverage(a, sel, atlases, ts);
-      if (occRatio >= FRONT_PERSPECTIVE_MIN) ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
+      if (occRatio >= FRONT_PERSPECTIVE_MIN ||
+          (occRatio >= FRONT_INDOOR_MIN && frontRoofExtent(a, blocks, atlases, ts, mcx, mcy, camPx, scale) >= FRONT_ROOF_EXTENT_MIN)) {
+        ctx.globalAlpha = FRONT_PERSPECTIVE_ALPHA;
+      }
       for (var si = 0; si < sel.length; si++) {
         var sd = sel[si], simg = atlases[sd.code >>> 8];
         if (!simg || !simg.complete || !simg.naturalWidth) continue;

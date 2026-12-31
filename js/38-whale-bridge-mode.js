@@ -1534,10 +1534,10 @@
         ['walk'].forEach(function (a) {
           var p0 = desc.wpn + '_' + a + '_';
           var n0 = ce0[p0] || 0;
-          if (n0) seqUrls(cbase0 + p0, n0).forEach(preloadUrl);
+          if (n0) seqUrls(cbase0 + p0, n0).forEach(function (u) { preloadUrl(u); frameMetricOf(u); });
           var s0 = desc.wpn + '_' + a + '_s_';
           var sn0 = ce0[s0] || 0;
-          if (sn0) seqUrls(cbase0 + s0, sn0).forEach(preloadUrl);
+          if (sn0) seqUrls(cbase0 + s0, sn0).forEach(function (u) { preloadUrl(u); frameMetricOf(u); });
         });
       }
     } else if (desc.type === 'npc') {
@@ -2021,6 +2021,7 @@
       dur: f.body.length / fps * 1000, fps: fps, holdLast: act === 'death', face: face };
     rt.action = act; rt.running = true; rt.holdLast = act === 'death'; rt.loop = false; rt.fading = false;
     rt._deathDone = false;
+    clearClassWalkComp(rt);
     applySprite(rt, act, f.body, f.shadow, 0);
     return true;
   }
@@ -2083,9 +2084,11 @@
         rt.action = 'walk'; rt.running = true; rt.loop = true; rt.holdLast = false;
         rt.frames = wf.body; rt.sframes = wf.shadow || null;
         applySprite(rt, 'walk', wf.body, wf.shadow, wi);
+        applyClassWalkComp(rt, wf, wi);
         return;
       }
     }
+    clearClassWalkComp(rt);
     var idf = framesAt(rt, 'idle', face);
     if (!idf || !idf.body || !idf.body.length) return;
     var nid = idf.body.length;
@@ -2111,6 +2114,77 @@
     applySprite(rt, 'idle', idf.body, idf.shadow, idx);
   }
   // 舊 60ms setInterval 已由 rAF 主迴圈取代；保留函式名（initRt 呼叫）以確保迴圈起動。
+  // ── Class walk frame displacement compensation (bug-5) ───────────────────
+  // assets/classanim/<avatar>/<wpn>_walk_0..3.png bake the walk stride into the canvas:
+  // the body centroid advances ~1/4 tile per frame (~3/4 tile across the 4 frames; measured
+  // across all 16 class avatars × 8 dirs). The sampler ALSO advances the token by q=k/n per
+  // sub-step, so the visible body moved ~1/2 tile per sub-step and snapped back ~1/2 tile
+  // (~25-31px) whenever frame 3 reset to frame 0 at a tile boundary — the reported "backstep".
+  // Fix: measure each walk frame's alpha centroid once (same-origin canvas) and counter-
+  // translate body/shadow by -(centroid(k)-centroid(0))×displayScale so the visible body
+  // follows the sampler anchor smoothly (1 tile / 560ms, matching Whale's step cadence).
+  var WB_FRAME_METRIC = {}; // url -> {cx,cy,w,h} | 'pending' | null
+  function frameMetricOf(url) {
+    if (!url) return null;
+    var m = WB_FRAME_METRIC[url];
+    if (m === undefined) {
+      WB_FRAME_METRIC[url] = 'pending';
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth, h = im.naturalHeight;
+          if (!w || !h) { WB_FRAME_METRIC[url] = null; return; }
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(im, 0, 0);
+          var d = g.getImageData(0, 0, w, h).data;
+          var sx = 0, sy = 0, n = 0;
+          for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+              if (d[(y * w + x) * 4 + 3] > 8) { sx += x; sy += y; n++; }
+            }
+          }
+          WB_FRAME_METRIC[url] = n ? { cx: sx / n, cy: sy / n, w: w, h: h } : null;
+        } catch (e) { WB_FRAME_METRIC[url] = null; }
+      };
+      im.onerror = function () { WB_FRAME_METRIC[url] = null; };
+      im.src = url;
+      return null;
+    }
+    return (m && typeof m === 'object') ? m : null;
+  }
+  function setSpriteComp(el, dx, dy) {
+    if (!el) return;
+    var tf = '';
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) tf = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)';
+    if (el._wbComp !== tf) { el._wbComp = tf; el.style.transform = tf; }
+  }
+  function applyClassWalkComp(rt, wf, idx) {
+    if (!rt || !rt.desc || rt.desc.type !== 'class') return;
+    var bodyUrls = wf && wf.body, shUrls = wf && wf.shadow;
+    if (!bodyUrls || !bodyUrls.length) return;
+    var ref = frameMetricOf(bodyUrls[0]), cur = frameMetricOf(bodyUrls[idx]);
+    // Scale from the pre-measured frame height (not img.naturalHeight): right after src is
+    // swapped Chrome may briefly report naturalHeight 0 until the frame decodes, which made
+    // the compensation drop to 0 for one rAF on every frame change (visible snap-back).
+    var brh = rt.body ? rt.body.getBoundingClientRect().height : 0;
+    var hs = (ref && cur && cur.h && brh) ? brh / cur.h : 0;
+    if (ref && cur && hs) setSpriteComp(rt.body, -(cur.cx - ref.cx) * hs, -(cur.cy - ref.cy) * hs);
+    else setSpriteComp(rt.body, 0, 0);
+    if (rt.shadow) {
+      var sref = shUrls && shUrls[0] ? frameMetricOf(shUrls[0]) : null;
+      var scur = shUrls && shUrls[idx] ? frameMetricOf(shUrls[idx]) : null;
+      var srh = rt.shadow.getBoundingClientRect().height;
+      var ss = (sref && scur && scur.h && srh) ? srh / scur.h : hs;
+      if (sref && scur && ss) setSpriteComp(rt.shadow, -(scur.cx - sref.cx) * ss, -(scur.cy - sref.cy) * ss);
+      else setSpriteComp(rt.shadow, 0, 0);
+    }
+  }
+  function clearClassWalkComp(rt) {
+    if (!rt) return;
+    if (rt.body) setSpriteComp(rt.body, 0, 0);
+    if (rt.shadow) setSpriteComp(rt.shadow, 0, 0);
+  }
   function ensureAnimTimer() { ensureMotionLoop(); }
   function ensureMotionLoop() {
     if (WB_MOTION_RAF) return;

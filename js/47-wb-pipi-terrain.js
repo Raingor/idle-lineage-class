@@ -200,11 +200,23 @@
       return tlx[a] - tlx[b];
     });
     var ox = new Int16Array(n), oy = new Int16Array(n), oc = new Uint32Array(n);
-    var ol = new Int16Array(n), od = new Float32Array(n);
+    var ol = new Int16Array(n), od = new Float32Array(n), og = new Float32Array(n);
     for (i = 0; i < n; i++) {
       var j = order[i];
       ox[i] = tlx[j]; oy[i] = tly[j]; oc[i] = tcode[j];
       ol[i] = tly2[j]; od[i] = tly[j] + tly2[j] * 3;   // 同 Pipi depth = tilePoint.y + layer*3（block 內 relative art px）
+    }
+    // 遮擋判定用的「落地深度」：高層物件是一根根垂直堆疊的柱子（同 tx，ty 每上一列 -12、layer +4，
+    // 因此 od 不變）。depth = od 會把柱子依 layer 往前推（layer 17 就推前 51 art px ≈ 4 格），
+    // 導致站在柱子前方 1–4 格的角色被柱子蓋住。這裡沿堆疊往下找到柱底 layer L0，
+    // 還原柱底所在的真正地面深度 og = od + 12 - 3*L0（= 柱底格 (row-col)*12），
+    // 只給 paintFront 的「是否在角色前方」判斷用；物件之間仍照 Pipi 的 od 排序繪製。
+    var occMap = Object.create(null);
+    for (i = 0; i < n; i++) occMap[ox[i] + '|' + oy[i] + '|' + ol[i]] = 1;
+    for (i = 0; i < n; i++) {
+      var lx0 = ox[i], ly0 = oy[i], ll0 = ol[i];
+      while (occMap[lx0 + '|' + (ly0 + 12) + '|' + (ll0 - 4)]) { ly0 += 12; ll0 -= 4; }
+      og[i] = od[i] + 12 - 3 * ll0;
     }
     // Pipi 原生通行邊界：block.edges（base64 64x64，bit0 東 / bit1 北）。只用來做客戶端
     // 點擊/路徑預檢與 Pipi 原版一致；不改變 Whale 權威（真正每一步仍由 Whale 判定）。
@@ -221,7 +233,7 @@
       // block 左上角在等距螢幕座標（art px）
       baseX: (bx + by) * BLOCK_CELLS * SPRITE_PX,
       baseY: (by - bx) * BLOCK_CELLS * (SPRITE_PX / 2),
-      floor: floor, decor: decor, ox: ox, oy: oy, oc: oc, ol: ol, od: od, edges: edges, objCount: n
+      floor: floor, decor: decor, ox: ox, oy: oy, oc: oc, ol: ol, od: od, og: og, edges: edges, objCount: n
     };
     for (i = 0; i < floor.length; i++) if (floor[i]) st.atlases[floor[i] >>> 8] = true;
     decor.forEach(function (r) { if (r.code) st.atlases[r.code >>> 8] = true; });
@@ -714,7 +726,7 @@
       ctx.beginPath();
       ctx.rect(Math.floor(a.x), Math.floor(a.y), Math.ceil(a.w), Math.ceil(a.h));
       ctx.clip();
-      var sel = [], limit = a.depth + 1;
+      var sel = [];
       for (var bi = 0; bi < blocks.length; bi++) {
         var blk = blocks[bi];
         var bx0s = Math.round(mcx + blk.baseX * scale - camPx.x);
@@ -722,13 +734,14 @@
         // 粗略 block 螢幕範圍（物件局部座標 0..~160 sprite 格）：太遠的 block 直接跳過
         var bxMin = bx0s - 4 * ts, bxMax = bx0s + 140 * ts, byMin = by0s - 34 * ts, byMax = by0s + 34 * ts;
         if (bxMin > a.x + a.w || bxMax < a.x || byMin > a.y + a.h || byMax < a.y) continue;
-        var ox = blk.ox, oy = blk.oy, oc = blk.oc, ol = blk.ol, od = blk.od, baseY = blk.baseY;
+        var ox = blk.ox, oy = blk.oy, oc = blk.oc, ol = blk.ol, od = blk.od, og = blk.og, baseY = blk.baseY;
         for (var oi = 0; oi < oc.length; oi++) {
           var code = oc[oi];
           if (!code) continue;
           if (ol[oi] <= 1) continue;
           var dep = baseY + od[oi];
-          if (dep <= limit) continue;
+          // 以柱底落地深度判定是否在角色前方（同格或更靠後方的不算遮擋）；排序仍用 Pipi depth dep。
+          if (baseY + og[oi] <= a.depth) continue;
           var px = bx0s + Math.round(ox[oi] * scale);
           if (px + ts <= a.x || px >= a.x + a.w) continue;
           var py = by0s + Math.round(oy[oi] * scale);

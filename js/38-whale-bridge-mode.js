@@ -1384,7 +1384,7 @@
       if (fbEnt && fbSpr) {
         return { type: 'npc', gfx: gfx, key: String(fbEnt.fallbackKey), alias: alias, fallback: true,
           fallbackId: fbEnt.fallbackId, fallbackSource: fbEnt.source || '', name: entityLabel(e),
-          short: 'fallback→' + fbEnt.fallbackKey + '（缺原圖）' };
+          short: '' };
       }
       // 本機合法通用 fallback（js/48 npcLocalFallbacks，LOCAL_LEGAL；非 Pipi 原圖；仍計入 missingAssets）。
       if (laN && laN.npcLocalFallbacks) {
@@ -1393,7 +1393,7 @@
         if (lfb && lfbSpr) {
           return { type: 'npc', gfx: gfx, key: String(lfb.fallbackKey), alias: alias, fallback: true,
             fallbackId: lfb.fallbackId, fallbackSource: lfb.source || 'LOCAL_LEGAL', localFallback: lfb, name: entityLabel(e),
-            short: 'fallback→' + lfb.fallbackKey + '（缺原圖）' };
+            short: '' };
         }
       }
       return { type: 'missing', name: entityLabel(e), gfx: gfx, reason: 'missing_npc_sprite', path: 'assets/npc/' + gfx + '/idle_0.png', short: '素材未提供' };
@@ -2793,8 +2793,7 @@
       if (el._wbAsset !== desc.type) { el.setAttribute('data-asset', desc.type); el._wbAsset = desc.type; }
       setTextIf(el.querySelector('.wb-name'), entityLabel(e));
       var sub = '';
-      if (desc.type === 'npc' && desc.fallback) sub = desc.short || ('fallback→' + desc.key + '（缺原圖）');
-      else if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
+      if (e.kind === 'npc' && e.isMonster) sub = 'Lv.' + (e.templateLevel || e.level || '?') + (e.status === 8 ? ' 死亡' : '');
       else if (e.kind === 'item') sub = '×' + num(e.count);
       else if (e.kind === 'player') sub = '玩家';
       var subEl = el.querySelector('.wb-sub');

@@ -329,11 +329,11 @@
       var nm = st.querySelector('.wbs-name');
       if (nm && nm.parentNode) nm.parentNode.insertBefore(tog, nm);
       else st.appendChild(tog);
-      tog.addEventListener('click', function (e) { e.stopPropagation(); toggleCharPanel(); });
+      tog.addEventListener('click', function (e) { e.stopPropagation(); if (pcCard) pcCard.toggle(e); else toggleCharPanel(); });
       var nm2 = st.querySelector('.wbs-name');
       if (nm2) {
         nm2.dataset.pipiCharBound = '1';
-        nm2.addEventListener('click', function (e) { e.stopPropagation(); toggleCharPanel(); });
+        nm2.addEventListener('click', function (e) { e.stopPropagation(); if (pcCard) pcCard.toggle(e); else toggleCharPanel(); });
       }
       var wrap = $('wb-status-portrait-wrap');
       if (wrap && !wrap.dataset.pipiCharBound) {
@@ -342,6 +342,108 @@
         wrap.addEventListener('click', function () { clickTab(0); });
       }
     }
+    if (!pcCard) pcCard = installPcCharacterCard(st);
+  }
+
+  // ── PC 世界：角色狀態卡常駐展開（設計稿 c_ak9knt，qa/design-swarm-20261231/ui/bug-in-game-pc）──
+  // 桌面（≥769px 且 ≥521px 高）：不折疊、一直展開，分組 防禦／成長與資產／狀態（沿用原 DOM 節點與數值）。
+  // 小尺寸視窗與手機沿用原 compact 收展；toggle/姓名點擊由 pcCard.toggle 統一處理。
+  var pcCard = null;
+  function installPcCharacterCard(status) {
+    var game = $('game-screen');
+    if (!game || !status || !window.matchMedia) return null;
+    var portrait = status.querySelector('#wb-status-portrait-wrap');
+    var toggle = status.querySelector('#pipi-char-toggle');
+    var name = status.querySelector('.wbs-name');
+    var lvcls = status.querySelector('.wbs-lvcls');
+    var stats = status.querySelector('.wbs-stats');
+    var gold = status.querySelector('.wbs-gold');
+    var expBar = status.querySelector('.status-exp-bar');
+    var vitals = $('mobile-vitals');
+    if (!portrait || !toggle || !name || !lvcls || !stats || !gold || !expBar) return null;
+    var desktop = window.matchMedia('(min-width: 769px) and (min-height: 521px)');
+    var home = document.createComment('character disclosure home');
+    if (toggle.parentNode) toggle.parentNode.insertBefore(home, toggle);
+    function group(label, nodes) {
+      var section = document.createElement('section');
+      var heading = document.createElement('h3');
+      heading.textContent = label;
+      section.appendChild(heading);
+      for (var i = 0; i < nodes.length; i++) section.appendChild(nodes[i]);
+      return section;
+    }
+    var identity = document.createElement('div');
+    identity.className = 'pc-card-identity';
+    name.parentNode.insertBefore(identity, name);
+    identity.appendChild(name);
+    if (lvcls.parentNode !== identity) identity.appendChild(lvcls);
+    if (!gold.querySelector('.pc-card-gold-label')) {
+      var goldLabel = document.createElement('span');
+      goldLabel.className = 'pc-card-gold-label';
+      goldLabel.textContent = '金幣';
+      gold.insertBefore(goldLabel, gold.firstChild);
+    }
+    var statNodes = [].slice.call(stats.querySelectorAll('.wbs-stat'));
+    var restNodes = [];
+    for (var si = 0; si < stats.children.length; si++) {
+      var sch = stats.children[si];
+      if (!/(^|\s)wbs-stat(\s|$)/.test(sch.className || '')) restNodes.push(sch);
+    }
+    var details = document.createElement('div');
+    details.id = 'pc-card-details';
+    details.appendChild(group('防禦', statNodes));
+    details.appendChild(group('成長與資產', [gold, expBar]));
+    details.appendChild(group('狀態', restNodes));
+    stats.parentNode.insertBefore(details, stats);
+    stats.parentNode.removeChild(stats);
+    toggle.setAttribute('aria-controls', details.id);
+    portrait.setAttribute('role', 'button');
+    portrait.setAttribute('aria-label', '查看角色能力');
+    portrait.tabIndex = 0;
+    portrait.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      portrait.click();
+    });
+    var compactOpen = document.body.classList.contains('pipi-char-open');
+    function sync() {
+      var fixed = desktop.matches;
+      var open = fixed || compactOpen;
+      var activeToggle = document.activeElement === toggle;
+      game.dataset.pcStatus = fixed ? 'desktop' : 'compact';
+      game.classList.toggle('pc-card-open', open);
+      document.body.classList.toggle('pipi-char-open', open);
+      details.hidden = !open;
+      toggle.hidden = fixed;
+      toggle.disabled = fixed;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? '收合角色資訊' : '展開角色資訊');
+      toggle.title = open ? '收合角色資訊' : '展開角色資訊（頭像、等級、AC／MR、體力／飽食／善惡／負重、EXP、金幣）';
+      var sp = toggle.querySelector('span');
+      if (sp) sp.textContent = open ? '▼' : '▲';
+      if (fixed) {
+        if (home.parentNode && toggle.previousSibling !== home) {
+          if (toggle.parentNode) toggle.parentNode.removeChild(toggle);
+          home.parentNode.insertBefore(toggle, home.nextSibling);
+        }
+        if (activeToggle) { try { portrait.focus({ preventScroll: true }); } catch (e) {} }
+      } else {
+        if (vitals && toggle.parentNode !== vitals) vitals.appendChild(toggle);
+        if (activeToggle) { try { toggle.focus({ preventScroll: true }); } catch (e) {} }
+      }
+    }
+    if (desktop.addEventListener) desktop.addEventListener('change', sync);
+    else if (desktop.addListener) desktop.addListener(sync);
+    sync();
+    return {
+      toggle: function (ev) {
+        if (ev) ev.stopPropagation();
+        if (desktop.matches) return; // PC 常駐展開，不折疊
+        compactOpen = !compactOpen;
+        sync();
+      },
+      sync: sync
+    };
   }
 
   function toggleCharPanel() {
@@ -664,7 +766,15 @@
         if (t('txt-hp')) tips.push('HP ' + t('txt-hp'));
         if (t('txt-mp')) tips.push('MP ' + t('txt-mp'));
         if (t('txt-exp')) tips.push(t('txt-exp'));
-        wbs.title = (tips.join(' · ') || '角色資訊') + '（點擊展開角色資訊）';
+        var gsEl = $('game-screen');
+        var pcMode = gsEl && gsEl.dataset ? gsEl.dataset.pcStatus : '';
+        if (pcMode === 'desktop') {
+          // PC 常駐展開：tooltip 只顯示摘要，不再寫「點擊展開」（toggle 已隱藏）
+          wbs.title = tips.join(' · ') || '角色資訊';
+        } else {
+          var openNow = document.body.classList.contains('pipi-char-open');
+          wbs.title = (tips.join(' · ') || '角色資訊') + (openNow ? '（點擊收合角色資訊）' : '（點擊展開角色資訊）');
+        }
       }
       // nav active
       var panel = $('tab-content-panel');

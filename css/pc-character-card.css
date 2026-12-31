@@ -1,0 +1,150 @@
+/* Load after the current bridge HUD sheets. All selectors require the candidate's marker. */
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) #pc-card-details[hidden],
+body.wb-mode.pipi-hud #game-screen[data-pc-status="desktop"]:has(#wb-world) #pipi-char-toggle {
+    display: none !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) .pc-card-identity {
+    display: contents;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status="desktop"]:has(#wb-world) #col-left {
+    left: max(8px, env(safe-area-inset-left)) !important;
+    top: 92px !important;
+    bottom: auto !important;
+    width: var(--wb-dock-left) !important;
+    height: auto !important;
+    z-index: 41 !important;
+    border: 1px solid var(--pipi-line-hi) !important;
+    border-radius: 6px !important;
+    background: linear-gradient(#251b12, #15110e) !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status="desktop"]:has(#wb-world) #status-panel,
+body.wb-mode.pipi-hud #game-screen[data-pc-status="compact"].pc-card-open:has(#wb-world) #status-panel {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status="desktop"]:has(#wb-world) .wbs-name {
+    cursor: default;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status="compact"]:has(#wb-world) #mobile-vitals #pipi-char-toggle {
+    display: inline-flex !important;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 28px;
+    align-self: center;
+}
+body.wb-mode.pipi-hud #game-screen[data-pc-status="compact"]:has(#wb-world) #mobile-vitals:has(#pipi-char-toggle) {
+    display: flex !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status="compact"].pc-card-open:has(#wb-world) #col-left {
+    position: absolute !important;
+    left: max(6px, env(safe-area-inset-left)) !important;
+    top: 106px !important;
+    bottom: auto !important;
+    width: min(392px, calc(100vw - 12px)) !important;
+    height: auto !important;
+    z-index: 70 !important;
+    border: 1px solid var(--pipi-line-hi) !important;
+    border-radius: 6px !important;
+    background: #211910 !important;
+}
+
+@media (orientation: landscape) {
+    body.wb-mode.pipi-hud #game-screen[data-pc-status="compact"].pc-card-open:has(#wb-world) #col-left {
+        top: 46px !important;
+    }
+}
+
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status {
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 6px 10px !important;
+    padding: 9px !important;
+    height: auto !important;
+}
+
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status #wb-status-portrait-wrap {
+    display: block !important;
+    grid-area: 1 / 1 / span 2;
+    width: 56px !important;
+    height: 56px !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status .pc-card-identity {
+    display: flex;
+    align-items: baseline;
+    gap: 4px 9px;
+    flex-wrap: wrap;
+    grid-area: 1 / 2;
+    min-width: 0;
+}
+
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status .wbs-name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status #wb-status-main .wbs-lvcls {
+    display: block !important;
+    font-size: 12px;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status].pc-card-open:has(#wb-world) #wb-classic-status .status-vitals-row {
+    grid-area: 2 / 2;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status].pc-card-open:has(#wb-world) #pipi-strip-frame {
+    display: none;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status].pc-card-open:has(#wb-world) #pc-card-details {
+    grid-area: 3 / 1 / span 1 / -1;
+    display: grid;
+    grid-template-columns: .8fr 1fr 1.4fr;
+    gap: 5px;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) #pc-card-details section {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 2px 5px;
+    padding: 4px 6px;
+    border: 1px solid var(--pipi-line);
+    border-radius: 4px;
+    background: #130f0b;
+    color: #ead7b0;
+    font-size: 11px;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) #pc-card-details h3 {
+    width: 100%;
+    margin: 0;
+    color: var(--pipi-gold-hi);
+    font-size: 11px;
+}
+
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #pc-card-details .wbs-gold {
+    display: inline-flex !important;
+}
+body.wb-mode.pipi-hud.pipi-char-open #game-screen[data-pc-status].pc-card-open:has(#wb-world) #pc-card-details .status-exp-bar {
+    display: block !important;
+    width: 100%;
+}
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) #pc-card-details #bar-exp {
+    display: none !important;
+}
+
+body.wb-mode.pipi-hud #game-screen[data-pc-status]:has(#wb-world) :is(#wb-status-portrait-wrap, #pipi-char-toggle):focus-visible {
+    outline: 2px solid #ffdf91;
+    outline-offset: -2px;
+}
